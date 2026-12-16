@@ -91,16 +91,23 @@ public enum NoteFontSize: String, Codable, CaseIterable, Sendable {
 }
 
 public enum SeamDisplayMode: String, Codable, CaseIterable, Sendable {
-    case titleSlips // 宣纸题签耳（默认：分类印 + 简略题名）
-    case inkBadges  // 墨章扣（分类单字印 + 待办数）
-    case inkStroke  // 水墨细锋（极简浓淡呼吸线）
+    case capsuleToTabs // 玉筹展书耳（平时图2细色筹，触边展开图3竖排书签耳 · 默认推荐）
+    case bookmarkTabs  // 常驻竖排书耳（始终在边缘露出图3竖排三字书签耳）
+    case inkBadges     // 分类墨章扣（按卷宗露出单字方印）
 
     public var title: String {
         switch self {
-        case .titleSlips: return "宣纸题签耳（摘要）"
-        case .inkBadges: return "墨章扣（分类徽章）"
-        case .inkStroke: return "水墨细锋（极简线）"
+        case .capsuleToTabs: return "玉筹展书耳（自动伸缩）"
+        case .bookmarkTabs: return "常驻竖排书耳（始终露签）"
+        case .inkBadges: return "分类墨章扣（卷宗方印）"
         }
+    }
+
+    public static func migrate(_ raw: String?) -> SeamDisplayMode {
+        guard let raw else { return .capsuleToTabs }
+        if let exact = SeamDisplayMode(rawValue: raw) { return exact }
+        // Legacy modes automatically upgrade to the new capsule->bookmark-tabs mode
+        return .capsuleToTabs
     }
 }
 
@@ -117,16 +124,23 @@ public enum SeamAnimation: String, Codable, CaseIterable, Sendable {
 }
 
 public enum EdgeTriggerMode: String, Codable, CaseIterable, Sendable {
+    case peekTabsClickBoard
     case hoverAndClick
-    case clickOnly
     case hotkeyOnly
 
     public var title: String {
         switch self {
-        case .hoverAndClick: return "悬停或点击展开"
-        case .clickOnly: return "仅点击展开"
-        case .hotkeyOnly: return "仅快捷键展开"
+        case .peekTabsClickBoard: return "触边展书耳，点击开便笺"
+        case .hoverAndClick: return "触边停留自动展开大笺匣"
+        case .hotkeyOnly: return "仅快捷键唤出"
         }
+    }
+
+    public static func migrate(_ raw: String?) -> EdgeTriggerMode {
+        guard let raw else { return .peekTabsClickBoard }
+        if let exact = EdgeTriggerMode(rawValue: raw) { return exact }
+        if raw == "clickOnly" { return .peekTabsClickBoard }
+        return .peekTabsClickBoard
     }
 }
 
@@ -179,7 +193,7 @@ public enum SeamSizing {
     public static let defaultCountSize: Double = 9.0
     public static let countSizeRange: ClosedRange<Double> = 6...18
     public static let hoverDelayRange: ClosedRange<Int> = 60...800
-    public static let slipCountRange: ClosedRange<Int> = 1...6
+    public static let slipCountRange: ClosedRange<Int> = 3...10
 
     public static func width(_ requested: Double) -> Double {
         guard requested.isFinite else { return defaultWidth }
@@ -213,13 +227,14 @@ public final class AppPreferences: ObservableObject {
         static let anchor = "FuJian.anchor.v1"
         static let positionLocked = "FuJian.positionLocked.v1"
         static let screenStrategy = "FuJian.screenStrategy.v1"
-        static let seamDisplayMode = "FuJian.seamDisplayMode.v1"
-        static let slipMaxCount = "FuJian.slipMaxCount.v1"
+        private static let seamDisplayModeV2 = "FuJian.seamDisplayMode.v2"
+        static let seamDisplayMode = "FuJian.seamDisplayMode.v2"
+        static let slipMaxCount = "FuJian.slipMaxCount.v2"
         static let seamLength = "FuJian.seamLength.v1"
         static let seamWidth = "FuJian.seamWidth.v1"
         static let seamCountSize = "FuJian.seamCountSize.v1"
         static let seamAnimation = "FuJian.seamAnimation.v1"
-        static let triggerMode = "FuJian.triggerMode.v1"
+        static let triggerMode = "FuJian.triggerMode.v2"
         static let hoverOpenDelayMs = "FuJian.hoverOpenDelayMs.v1"
         static let hideInFullscreen = "FuJian.hideInFullscreen.v1"
         static let themeMode = "FuJian.themeMode.v1"
@@ -354,10 +369,9 @@ public final class AppPreferences: ObservableObject {
         isPositionLocked = defaults.bool(forKey: Keys.positionLocked)
         screenStrategy = defaults.string(forKey: Keys.screenStrategy)
             .flatMap(ScreenStrategy.init(rawValue:)) ?? .pinnedDisplay
-        seamDisplayMode = defaults.string(forKey: Keys.seamDisplayMode)
-            .flatMap(SeamDisplayMode.init(rawValue:)) ?? .titleSlips
+        seamDisplayMode = SeamDisplayMode.migrate(defaults.string(forKey: Keys.seamDisplayMode))
 
-        let rawSlips = defaults.object(forKey: Keys.slipMaxCount) as? Int ?? 4
+        let rawSlips = defaults.object(forKey: Keys.slipMaxCount) as? Int ?? 6
         slipMaxCount = min(max(rawSlips, SeamSizing.slipCountRange.lowerBound), SeamSizing.slipCountRange.upperBound)
 
         let rawLength = (defaults.object(forKey: Keys.seamLength) as? NSNumber)?.doubleValue ?? SeamSizing.defaultLength
@@ -371,8 +385,7 @@ public final class AppPreferences: ObservableObject {
 
         seamAnimation = defaults.string(forKey: Keys.seamAnimation)
             .flatMap(SeamAnimation.init(rawValue:)) ?? .flow
-        triggerMode = defaults.string(forKey: Keys.triggerMode)
-            .flatMap(EdgeTriggerMode.init(rawValue:)) ?? .hoverAndClick
+        triggerMode = EdgeTriggerMode.migrate(defaults.string(forKey: Keys.triggerMode))
 
         let rawDelay = defaults.object(forKey: Keys.hoverOpenDelayMs) as? Int ?? 220
         hoverOpenDelayMs = min(max(rawDelay, SeamSizing.hoverDelayRange.lowerBound), SeamSizing.hoverDelayRange.upperBound)

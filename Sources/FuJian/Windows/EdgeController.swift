@@ -214,30 +214,28 @@ final class EdgeController: NSObject {
         seamState.displayMode = preferences.seamDisplayMode
         seamState.themePalette = palette
         seamState.typographyMode = preferences.typographyMode
-        seamState.width = preferences.seamWidth
-        seamState.countSize = preferences.seamCountSize
-        seamState.animation = preferences.seamAnimation
         seamState.isPositionLocked = preferences.isPositionLocked
         seamState.hasDueNote = store.hasOverdueNotes
-        seamState.activeNoteCount = store.activeNotes.count
+        let active = store.activeNotes
+        seamState.activeNoteCount = active.count
 
-        seamState.slips = store.edgeSlipNotes(limit: preferences.slipMaxCount).map { note in
+        seamState.capsules = active.prefix(14).map { note in
+            EdgeCapsuleDot(id: note.id, color: note.color, isOverdue: note.isOverdue)
+        }
+
+        let topNotes = store.edgeSlipNotes(limit: preferences.slipMaxCount)
+        seamState.overflowCount = max(0, active.count - topNotes.count)
+        seamState.slips = topNotes.map { note in
             let grp = store.resolvedGroup(for: note)
-            let sub: String
-            if note.isOverdue {
-                sub = "逾时待办"
-            } else if let due = note.dueAt {
-                sub = DateText.dueShort(due, isCompleted: false)
-            } else {
-                sub = grp.name
-            }
+            let parsed = EdgeSlipItem.makeGlyphs(from: note.displayTitle, maxCount: 3)
             return EdgeSlipItem(
                 id: note.id,
                 groupID: grp.id,
                 groupName: grp.name,
                 sealCharacter: grp.sealCharacter,
-                title: note.slipTitle,
-                subtitle: sub,
+                title: note.displayTitle,
+                verticalGlyphs: parsed.glyphs,
+                hasEllipsis: parsed.truncated,
                 color: note.color,
                 isOverdue: note.isOverdue,
                 isPinned: note.isPinned
@@ -259,20 +257,16 @@ final class EdgeController: NSObject {
     }
 
     private func currentSeamSize(for screen: NSScreen) -> CGSize {
-        let strokeLen = SeamSizing.length(
-            preferences.seamLength,
-            edge: preferences.anchor.edge,
-            availableSize: screen.frame.size
-        )
+        let expanded = (preferences.seamDisplayMode == .bookmarkTabs)
+            || (seamState.isExpandedOnEdge && !seamState.isDragging)
         return SeamMetrics.panelSize(
             mode: preferences.seamDisplayMode,
             edge: preferences.anchor.edge,
-            expanded: seamState.isExpandedOnEdge && !seamState.isDragging,
+            expanded: expanded,
             slipCount: seamState.slips.count,
-            badgeCount: seamState.badges.count,
-            strokeLength: strokeLen,
-            strokeWidth: preferences.seamWidth,
-            countSize: preferences.seamCountSize
+            capsuleCount: seamState.capsules.count,
+            overflowCount: seamState.overflowCount,
+            badgeCount: seamState.badges.count
         )
     }
 
@@ -307,6 +301,12 @@ final class EdgeController: NSObject {
         SeamView(
             state: seamState,
             onTapAtPoint: { [weak self] pt, size in self?.handleSeamTap(at: pt, in: size) },
+            onRightClickAtPoint: { [weak self] pt, size, event, view in
+                self?.handleSeamRightClick(at: pt, in: size, event: event, view: view)
+            },
+            onHoverPointChanged: { [weak self] pt, size in
+                self?.handleSeamHoverPoint(pt, in: size)
+            },
             onDragBegan: { [weak self] in self?.beginDrag() },
             onDragMoved: { [weak self] in self?.updateDragGlow() },
             onDragEnded: { [weak self] in self?.endDrag() },
@@ -447,9 +447,75 @@ final class EdgeController: NSObject {
         dueTimer = due
     }
 
-    // MARK: - Seam Gesture, Auto-Retract & Hover
+    // MARK: - Seam Hit-Testing, Bookmark Tabs & Auto-Retract
+
+    private enum BookmarkHitZone {
+        case tab(Int)
+        case overflowPill
+        case boardToggle
+        case newNote
+    }
+
+    private func resolveBookmarkHit(at point: CGPoint, in size: CGSize) -> BookmarkHitZone {
+        let isVert = preferences.anchor.edge.isVertical
+        let coord = isVert ? point.y : point.x
+        let tabCount = max(1, seamState.slips.count)
+        let tabExtent = isVert ? SeamMetrics.tabHeight : SeamMetrics.horizontalTabWidth
+        let stride = isVert ? SeamMetrics.tabStride : SeamMetrics.horizontalTabStride
+
+        for index in (0..<tabCount).reversed() {
+            let start = SeamMetrics.outerPad + CGFloat(index) * stride
+            let end = start + tabExtent
+            if coord >= start && coord <= end {
+                return .tab(index)
+            }
+        }
+
+        var cursor = SeamMetrics.outerPad + SeamMetrics.tabsStackSpan(tabCount: tabCount, isVertical: isVert)
+        if seamState.overflowCount > 0 {
+            let ovEnd = cursor + SeamMetrics.controlGap + (isVert ? SeamMetrics.overflowPillExtent : 26)
+            if coord <= ovEnd { return .overflowPill }
+            cursor = ovEnd
+        }
+
+        let boardEnd = cursor + SeamMetrics.controlGap + (isVert ? SeamMetrics.boardPillExtent : 26)
+        if coord <= boardEnd { return .boardToggle }
+        return .newNote
+    }
+
+    private func handleSeamHoverPoint(_ point: CGPoint?, in size: CGSize) -> String? {
+        guard let point else {
+            if seamState.hoveredTabIndex != nil { seamState.hoveredTabIndex = nil }
+            return nil
+        }
+
+        let showingTabs = preferences.seamDisplayMode == .bookmarkTabs
+            || (preferences.seamDisplayMode == .capsuleToTabs && seamState.isExpandedOnEdge)
+        guard showingTabs else {
+            if seamState.hoveredTabIndex != nil { seamState.hoveredTabIndex = nil }
+            return nil
+        }
+
+        switch resolveBookmarkHit(at: point, in: size) {
+        case .tab(let idx):
+            if seamState.hoveredTabIndex != idx { seamState.hoveredTabIndex = idx }
+            guard seamState.slips.indices.contains(idx) else { return "点击研墨题新笺" }
+            let slip = seamState.slips[idx]
+            return "\(slip.sealCharacter)·\(slip.groupName)｜\(slip.title)\n左键打开此笺 · 右键落印已毕"
+        case .overflowPill:
+            if seamState.hoveredTabIndex != nil { seamState.hoveredTabIndex = nil }
+            return "另有 \(seamState.overflowCount) 张待办便笺，点击展开山水笺匣"
+        case .boardToggle:
+            if seamState.hoveredTabIndex != nil { seamState.hoveredTabIndex = nil }
+            return boardVisible ? "收起山水笺匣" : "展开山水笺匣（全部分类卷宗）"
+        case .newNote:
+            if seamState.hoveredTabIndex != nil { seamState.hoveredTabIndex = nil }
+            return "研墨题新笺（\(preferences.newNoteHotKey.label)）"
+        }
+    }
 
     private func setEdgeExpanded(_ expanded: Bool, animated: Bool) {
+        if !expanded { seamState.hoveredTabIndex = nil }
         guard seamState.isExpandedOnEdge != expanded else { return }
         seamState.isExpandedOnEdge = expanded
         refreshSeam(reposition: true, animated: animated)
@@ -493,22 +559,13 @@ final class EdgeController: NSObject {
         guard preferences.triggerMode != .hotkeyOnly else { return }
 
         switch preferences.seamDisplayMode {
-        case .inkStroke:
-            if boardVisible {
-                collapseAllToEdge()
-            } else {
-                showBoard()
-            }
-
         case .inkBadges:
             let items = seamState.badges
             guard !items.isEmpty else {
                 if boardVisible { collapseAllToEdge() } else { showBoard() }
                 return
             }
-            let step: CGFloat = seamState.isExpandedOnEdge
-                ? (SeamMetrics.badgeSize + SeamMetrics.badgeSpacing)
-                : (28 + SeamMetrics.retractedGap)
+            let step: CGFloat = seamState.isExpandedOnEdge ? (SeamMetrics.badgeSize + SeamMetrics.badgeSpacing) : 32
             let coord = preferences.anchor.edge.isVertical ? point.y : point.x
             let index = min(max(0, Int(floor((coord - SeamMetrics.outerPad) / step))), items.count - 1)
             let targetID = items[index].id
@@ -518,68 +575,151 @@ final class EdgeController: NSObject {
                 openBoard(selectingFilterID: targetID)
             }
 
-        case .titleSlips:
-            let slips = seamState.slips
-            if !seamState.isExpandedOnEdge {
-                setEdgeExpanded(true, animated: true)
-                if slips.isEmpty {
-                    createNote()
-                    return
-                }
-                let step = preferences.anchor.edge.isVertical
-                    ? (SeamMetrics.retractedSlipSpan + SeamMetrics.retractedGap)
-                    : (SeamMetrics.retractedHorizontalSpan + SeamMetrics.retractedGap)
-                let coord = preferences.anchor.edge.isVertical ? point.y : point.x
-                let index = min(max(0, Int(floor((coord - SeamMetrics.outerPad) / step))), slips.count - 1)
-                openBoard(selectingFilterID: slips[index].groupID)
-                return
-            }
+        case .capsuleToTabs where !seamState.isExpandedOnEdge:
+            setEdgeExpanded(true, animated: true)
 
-            // Expanded slip drawer tap routing
-            if preferences.anchor.edge.isVertical {
-                let footerTop = size.height - SeamMetrics.outerPad - SeamMetrics.footerHeight - 2
-                if point.y >= footerTop {
-                    let isRight = preferences.anchor.edge == .right
-                    let hitPlus = isRight ? (point.x <= 34) : (point.x >= size.width - 34)
-                    if hitPlus {
-                        createNote()
-                    } else if boardVisible {
-                        collapseAllToEdge()
-                    } else {
-                        showBoard()
-                    }
-                    return
-                }
-                if slips.isEmpty {
+        case .capsuleToTabs, .bookmarkTabs:
+            switch resolveBookmarkHit(at: point, in: size) {
+            case .tab(let idx):
+                if seamState.slips.isEmpty {
                     createNote()
                     return
                 }
-                let stride = SeamMetrics.slipCardHeight + SeamMetrics.slipSpacing
-                let index = min(max(0, Int(floor((point.y - SeamMetrics.outerPad) / stride))), slips.count - 1)
-                let slip = slips[index]
-                let isRight = preferences.anchor.edge == .right
-                let hitCheck = isRight ? (point.x <= 30) : (point.x >= size.width - 30)
-                if hitCheck {
-                    store.toggleComplete(id: slip.id)
-                } else if boardVisible && boardViewState.selectedFilterID == slip.groupID {
-                    openEditor(noteID: slip.id, isNew: false)
+                guard seamState.slips.indices.contains(idx) else { return }
+                let noteID = seamState.slips[idx].id
+                if editor.editingNoteID == noteID {
+                    editor.close()
                 } else {
-                    openBoard(selectingFilterID: slip.groupID)
+                    openEditor(noteID: noteID, isNew: false)
                 }
-            } else {
-                if point.x >= size.width - 66 {
-                    if boardVisible { collapseAllToEdge() } else { showBoard() }
-                    return
+            case .overflowPill, .boardToggle:
+                if boardVisible {
+                    collapseAllToEdge()
+                } else {
+                    boardViewState.selectedFilterID = TagGroup.allFilterID
+                    showBoard()
                 }
-                if slips.isEmpty {
-                    createNote()
-                    return
-                }
-                let stride = SeamMetrics.slipHorizontalWidth + SeamMetrics.slipSpacing
-                let index = min(max(0, Int(floor((point.x - SeamMetrics.outerPad) / stride))), slips.count - 1)
-                openBoard(selectingFilterID: slips[index].groupID)
+            case .newNote:
+                createNote()
             }
         }
+    }
+
+    private func handleSeamRightClick(at point: CGPoint, in size: CGSize, event: NSEvent, view: NSView) {
+        let showingTabs = preferences.seamDisplayMode == .bookmarkTabs
+            || (preferences.seamDisplayMode == .capsuleToTabs && seamState.isExpandedOnEdge)
+        let menu = NSMenu()
+
+        if showingTabs,
+           case .tab(let idx) = resolveBookmarkHit(at: point, in: size),
+           seamState.slips.indices.contains(idx) {
+            let slip = seamState.slips[idx]
+            let completeItem = NSMenuItem(
+                title: "☑ 落印「已毕」（快捷完成）",
+                action: #selector(contextCompleteSlip(_:)),
+                keyEquivalent: ""
+            )
+            completeItem.representedObject = slip.id
+            completeItem.target = self
+            menu.addItem(completeItem)
+
+            let editItem = NSMenuItem(
+                title: "研墨编辑此笺",
+                action: #selector(contextEditSlip(_:)),
+                keyEquivalent: ""
+            )
+            editItem.representedObject = slip.id
+            editItem.target = self
+            menu.addItem(editItem)
+
+            let pinItem = NSMenuItem(
+                title: slip.isPinned ? "撤去镇纸置顶" : "镇纸置顶",
+                action: #selector(contextPinSlip(_:)),
+                keyEquivalent: ""
+            )
+            pinItem.representedObject = slip.id
+            pinItem.target = self
+            menu.addItem(pinItem)
+
+            let groupBoardItem = NSMenuItem(
+                title: "展开「\(slip.groupName)」卷笺匣",
+                action: #selector(contextOpenGroup(_:)),
+                keyEquivalent: ""
+            )
+            groupBoardItem.representedObject = slip.groupID
+            groupBoardItem.target = self
+            menu.addItem(groupBoardItem)
+
+            menu.addItem(.separator())
+
+            let deleteItem = NSMenuItem(
+                title: "删除此笺",
+                action: #selector(contextDeleteSlip(_:)),
+                keyEquivalent: ""
+            )
+            deleteItem.representedObject = slip.id
+            deleteItem.target = self
+            menu.addItem(deleteItem)
+            menu.addItem(.separator())
+        }
+
+        let openAll = NSMenuItem(
+            title: boardVisible ? "收起山水笺匣" : "展开全部山水笺匣",
+            action: #selector(contextToggleBoard),
+            keyEquivalent: ""
+        )
+        openAll.target = self
+        menu.addItem(openAll)
+
+        let settingsItem = NSMenuItem(
+            title: "偏好规制…",
+            action: #selector(contextOpenSettings),
+            keyEquivalent: ""
+        )
+        settingsItem.target = self
+        menu.addItem(settingsItem)
+
+        NSMenu.popUpContextMenu(menu, with: event, for: view)
+    }
+
+    @objc private func contextCompleteSlip(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? UUID else { return }
+        store.toggleComplete(id: id)
+    }
+
+    @objc private func contextEditSlip(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? UUID else { return }
+        openEditor(noteID: id, isNew: false)
+    }
+
+    @objc private func contextPinSlip(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? UUID else { return }
+        store.togglePin(id: id)
+    }
+
+    @objc private func contextOpenGroup(_ sender: NSMenuItem) {
+        guard let gid = sender.representedObject as? String else { return }
+        openBoard(selectingFilterID: gid)
+    }
+
+    @objc private func contextDeleteSlip(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? UUID,
+              let note = store.note(with: id) else { return }
+        cardUndoToast.delete(
+            note,
+            from: store,
+            palette: ShanshuiPalette.current(for: preferences.themeMode),
+            fontMode: preferences.typographyMode,
+            on: currentScreen
+        )
+    }
+
+    @objc private func contextToggleBoard() {
+        if boardVisible { collapseAllToEdge() } else { showBoard() }
+    }
+
+    @objc private func contextOpenSettings() {
+        openSettings()
     }
 
     private func beginDrag() {

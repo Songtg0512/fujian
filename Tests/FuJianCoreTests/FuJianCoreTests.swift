@@ -138,7 +138,7 @@ final class FuJianCoreTests: XCTestCase {
         prefs.setEdgeFraction(0.99)
         prefs.isPositionLocked = true
         prefs.screenStrategy = .followMouse
-        prefs.seamDisplayMode = .inkBadges
+        prefs.seamDisplayMode = .bookmarkTabs
         prefs.hoverOpenDelayMs = 1200
         prefs.themeMode = .xiaoxiang
         prefs.mountainDensity = .mist
@@ -152,7 +152,7 @@ final class FuJianCoreTests: XCTestCase {
         XCTAssertEqual(reloaded.anchor.edge, .right)
         XCTAssertTrue(reloaded.isPositionLocked)
         XCTAssertEqual(reloaded.screenStrategy, .followMouse)
-        XCTAssertEqual(reloaded.seamDisplayMode, .inkBadges)
+        XCTAssertEqual(reloaded.seamDisplayMode, .bookmarkTabs)
         XCTAssertEqual(reloaded.themeMode, .xiaoxiang)
         XCTAssertEqual(reloaded.mountainDensity, .mist)
         XCTAssertEqual(reloaded.typographyMode, .kaiTi)

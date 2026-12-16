@@ -276,10 +276,10 @@ struct SettingsView: View {
                         }
                     }
 
-                    if preferences.seamDisplayMode == .titleSlips {
+                    if preferences.seamDisplayMode != .inkBadges {
                         Divider().overlay(palette.wusilanLine)
                         HStack {
-                            Text("贴边最多露出题签耳数量")
+                            Text("边缘最多展开竖排书耳数量（超出折叠为 +N）")
                                 .font(FuJianTypography.bodyFont(12, mode: fontMode))
                                 .foregroundStyle(palette.inkNong)
                             Spacer()
@@ -289,29 +289,6 @@ struct SettingsView: View {
                                 in: SeamSizing.slipCountRange
                             )
                             .font(FuJianTypography.monoFont(12))
-                        }
-                    } else if preferences.seamDisplayMode == .inkStroke {
-                        Divider().overlay(palette.wusilanLine)
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack {
-                                Text("水墨细锋长度")
-                                    .font(FuJianTypography.bodyFont(12, mode: fontMode))
-                                Spacer()
-                                Text("\(Int(preferences.seamLength)) pt")
-                                    .font(FuJianTypography.monoFont(11))
-                            }
-                            Slider(value: $preferences.seamLength, in: 200...680)
-                                .tint(palette.sealRed)
-
-                            HStack {
-                                Text("水墨细锋粗细")
-                                    .font(FuJianTypography.bodyFont(12, mode: fontMode))
-                                Spacer()
-                                Text(String(format: "%.1f pt", preferences.seamWidth))
-                                    .font(FuJianTypography.monoFont(11))
-                            }
-                            Slider(value: $preferences.seamWidth, in: SeamSizing.widthRange)
-                                .tint(palette.sealRed)
                         }
                     }
                 }

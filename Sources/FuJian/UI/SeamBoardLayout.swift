@@ -8,10 +8,23 @@ struct EdgeSlipItem: Identifiable, Equatable {
     let groupName: String
     let sealCharacter: String
     let title: String
-    let subtitle: String
+    let verticalGlyphs: [String]
+    let hasEllipsis: Bool
     let color: NoteColor
     let isOverdue: Bool
     let isPinned: Bool
+
+    static func makeGlyphs(from rawTitle: String, maxCount: Int = 3) -> (glyphs: [String], truncated: Bool) {
+        let condensed = rawTitle
+            .components(separatedBy: .whitespacesAndNewlines)
+            .joined()
+        guard !condensed.isEmpty else {
+            return (["空", "笺"], false)
+        }
+        let chars = Array(condensed)
+        let slice = chars.prefix(maxCount).map { String($0) }
+        return (slice, chars.count > maxCount)
+    }
 }
 
 struct EdgeBadgeItem: Identifiable, Equatable {
@@ -23,105 +36,95 @@ struct EdgeBadgeItem: Identifiable, Equatable {
     let hasOverdue: Bool
 }
 
+struct EdgeCapsuleDot: Identifiable, Equatable {
+    let id: UUID
+    let color: NoteColor
+    let isOverdue: Bool
+}
+
 enum SeamMetrics {
-    // Retracted flush-edge micro-tab dimensions (平时贴边缩回态：极窄不挡侧边栏)
-    static let retractedThickness: CGFloat = 22
-    static let retractedSlipSpan: CGFloat = 34
-    static let retractedHorizontalSpan: CGFloat = 68
-    static let retractedGap: CGFloat = 4
+    // 1. Image 2 style: Slim Ink-Capsule Strip (静默水墨玉筹细条)
+    static let capsuleTrackThickness: CGFloat = 13
+    static let capsuleDotLength: CGFloat = 14
+    static let capsuleDotThickness: CGFloat = 6
+    static let capsuleGap: CGFloat = 3.5
+    static let capsulePad: CGFloat = 6
+
+    // 2. Image 3 style: Cascading Vertical Shanshui Bookmark Tabs (古籍层叠竖排书耳)
+    static let tabPanelThickness: CGFloat = 36    // 29pt resting tab + 6pt hover slide-out headroom
+    static let tabRestingWidth: CGFloat = 29
+    static let tabHoverOutset: CGFloat = 5
+    static let tabHeight: CGFloat = 78
+    static let tabOverlap: CGFloat = 8            // Cascading overlap like Image 3!
+    static let tabStride: CGFloat = tabHeight - tabOverlap // 70pt per subsequent tab
+
+    static let horizontalTabWidth: CGFloat = 74
+    static let horizontalTabOverlap: CGFloat = 7
+    static let horizontalTabStride: CGFloat = horizontalTabWidth - horizontalTabOverlap
+
+    // Bottom accessory controls below cascading tabs (+N overflow / 匣 board / + new note)
+    static let overflowPillExtent: CGFloat = 24
+    static let boardPillExtent: CGFloat = 25
+    static let plusCircleSize: CGFloat = 28
+    static let controlGap: CGFloat = 6
     static let outerPad: CGFloat = 4
 
-    // Expanded peek-drawer dimensions (鼠标触边滑出预览态)
-    static let slipCardWidth: CGFloat = 152
-    static let slipCardHeight: CGFloat = 44
-    static let slipHorizontalWidth: CGFloat = 142
-    static let slipSpacing: CGFloat = 6
-    static let footerHeight: CGFloat = 24
-
-    static let badgeSize: CGFloat = 34
+    // 3. Compact Category Seal Badges
+    static let badgeSize: CGFloat = 32
     static let badgeSpacing: CGFloat = 5
+
+    static func tabsStackSpan(tabCount: Int, isVertical: Bool) -> CGFloat {
+        let n = max(1, tabCount)
+        if isVertical {
+            return tabHeight + CGFloat(n - 1) * tabStride
+        } else {
+            return horizontalTabWidth + CGFloat(n - 1) * horizontalTabStride
+        }
+    }
 
     static func panelSize(
         mode: SeamDisplayMode,
         edge: EdgeSide,
-        expanded: Bool = false,
+        expanded: Bool,
         slipCount: Int,
-        badgeCount: Int,
-        strokeLength: CGFloat,
-        strokeWidth: CGFloat,
-        countSize: CGFloat
+        capsuleCount: Int,
+        overflowCount: Int,
+        badgeCount: Int
     ) -> CGSize {
         switch mode {
-        case .titleSlips:
-            let count = max(1, slipCount)
-            if !expanded {
-                if edge.isVertical {
-                    let h = CGFloat(count) * retractedSlipSpan
-                        + CGFloat(max(0, count - 1)) * retractedGap
-                        + outerPad * 2
-                    return CGSize(width: retractedThickness, height: h)
-                } else {
-                    let w = CGFloat(count) * retractedHorizontalSpan
-                        + CGFloat(max(0, count - 1)) * retractedGap
-                        + outerPad * 2
-                    return CGSize(width: w, height: retractedThickness)
-                }
-            } else {
-                if edge.isVertical {
-                    let h = CGFloat(count) * slipCardHeight
-                        + CGFloat(max(0, count - 1)) * slipSpacing
-                        + slipSpacing + footerHeight + outerPad * 2
-                    return CGSize(width: slipCardWidth, height: h)
-                } else {
-                    let w = CGFloat(count) * slipHorizontalWidth
-                        + CGFloat(max(0, count - 1)) * slipSpacing
-                        + 68 + outerPad * 2
-                    return CGSize(width: w, height: 38)
-                }
-            }
+        case .capsuleToTabs where !expanded:
+            let dots = max(1, min(14, capsuleCount))
+            let span = CGFloat(dots) * capsuleDotLength
+                + CGFloat(max(0, dots - 1)) * capsuleGap
+                + capsulePad * 2
+            return edge.isVertical
+                ? CGSize(width: capsuleTrackThickness, height: max(36, span))
+                : CGSize(width: max(36, span), height: capsuleTrackThickness)
+
+        case .capsuleToTabs, .bookmarkTabs:
+            let stack = tabsStackSpan(tabCount: slipCount, isVertical: edge.isVertical)
+            let overflowExtra: CGFloat = overflowCount > 0 ? (overflowPillExtent + controlGap) : 0
+            let accessories = overflowExtra
+                + (controlGap + boardPillExtent)
+                + (controlGap + plusCircleSize)
+            let totalSpan = outerPad * 2 + stack + accessories
+            return edge.isVertical
+                ? CGSize(width: tabPanelThickness, height: ceil(totalSpan))
+                : CGSize(width: ceil(totalSpan), height: tabPanelThickness)
 
         case .inkBadges:
             let count = max(1, badgeCount)
             if !expanded {
-                let span = CGFloat(count) * 28
-                    + CGFloat(max(0, count - 1)) * retractedGap
-                    + outerPad * 2
+                let span = CGFloat(count) * 28 + CGFloat(max(0, count - 1)) * 4 + outerPad * 2
                 return edge.isVertical
-                    ? CGSize(width: 20, height: span)
-                    : CGSize(width: span, height: 20)
+                    ? CGSize(width: 22, height: span)
+                    : CGSize(width: span, height: 22)
             } else {
-                let span = CGFloat(count) * badgeSize
-                    + CGFloat(max(0, count - 1)) * badgeSpacing
-                    + outerPad * 2 + 4
+                let span = CGFloat(count) * badgeSize + CGFloat(max(0, count - 1)) * badgeSpacing + outerPad * 2 + 4
                 return edge.isVertical
-                    ? CGSize(width: 44, height: span)
-                    : CGSize(width: span, height: 44)
+                    ? CGSize(width: 42, height: span)
+                    : CGSize(width: span, height: 42)
             }
-
-        case .inkStroke:
-            let depth = max(
-                24,
-                inset(width: strokeWidth) + countOffset(width: strokeWidth)
-                    + countHalfExtent(countSize: countSize) + 4
-            )
-            return edge.isVertical
-                ? CGSize(width: depth, height: strokeLength)
-                : CGSize(width: strokeLength, height: depth)
-        }
-    }
-
-    static func inset(width: CGFloat) -> CGFloat { width / 2 }
-    static func countOffset(width: CGFloat) -> CGFloat { max(9, width + 6) }
-    static func countHalfExtent(countSize: CGFloat) -> CGFloat { max(10, countSize * 1.2) }
-    static func countHeight(countSize: CGFloat) -> CGFloat { max(14, countSize * 1.7) }
-
-    static func lineCenter(edge: EdgeSide, size: CGSize, width: CGFloat) -> CGPoint {
-        let offset = inset(width: width)
-        switch edge {
-        case .left: return CGPoint(x: offset, y: size.height / 2)
-        case .right: return CGPoint(x: size.width - offset, y: size.height / 2)
-        case .top: return CGPoint(x: size.width / 2, y: offset)
-        case .bottom: return CGPoint(x: size.width / 2, y: size.height - offset)
         }
     }
 }

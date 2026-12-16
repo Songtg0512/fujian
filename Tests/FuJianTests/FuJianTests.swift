@@ -32,35 +32,27 @@ final class FuJianTests: XCTestCase {
         XCTAssertFalse(NoteCardDragView.isInsideQuickCompleteZone(CGPoint(x: 120, y: 70), in: bounds))
     }
 
-    func testSeamMetricsAdaptsAcrossThreeModesAndFourEdges() {
-        let retractedSlips = SeamMetrics.panelSize(
-            mode: .titleSlips, edge: .left, expanded: false, slipCount: 3, badgeCount: 2,
-            strokeLength: 360, strokeWidth: 5.4, countSize: 9
+    func testSeamMetricsAdaptsAcrossCapsuleStripAndCascadingBookmarkTabs() {
+        let capsuleStrip = SeamMetrics.panelSize(
+            mode: .capsuleToTabs, edge: .right, expanded: false,
+            slipCount: 5, capsuleCount: 5, overflowCount: 0, badgeCount: 2
         )
-        let expandedSlips = SeamMetrics.panelSize(
-            mode: .titleSlips, edge: .left, expanded: true, slipCount: 3, badgeCount: 2,
-            strokeLength: 360, strokeWidth: 5.4, countSize: 9
+        let bookmarkTabs = SeamMetrics.panelSize(
+            mode: .capsuleToTabs, edge: .right, expanded: true,
+            slipCount: 5, capsuleCount: 5, overflowCount: 3, badgeCount: 2
         )
-        let horizontalSlips = SeamMetrics.panelSize(
-            mode: .titleSlips, edge: .top, expanded: true, slipCount: 3, badgeCount: 2,
-            strokeLength: 360, strokeWidth: 5.4, countSize: 9
+        let horizontalTabs = SeamMetrics.panelSize(
+            mode: .bookmarkTabs, edge: .top, expanded: true,
+            slipCount: 4, capsuleCount: 4, overflowCount: 0, badgeCount: 2
         )
-        XCTAssertEqual(retractedSlips.width, 22)
-        XCTAssertGreaterThan(expandedSlips.width, 145)
-        XCTAssertGreaterThan(horizontalSlips.width, 400)
+        XCTAssertEqual(capsuleStrip.width, 13)
+        XCTAssertEqual(bookmarkTabs.width, 36)
+        XCTAssertGreaterThan(bookmarkTabs.height, capsuleStrip.height)
+        XCTAssertEqual(horizontalTabs.height, 36)
 
-        let retractedBadges = SeamMetrics.panelSize(
-            mode: .inkBadges, edge: .right, expanded: false, slipCount: 3, badgeCount: 3,
-            strokeLength: 360, strokeWidth: 5.4, countSize: 9
-        )
-        XCTAssertEqual(retractedBadges.width, 20)
-
-        let stroke = SeamMetrics.panelSize(
-            mode: .inkStroke, edge: .left, slipCount: 3, badgeCount: 3,
-            strokeLength: 360, strokeWidth: 5.4, countSize: 9
-        )
-        XCTAssertLessThan(stroke.width, 40)
-        XCTAssertEqual(stroke.height, 360)
+        let parsed = EdgeSlipItem.makeGlyphs(from: "周五版本发布核验", maxCount: 3)
+        XCTAssertEqual(parsed.glyphs, ["周", "五", "版"])
+        XCTAssertTrue(parsed.truncated)
     }
 
     func testTypographyAppliesDistinctTitleAndBodyAttributes() {
