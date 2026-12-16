@@ -2,35 +2,45 @@ import AppKit
 import SwiftUI
 
 struct WindowDragHandle: NSViewRepresentable {
+    var showHandCursor: Bool = true
     let onDragEnded: () -> Void
 
     func makeNSView(context: Context) -> WindowDragHandleView {
         let view = WindowDragHandleView()
+        view.showHandCursor = showHandCursor
         view.onDragEnded = onDragEnded
         return view
     }
 
     func updateNSView(_ view: WindowDragHandleView, context: Context) {
+        view.showHandCursor = showHandCursor
         view.onDragEnded = onDragEnded
     }
 }
 
 final class WindowDragHandleView: NSView {
+    var showHandCursor: Bool = true
     var onDragEnded: () -> Void = {}
     private var dragStart: (mouse: NSPoint, origin: NSPoint)?
+    private var pushedClosedHand = false
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     override func resetCursorRects() {
         super.resetCursorRects()
-        addCursorRect(bounds, cursor: .openHand)
+        if showHandCursor {
+            addCursorRect(bounds, cursor: .openHand)
+        }
     }
 
     override func mouseDown(with event: NSEvent) {
         guard let window else { return }
         endDrag()
         dragStart = (window.convertPoint(toScreen: event.locationInWindow), window.frame.origin)
-        NSCursor.closedHand.push()
+        if showHandCursor {
+            NSCursor.closedHand.push()
+            pushedClosedHand = true
+        }
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -56,6 +66,9 @@ final class WindowDragHandleView: NSView {
     private func endDrag() {
         guard dragStart != nil else { return }
         dragStart = nil
-        NSCursor.pop()
+        if pushedClosedHand {
+            pushedClosedHand = false
+            NSCursor.pop()
+        }
     }
 }

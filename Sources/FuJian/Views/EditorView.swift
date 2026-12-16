@@ -103,6 +103,10 @@ struct EditorView: View {
                 inkColor: palette.mountainInk,
                 density: preferences.mountainDensity == .plain ? .plain : .mist
             )
+            .allowsHitTesting(false)
+
+            // Full-paper background drag surface (toolbar, margins, and footer all drag smoothly)
+            WindowDragHandle(showHandCursor: false, onDragEnded: onDragEnded)
 
             VStack(alignment: .leading, spacing: 0) {
                 InkBrushTopBar(
@@ -196,7 +200,8 @@ struct EditorView: View {
                         bodyColor: palette.nsInkNong,
                         tagColor: palette.nsInkDan,
                         insertionColor: palette.nsSealRed,
-                        autoFocus: true
+                        autoFocus: true,
+                        onWindowDragEnded: onDragEnded
                     )
                     .padding(.horizontal, 22)
                     .padding(.vertical, 12)

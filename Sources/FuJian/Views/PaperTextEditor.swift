@@ -2,6 +2,134 @@ import AppKit
 import FuJianCore
 import SwiftUI
 
+/// Custom `NSTextView` that preserves native text selection on written lines while allowing
+/// dragging the note window from any blank Xuan-paper area below the text (plain clicks still focus & place cursor).
+private final class DraggablePaperTextView: NSTextView {
+    var onWindowDragEnded: (() -> Void)?
+
+    private struct BlankPaperDragSession {
+        let downEvent: NSEvent
+        let startScreen: NSPoint
+        let startOrigin: NSPoint
+        var didDrag: Bool
+    }
+
+    private var blankSession: BlankPaperDragSession?
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+        true
+    }
+
+    /// Returns true only when the pointer lands directly on rendered text glyphs (preserving native text selection),
+    /// while any blank Xuan-paper area (below lines OR to the right of short lines) can be dragged to move the window.
+    private func hitsRenderedTextGlyphs(_ event: NSEvent) -> Bool {
+        guard !string.isEmpty,
+              let layoutManager,
+              let textContainer else {
+            return false
+        }
+        layoutManager.ensureLayout(for: textContainer)
+        guard layoutManager.numberOfGlyphs > 0 else { return false }
+
+        let used = layoutManager.usedRect(for: textContainer)
+        let local = convert(event.locationInWindow, from: nil)
+        let pt = NSPoint(
+            x: local.x - textContainerOrigin.x,
+            y: local.y - textContainerOrigin.y
+        )
+        guard pt.y >= -4, pt.y <= (used.maxY + 6) else {
+            return false
+        }
+
+        let glyphIdx = layoutManager.glyphIndex(for: pt, in: textContainer)
+        guard glyphIdx < layoutManager.numberOfGlyphs else {
+            return false
+        }
+        let lineUsed = layoutManager.lineFragmentUsedRect(forGlyphAt: glyphIdx, effectiveRange: nil)
+        return lineUsed.insetBy(dx: -10, dy: -4).contains(pt)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        blankSession = nil
+        if event.clickCount > 1 || hitsRenderedTextGlyphs(event) {
+            super.mouseDown(with: event)
+            return
+        }
+        guard let window else {
+            super.mouseDown(with: event)
+            return
+        }
+        blankSession = BlankPaperDragSession(
+            downEvent: event,
+            startScreen: window.convertPoint(toScreen: event.locationInWindow),
+            startOrigin: window.frame.origin,
+            didDrag: false
+        )
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard var session = blankSession, let window else {
+            super.mouseDragged(with: event)
+            return
+        }
+        let currentScreen = window.convertPoint(toScreen: event.locationInWindow)
+        let dx = currentScreen.x - session.startScreen.x
+        let dy = currentScreen.y - session.startScreen.y
+
+        if !session.didDrag, hypot(dx, dy) >= 2.5 {
+            session.didDrag = true
+            NSCursor.closedHand.push()
+        }
+
+        if session.didDrag {
+            blankSession = session
+            window.setFrameOrigin(NSPoint(
+                x: session.startOrigin.x + dx,
+                y: session.startOrigin.y + dy
+            ))
+        }
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        guard let session = blankSession else {
+            super.mouseUp(with: event)
+            return
+        }
+        blankSession = nil
+
+        if session.didDrag {
+            NSCursor.pop()
+            onWindowDragEnded?()
+        } else {
+            window?.makeFirstResponder(self)
+            if let layoutManager, let textContainer, !string.isEmpty {
+                let local = convert(session.downEvent.locationInWindow, from: nil)
+                let pt = NSPoint(
+                    x: local.x - textContainerOrigin.x,
+                    y: local.y - textContainerOrigin.y
+                )
+                var fraction: CGFloat = 0
+                var charIdx = layoutManager.characterIndex(
+                    for: pt,
+                    in: textContainer,
+                    fractionOfDistanceBetweenInsertionPoints: &fraction
+                )
+                let len = (string as NSString).length
+                if fraction > 0.5, charIdx < len {
+                    let ch = (string as NSString).character(at: charIdx)
+                    if ch != 10 && ch != 13 {
+                        charIdx += 1
+                    }
+                }
+                setSelectedRange(NSRange(location: min(charIdx, len), length: 0))
+            } else {
+                let end = (string as NSString).length
+                setSelectedRange(NSRange(location: end, length: 0))
+            }
+        }
+    }
+}
+
 struct PaperTextEditor: NSViewRepresentable {
     @Binding var text: String
     var fontSize: CGFloat = 16.5
@@ -11,6 +139,7 @@ struct PaperTextEditor: NSViewRepresentable {
     var tagColor: NSColor = NSColor(hex: 0x666E73)
     var insertionColor: NSColor = NSColor(hex: 0xB53826)
     var autoFocus: Bool = true
+    var onWindowDragEnded: (() -> Void)? = nil
 
     func makeCoordinator() -> Coordinator {
         Coordinator(self)
@@ -27,7 +156,8 @@ struct PaperTextEditor: NSViewRepresentable {
         scrollView.focusRingType = .none
         scrollView.contentView.drawsBackground = false
 
-        let textView = NSTextView()
+        let textView = DraggablePaperTextView()
+        textView.onWindowDragEnded = onWindowDragEnded
         textView.delegate = context.coordinator
         textView.isRichText = true
         textView.importsGraphics = false
@@ -78,7 +208,8 @@ struct PaperTextEditor: NSViewRepresentable {
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         context.coordinator.parent = self
-        guard let textView = scrollView.documentView as? NSTextView else { return }
+        guard let textView = scrollView.documentView as? DraggablePaperTextView else { return }
+        textView.onWindowDragEnded = onWindowDragEnded
         textView.insertionPointColor = insertionColor
         guard !textView.hasMarkedText() else { return }
 
