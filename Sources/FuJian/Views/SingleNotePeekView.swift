@@ -1,11 +1,12 @@
 import FuJianCore
 import SwiftUI
 
-/// Floating single-note Shanshui album leaf that slides out right beside the ONE hovered edge tab,
-/// while all other edge tabs stay quietly tucked at the screen bezel.
+/// Single-note Shanshui Xuan-paper slip pulled seamlessly out from 0px of the screen bezel
+/// right over the hovered slip's slot, while all other slips stay quietly tucked at the edge.
 struct SingleNotePeekView: View {
     let note: StickyNote
     let group: TagGroup
+    let edge: EdgeSide
     let palette: ShanshuiPalette
     let fontMode: TypographyMode
     let fontSize: NoteFontSize
@@ -14,12 +15,31 @@ struct SingleNotePeekView: View {
     let onOpenEditor: () -> Void
     let onToggleComplete: () -> Void
 
+    private var flushShape: UnevenRoundedRectangle {
+        let r: CGFloat = 11
+        switch edge {
+        case .left:
+            return UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: 0, bottomTrailingRadius: r, topTrailingRadius: r, style: .continuous)
+        case .right:
+            return UnevenRoundedRectangle(topLeadingRadius: r, bottomLeadingRadius: r, bottomTrailingRadius: 0, topTrailingRadius: 0, style: .continuous)
+        case .top:
+            return UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: r, bottomTrailingRadius: r, topTrailingRadius: 0, style: .continuous)
+        case .bottom:
+            return UnevenRoundedRectangle(topLeadingRadius: r, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: r, style: .continuous)
+        }
+    }
+
     var body: some View {
         let wash = palette.cardStyle(for: note.color)
         let bodyCopy = note.cardBodyText
 
         ZStack(alignment: .topLeading) {
-            wash.background
+            LinearGradient(
+                colors: [wash.background, wash.tabFill.opacity(0.65)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+
             ShanshuiMountainBackdrop(
                 inkColor: palette.mountainInk,
                 density: mountainDensity == .plain ? .plain : .layered
@@ -29,14 +49,14 @@ struct SingleNotePeekView: View {
                 InkBrushTopBar(
                     startColor: note.isOverdue ? palette.sealRed : wash.brushStart,
                     midColor: note.isOverdue ? palette.sealRed.opacity(0.45) : wash.brushMid,
-                    height: 3.5
+                    height: 3.2
                 )
 
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: 5) {
                         if note.isPinned {
                             Text("镇纸")
-                                .font(FuJianTypography.titleFont(9.8, mode: fontMode))
+                                .font(FuJianTypography.titleFont(9.5, mode: fontMode))
                                 .foregroundStyle(palette.inkNong)
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 1.5)
@@ -53,32 +73,26 @@ struct SingleNotePeekView: View {
                         Spacer(minLength: 4)
 
                         Button(action: onToggleComplete) {
-                            HStack(spacing: 3) {
-                                Image(systemName: note.isCompleted ? "checkmark.square.fill" : "square")
-                                    .font(.system(size: 10.5, weight: .medium))
-                                Text(note.isCompleted ? "已毕" : "完结")
-                                    .font(FuJianTypography.titleFont(10.5, mode: fontMode))
-                            }
-                            .foregroundStyle(note.isCompleted ? palette.sealRed : palette.inkNong)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 2.5)
-                            .background(
-                                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                    .fill(note.isCompleted ? palette.sealRedWash : palette.seamBg.opacity(0.85))
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                    .strokeBorder(
-                                        note.isCompleted ? palette.sealRed.opacity(0.7) : palette.boardBorder,
-                                        lineWidth: 0.8
-                                    )
-                            )
+                            Text(note.isCompleted ? "已毕" : "完结")
+                                .font(FuJianTypography.sealFont(10))
+                                .tracking(1)
+                                .foregroundStyle(note.isCompleted ? Color(hex: 0xF7F6F1) : palette.sealRed)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2.2)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                        .fill(note.isCompleted ? palette.sealRed : palette.sealRedWash)
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                        .strokeBorder(palette.sealRed.opacity(0.75), lineWidth: 0.85)
+                                )
                         }
                         .buttonStyle(.plain)
                     }
 
                     Button(action: onOpenEditor) {
-                        VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .leading, spacing: 3.5) {
                             Text(note.displayTitle)
                                 .font(FuJianTypography.titleFont(fontSize.cardTitleSize, mode: fontMode))
                                 .foregroundStyle(palette.inkJiao)
@@ -89,7 +103,7 @@ struct SingleNotePeekView: View {
                                 Text(bodyCopy)
                                     .font(FuJianTypography.bodyFont(fontSize.cardBodySize, mode: fontMode))
                                     .foregroundStyle(palette.inkNong)
-                                    .lineSpacing(1.5)
+                                    .lineSpacing(1.4)
                                     .lineLimit(2)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                             }
@@ -98,16 +112,16 @@ struct SingleNotePeekView: View {
 
                             HStack(spacing: 5) {
                                 Text(DateText.relative(note.updatedAt))
-                                    .font(FuJianTypography.bodyFont(10, mode: fontMode))
+                                    .font(FuJianTypography.bodyFont(9.8, mode: fontMode))
                                     .foregroundStyle(palette.inkQing)
                                 Spacer()
                                 if let dueAt = note.dueAt {
                                     Text(DateText.dueShort(dueAt, isCompleted: note.isCompleted))
-                                        .font(FuJianTypography.bodyFont(10.2, mode: fontMode, weight: note.isOverdue ? .semibold : .regular))
+                                        .font(FuJianTypography.bodyFont(10, mode: fontMode, weight: note.isOverdue ? .semibold : .regular))
                                         .foregroundStyle(note.isOverdue ? palette.sealRed : palette.inkDan)
                                 } else {
-                                    Text("点击研墨编辑 ▸")
-                                        .font(FuJianTypography.bodyFont(10, mode: fontMode))
+                                    Text("点笺研墨 ▸")
+                                        .font(FuJianTypography.bodyFont(9.8, mode: fontMode))
                                         .foregroundStyle(palette.inkDan)
                                 }
                             }
@@ -117,19 +131,19 @@ struct SingleNotePeekView: View {
                     .buttonStyle(.plain)
                 }
                 .padding(.horizontal, 12)
-                .padding(.top, 8)
-                .padding(.bottom, 9)
+                .padding(.top, 7)
+                .padding(.bottom, 8)
             }
         }
         .frame(width: SeamMetrics.singlePeekSize.width, height: SeamMetrics.singlePeekSize.height)
-        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .clipShape(flushShape)
         .overlay(
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .strokeBorder(note.isOverdue ? palette.sealRed.opacity(0.65) : wash.border, lineWidth: 1)
+            flushShape
+                .strokeBorder(note.isOverdue ? palette.sealRed.opacity(0.65) : wash.border, lineWidth: 0.95)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .strokeBorder(palette.wusilanLine, lineWidth: 0.65)
+            flushShape
+                .strokeBorder(palette.wusilanLine, lineWidth: 0.6)
                 .padding(2.5)
                 .allowsHitTesting(false)
         )

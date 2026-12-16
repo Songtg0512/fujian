@@ -45,13 +45,13 @@ final class FuJianTests: XCTestCase {
             mode: .bookmarkTabs, edge: .top,
             slipCount: 4, overflowCount: 0, badgeCount: 2
         )
-        XCTAssertEqual(microTabs.width, 24)
-        XCTAssertEqual(microTabsWithOverflow.width, 24)
+        XCTAssertEqual(microTabs.width, 33)
+        XCTAssertEqual(microTabsWithOverflow.width, 33)
         XCTAssertGreaterThan(microTabsWithOverflow.height, microTabs.height)
         XCTAssertEqual(slimSegmentsHorizontal.height, 12)
 
-        let parsed = EdgeSlipItem.makeGlyphs(from: "周五版本发布核验", maxCount: 2)
-        XCTAssertEqual(parsed.glyphs, ["周", "五"])
+        let parsed = EdgeSlipItem.makeGlyphs(from: "周五版本发布核验", maxCount: 3)
+        XCTAssertEqual(parsed.glyphs, ["周", "五", "版"])
         XCTAssertTrue(parsed.truncated)
     }
 

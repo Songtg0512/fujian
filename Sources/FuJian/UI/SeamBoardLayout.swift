@@ -13,7 +13,7 @@ struct EdgeSlipItem: Identifiable, Equatable {
     let isOverdue: Bool
     let isPinned: Bool
 
-    static func makeGlyphs(from rawTitle: String, maxCount: Int = 2) -> (glyphs: [String], truncated: Bool) {
+    static func makeGlyphs(from rawTitle: String, maxCount: Int = 3) -> (glyphs: [String], truncated: Bool) {
         let condensed = rawTitle
             .components(separatedBy: .whitespacesAndNewlines)
             .joined()
@@ -36,16 +36,16 @@ struct EdgeBadgeItem: Identifiable, Equatable {
 }
 
 enum SeamMetrics {
-    // 1. Default Clean Xuan Micro-Tabs (22pt 等宽齐整宣纸二字微签，悬停哪枚只单独抽出哪张便笺)
-    static let microTabThickness: CGFloat = 24
-    static let microTabHeight: CGFloat = 48
-    static let microTabGap: CGFloat = 4
-    static let microTabStride: CGFloat = microTabHeight + microTabGap // 52pt
+    // 1. Default Cascading Shanshui Floral Paper Slips (错落叠压的山水花笺耳 · 悬停单笺从屏侧一体抽出)
+    static let microTabThickness: CGFloat = 33
+    static let microTabHeight: CGFloat = 72
+    static let microTabOverlap: CGFloat = 8
+    static let microTabStride: CGFloat = microTabHeight - microTabOverlap // 64pt
 
-    static let microHorizontalWidth: CGFloat = 52
-    static let microHorizontalStride: CGFloat = microHorizontalWidth + microTabGap
+    static let microHorizontalWidth: CGFloat = 68
+    static let microHorizontalStride: CGFloat = microHorizontalWidth - microTabOverlap
 
-    // 2. Ultra-Slim Ink-Segment Strip (10pt 极简竹节窄条，悬停哪段只单独抽出哪张便笺)
+    // 2. Ultra-Slim Ink-Segment Strip (10pt 极简竹节窄条)
     static let slimTickThickness: CGFloat = 10
     static let slimTickHeight: CGFloat = 30
     static let slimTickGap: CGFloat = 4
@@ -54,14 +54,15 @@ enum SeamMetrics {
     static let slimHorizontalWidth: CGFloat = 32
     static let slimHorizontalStride: CGFloat = slimHorizontalWidth + slimTickGap
 
-    // Bottom equal-width micro controls (严格与微签等宽齐整，绝不突兀外凸)
-    static let overflowButtonExtent: CGFloat = 20
-    static let boardButtonExtent: CGFloat = 22
-    static let plusButtonExtent: CGFloat = 22
-    static let outerPad: CGFloat = 4
+    // Whisper-light hollow carved colophon seal at the foot (押角朱文小联章，绝不喧宾夺主)
+    static let colophonGap: CGFloat = 6
+    static let overflowButtonExtent: CGFloat = 18
+    static let boardButtonExtent: CGFloat = 20
+    static let plusButtonExtent: CGFloat = 20
+    static let outerPad: CGFloat = 6
 
-    // Single-Note Hover Peek Card dimensions (悬停单签时抽出的单张水墨便笺速览卡)
-    static let singlePeekSize = CGSize(width: 256, height: 132)
+    // Single-Note Flush Pull-Out Shanshui Card (悬停单枚花笺时从屏侧 0px 一体抽出的单张山水画笺)
+    static let singlePeekSize = CGSize(width: 268, height: 122)
 
     static let badgeSize: CGFloat = 22
 
@@ -89,9 +90,17 @@ enum SeamMetrics {
 
     static func itemsStackSpan(mode: SeamDisplayMode, count: Int, isVertical: Bool) -> CGFloat {
         let n = max(1, count)
-        let ext = itemExtent(mode: mode, isVertical: isVertical)
-        let gap: CGFloat = (mode == .inkBadges) ? 4 : microTabGap
-        return CGFloat(n) * ext + CGFloat(n - 1) * gap
+        switch mode {
+        case .capsuleToTabs:
+            let ext = itemExtent(mode: mode, isVertical: isVertical)
+            let stride = itemStride(mode: mode, isVertical: isVertical)
+            return ext + CGFloat(n - 1) * stride
+        case .bookmarkTabs:
+            let ext = itemExtent(mode: mode, isVertical: isVertical)
+            return CGFloat(n) * ext + CGFloat(n - 1) * slimTickGap
+        case .inkBadges:
+            return CGFloat(n) * 26 + CGFloat(n - 1) * 4
+        }
     }
 
     static func panelSize(
@@ -105,9 +114,9 @@ enum SeamMetrics {
         switch mode {
         case .capsuleToTabs:
             let stack = itemsStackSpan(mode: mode, count: slipCount, isVertical: isVert)
-            let ov: CGFloat = overflowCount > 0 ? (microTabGap + overflowButtonExtent) : 0
-            let footer = ov + microTabGap + boardButtonExtent + microTabGap + plusButtonExtent
-            let total = outerPad * 2 + stack + footer
+            let ov: CGFloat = overflowCount > 0 ? overflowButtonExtent : 0
+            let colophon = colophonGap + ov + boardButtonExtent + plusButtonExtent
+            let total = outerPad * 2 + stack + colophon
             return isVert
                 ? CGSize(width: microTabThickness, height: total)
                 : CGSize(width: total, height: microTabThickness)

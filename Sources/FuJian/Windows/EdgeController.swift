@@ -36,6 +36,7 @@ final class EdgeController: NSObject {
     private var cancellables = Set<AnyCancellable>()
     private var mouseTimer: Timer?
     private var globalMouseMonitor: Any?
+    private var localMouseMonitor: Any?
     private var globalClickMonitor: Any?
     private let mouseLocation: () -> CGPoint
     private var dueTimer: Timer?
@@ -92,6 +93,10 @@ final class EdgeController: NSObject {
         installKeyMonitor()
         globalMouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { [weak self] _ in
             self?.mouseTick()
+        }
+        localMouseMonitor = NSEvent.addLocalMonitorForEvents(matching: .mouseMoved) { [weak self] event in
+            self?.mouseTick()
+            return event
         }
         globalClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -198,6 +203,10 @@ final class EdgeController: NSObject {
             NSEvent.removeMonitor(globalMouseMonitor)
             self.globalMouseMonitor = nil
         }
+        if let localMouseMonitor {
+            NSEvent.removeMonitor(localMouseMonitor)
+            self.localMouseMonitor = nil
+        }
         if let globalClickMonitor {
             NSEvent.removeMonitor(globalClickMonitor)
             self.globalClickMonitor = nil
@@ -243,7 +252,7 @@ final class EdgeController: NSObject {
         seamState.overflowCount = max(0, active.count - topNotes.count)
         seamState.slips = topNotes.map { note in
             let grp = store.resolvedGroup(for: note)
-            let parsed = EdgeSlipItem.makeGlyphs(from: note.displayTitle, maxCount: 2)
+            let parsed = EdgeSlipItem.makeGlyphs(from: note.displayTitle, maxCount: 3)
             return EdgeSlipItem(
                 id: note.id,
                 groupID: grp.id,
@@ -508,20 +517,20 @@ final class EdgeController: NSObject {
                 count: count,
                 isVertical: isVert
             )
-            if coord <= stackEnd + SeamMetrics.microTabGap * 0.5 {
+            if coord <= stackEnd + SeamMetrics.colophonGap * 0.5 {
                 let idx = min(max(0, Int(floor((coord - SeamMetrics.outerPad) / stride))), count - 1)
                 return .slip(index: idx)
             }
-            var cursor = stackEnd
+            var cursor = stackEnd + SeamMetrics.colophonGap
             if seamState.overflowCount > 0 {
-                let ovEnd = cursor + SeamMetrics.microTabGap + SeamMetrics.overflowButtonExtent
-                if coord <= ovEnd + SeamMetrics.microTabGap * 0.5 {
+                let ovEnd = cursor + SeamMetrics.overflowButtonExtent
+                if coord <= ovEnd {
                     return .overflow
                 }
                 cursor = ovEnd
             }
-            let boardEnd = cursor + SeamMetrics.microTabGap + SeamMetrics.boardButtonExtent
-            if coord <= boardEnd + SeamMetrics.microTabGap * 0.5 {
+            let boardEnd = cursor + SeamMetrics.boardButtonExtent
+            if coord <= boardEnd {
                 return .boardToggle
             }
             return .newNote
@@ -704,6 +713,7 @@ final class EdgeController: NSObject {
             SingleNotePeekView(
                 note: note,
                 group: group,
+                edge: preferences.anchor.edge,
                 palette: palette,
                 fontMode: preferences.typographyMode,
                 fontSize: preferences.noteFontSize,
@@ -833,7 +843,6 @@ final class EdgeController: NSObject {
         let size = SeamMetrics.singlePeekSize
         let usable = screen.visibleFrame
         let seam = seamPanel.frame
-        let gap: CGFloat = 5
         let isVert = preferences.anchor.edge.isVertical
         let stride = SeamMetrics.itemStride(mode: preferences.seamDisplayMode, isVertical: isVert)
         let extent = SeamMetrics.itemExtent(mode: preferences.seamDisplayMode, isVertical: isVert)
@@ -841,27 +850,26 @@ final class EdgeController: NSObject {
         var x: CGFloat
         var y: CGFloat
 
+        // Flush 0px against the physical screen bezel so the hovered slip itself pulls out as one continuous card!
         switch preferences.anchor.edge {
         case .left:
             let slipCenterY = seam.maxY - SeamMetrics.outerPad - CGFloat(index) * stride - extent / 2
-            x = seam.maxX + gap
-            y = slipCenterY - size.height / 2
+            x = seam.minX
+            y = EdgeGeometry.clamp(slipCenterY - size.height / 2, lower: usable.minY + 8, upper: usable.maxY - size.height - 8)
         case .right:
             let slipCenterY = seam.maxY - SeamMetrics.outerPad - CGFloat(index) * stride - extent / 2
-            x = seam.minX - gap - size.width
-            y = slipCenterY - size.height / 2
+            x = seam.maxX - size.width
+            y = EdgeGeometry.clamp(slipCenterY - size.height / 2, lower: usable.minY + 8, upper: usable.maxY - size.height - 8)
         case .top:
             let slipCenterX = seam.minX + SeamMetrics.outerPad + CGFloat(index) * stride + extent / 2
-            x = slipCenterX - size.width / 2
-            y = seam.minY - gap - size.height
+            x = EdgeGeometry.clamp(slipCenterX - size.width / 2, lower: usable.minX + 8, upper: usable.maxX - size.width - 8)
+            y = seam.maxY - size.height
         case .bottom:
             let slipCenterX = seam.minX + SeamMetrics.outerPad + CGFloat(index) * stride + extent / 2
-            x = slipCenterX - size.width / 2
-            y = seam.maxY + gap
+            x = EdgeGeometry.clamp(slipCenterX - size.width / 2, lower: usable.minX + 8, upper: usable.maxX - size.width - 8)
+            y = seam.minY
         }
 
-        x = EdgeGeometry.clamp(x, lower: usable.minX + 8, upper: usable.maxX - size.width - 8)
-        y = EdgeGeometry.clamp(y, lower: usable.minY + 8, upper: usable.maxY - size.height - 8)
         return CGRect(x: x, y: y, width: size.width, height: size.height).integral
     }
 
