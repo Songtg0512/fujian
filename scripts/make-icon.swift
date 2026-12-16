@@ -1,7 +1,8 @@
 import AppKit
 import Foundation
 
-// Draws the 1024 px master icon for 浮笺 (FuJian) — Xuan paper + Ink-wash Shanshui + Cinnabar Seal.
+// Draws the 1024 px master macOS app icon for 浮笺 (FuJian):
+// Pure Song-dynasty Shanshui album leaf (宋韵山水册页 + 寒江孤舟 + 西泠朱砂白文方印「浮」), zero legacy UI skeleton.
 let outputPath = CommandLine.arguments.count > 1
     ? CommandLine.arguments[1]
     : "Resources/icon-1024.png"
@@ -43,151 +44,201 @@ func roundedPath(_ rect: NSRect, radius: CGFloat) -> NSBezierPath {
     NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius)
 }
 
-let baseRect = NSRect(x: 62, y: 62, width: 900, height: 900)
-let base = roundedPath(baseRect, radius: 210)
+// Apple HIG macOS squircle bounds (832x832 inside 1024x1024 with soft drop shadow)
+let baseRect = NSRect(x: 96, y: 96, width: 832, height: 832)
+let base = roundedPath(baseRect, radius: 188)
 
 let outerShadow = NSShadow()
-outerShadow.shadowColor = NSColor.black.withAlphaComponent(0.22)
-outerShadow.shadowBlurRadius = 34
+outerShadow.shadowColor = NSColor.black.withAlphaComponent(0.24)
+outerShadow.shadowBlurRadius = 32
 outerShadow.shadowOffset = NSSize(width: 0, height: -14)
 NSGraphicsContext.saveGraphicsState()
 outerShadow.set()
-color(0xF6F5EE).setFill()
+color(0xF6F4EC).setFill()
 base.fill()
 NSGraphicsContext.restoreGraphicsState()
 
 NSGraphicsContext.saveGraphicsState()
 base.addClip()
 
-// Warm raw Xuan paper gradient
-NSGradient(colors: [color(0xFAF9F4), color(0xEAE8DF)])!.draw(
-    from: NSPoint(x: 200, y: 960),
-    to: NSPoint(x: 820, y: 60),
+// 1. Aged raw Xuan paper background with subtle cyan-mist sky wash
+NSGradient(colors: [
+    color(0xEFF3F1),
+    color(0xF8F6EF),
+    color(0xEAE4D6)
+])!.draw(
+    from: NSPoint(x: 512, y: 928),
+    to: NSPoint(x: 512, y: 96),
     options: [.drawsBeforeStartingLocation, .drawsAfterEndingLocation]
 )
 
-// Distant misty mountain ridge (远山清墨)
-let farMt = NSBezierPath()
-farMt.move(to: NSPoint(x: 60, y: 60))
-farMt.line(to: NSPoint(x: 60, y: 420))
-farMt.curve(to: NSPoint(x: 420, y: 470), controlPoint1: NSPoint(x: 190, y: 530), controlPoint2: NSPoint(x: 310, y: 390))
-farMt.curve(to: NSPoint(x: 964, y: 495), controlPoint1: NSPoint(x: 560, y: 560), controlPoint2: NSPoint(x: 780, y: 390))
-farMt.line(to: NSPoint(x: 964, y: 60))
-farMt.close()
+// 2. Song-dynasty Wusilan double-line inner album border (宋版册页乌丝栏内框)
+let outerBorder = roundedPath(baseRect.insetBy(dx: 34, dy: 34), radius: 156)
+color(0x2A3337, alpha: 0.16).setStroke()
+outerBorder.lineWidth = 3.5
+outerBorder.stroke()
+
+let innerBorder = roundedPath(baseRect.insetBy(dx: 46, dy: 46), radius: 146)
+color(0x2A3337, alpha: 0.09).setStroke()
+innerBorder.lineWidth = 2.0
+innerBorder.stroke()
+
+// 3. Distant Cinnabar sun softly veiled in mountain mist (远天朱砂朝日)
+let sunGlow = NSBezierPath(ovalIn: NSRect(x: 608, y: 634, width: 132, height: 132))
 NSGraphicsContext.saveGraphicsState()
-farMt.addClip()
-NSGradient(colors: [color(0x425158, alpha: 0.18), color(0x425158, alpha: 0.02)])!.draw(
-    from: NSPoint(x: 512, y: 540), to: NSPoint(x: 512, y: 120), options: [.drawsBeforeStartingLocation, .drawsAfterEndingLocation]
+sunGlow.addClip()
+NSGradient(colors: [color(0xB83A28, alpha: 0.20), color(0xB83A28, alpha: 0.0)])!.draw(
+    fromCenter: NSPoint(x: 674, y: 700),
+    radius: 10,
+    toCenter: NSPoint(x: 674, y: 700),
+    radius: 66,
+    options: []
 )
 NSGraphicsContext.restoreGraphicsState()
 
-// Midground ink mountain (中山淡墨)
-let midMt = NSBezierPath()
-midMt.move(to: NSPoint(x: 60, y: 60))
-midMt.line(to: NSPoint(x: 60, y: 310))
-midMt.curve(to: NSPoint(x: 530, y: 335), controlPoint1: NSPoint(x: 220, y: 430), controlPoint2: NSPoint(x: 370, y: 240))
-midMt.curve(to: NSPoint(x: 964, y: 365), controlPoint1: NSPoint(x: 690, y: 430), controlPoint2: NSPoint(x: 840, y: 310))
-midMt.line(to: NSPoint(x: 964, y: 60))
-midMt.close()
+let sunCore = NSBezierPath(ovalIn: NSRect(x: 642, y: 668, width: 64, height: 64))
+color(0xB53826, alpha: 0.82).setFill()
+sunCore.fill()
+
+// 4. Far misty cyan-ink peaks (第一重：远山青黛)
+let farPeak = NSBezierPath()
+farPeak.move(to: NSPoint(x: 96, y: 310))
+farPeak.line(to: NSPoint(x: 96, y: 495))
+farPeak.curve(to: NSPoint(x: 410, y: 585), controlPoint1: NSPoint(x: 210, y: 510), controlPoint2: NSPoint(x: 330, y: 650))
+farPeak.curve(to: NSPoint(x: 675, y: 515), controlPoint1: NSPoint(x: 495, y: 520), controlPoint2: NSPoint(x: 585, y: 470))
+farPeak.curve(to: NSPoint(x: 928, y: 575), controlPoint1: NSPoint(x: 760, y: 560), controlPoint2: NSPoint(x: 845, y: 635))
+farPeak.line(to: NSPoint(x: 928, y: 310))
+farPeak.close()
 NSGraphicsContext.saveGraphicsState()
-midMt.addClip()
-NSGradient(colors: [color(0x2A3439, alpha: 0.30), color(0x2A3439, alpha: 0.05)])!.draw(
-    from: NSPoint(x: 512, y: 420), to: NSPoint(x: 512, y: 80), options: [.drawsBeforeStartingLocation, .drawsAfterEndingLocation]
+farPeak.addClip()
+NSGradient(colors: [color(0x47616A, alpha: 0.26), color(0x47616A, alpha: 0.01)])!.draw(
+    from: NSPoint(x: 512, y: 635),
+    to: NSPoint(x: 512, y: 340),
+    options: [.drawsBeforeStartingLocation, .drawsAfterEndingLocation]
 )
 NSGraphicsContext.restoreGraphicsState()
 
-// Foreground dark ink cliff (近岸浓墨)
-let nearMt = NSBezierPath()
-nearMt.move(to: NSPoint(x: 60, y: 60))
-nearMt.line(to: NSPoint(x: 60, y: 215))
-nearMt.curve(to: NSPoint(x: 620, y: 185), controlPoint1: NSPoint(x: 240, y: 280), controlPoint2: NSPoint(x: 450, y: 135))
-nearMt.curve(to: NSPoint(x: 964, y: 235), controlPoint1: NSPoint(x: 780, y: 235), controlPoint2: NSPoint(x: 880, y: 245))
-nearMt.line(to: NSPoint(x: 964, y: 60))
-nearMt.close()
-color(0x1D2225, alpha: 0.52).setFill()
-nearMt.fill()
-
-// Left edge dark ink spine & bookmark title slip (贴边题签意象)
-let edgeBar = roundedPath(NSRect(x: 132, y: 250, width: 22, height: 524), radius: 11)
-color(0x1D2225, alpha: 0.88).setFill()
-edgeBar.fill()
-
-// Floating Xuan note card in center-right
-let cardRect = NSRect(x: 218, y: 286, width: 576, height: 468)
-let cardPath = roundedPath(cardRect, radius: 34)
-let cardShadow = NSShadow()
-cardShadow.shadowColor = NSColor.black.withAlphaComponent(0.16)
-cardShadow.shadowBlurRadius = 28
-cardShadow.shadowOffset = NSSize(width: 0, height: -10)
+// 5. Dramatic soaring Song-dynasty main mountain peak (第二重：溪山主峰浓淡晕染，山腰留白作云带)
+let mainPeak = NSBezierPath()
+mainPeak.move(to: NSPoint(x: 96, y: 240))
+mainPeak.line(to: NSPoint(x: 96, y: 420))
+mainPeak.curve(to: NSPoint(x: 340, y: 465), controlPoint1: NSPoint(x: 185, y: 455), controlPoint2: NSPoint(x: 265, y: 405))
+mainPeak.curve(to: NSPoint(x: 568, y: 662), controlPoint1: NSPoint(x: 430, y: 535), controlPoint2: NSPoint(x: 505, y: 685))
+mainPeak.curve(to: NSPoint(x: 790, y: 435), controlPoint1: NSPoint(x: 635, y: 638), controlPoint2: NSPoint(x: 705, y: 480))
+mainPeak.curve(to: NSPoint(x: 928, y: 468), controlPoint1: NSPoint(x: 845, y: 405), controlPoint2: NSPoint(x: 888, y: 455))
+mainPeak.line(to: NSPoint(x: 928, y: 240))
+mainPeak.close()
 NSGraphicsContext.saveGraphicsState()
-cardShadow.set()
-color(0xFCFBF7, alpha: 0.96).setFill()
-cardPath.fill()
-NSGraphicsContext.restoreGraphicsState()
-
-color(0x2B3336, alpha: 0.16).setStroke()
-cardPath.lineWidth = 3
-cardPath.stroke()
-
-// Ink brushstroke top header on card
-NSGraphicsContext.saveGraphicsState()
-cardPath.addClip()
-let brushRect = NSRect(x: 218, y: 734, width: 520, height: 20)
-NSGradient(colors: [color(0x1E2427), color(0x526066, alpha: 0.5), color(0x526066, alpha: 0.0)])!.draw(
-    in: brushRect, angle: 0
+mainPeak.addClip()
+NSGradient(colors: [
+    color(0x212D32, alpha: 0.72),
+    color(0x35474E, alpha: 0.34),
+    color(0xF6F4EC, alpha: 0.0)
+])!.draw(
+    from: NSPoint(x: 560, y: 670),
+    to: NSPoint(x: 560, y: 270),
+    options: [.drawsBeforeStartingLocation, .drawsAfterEndingLocation]
 )
 NSGraphicsContext.restoreGraphicsState()
 
-// Subtle ink text lines inside floating card
-for (y, w, alpha): (CGFloat, CGFloat, CGFloat) in [(634, 240, 0.82), (552, 340, 0.42), (484, 290, 0.34), (416, 210, 0.28)] {
-    let line = roundedPath(NSRect(x: 282, y: y, width: w, height: 20), radius: 10)
-    color(0x22272A, alpha: alpha).setFill()
-    line.fill()
+// 6. Foreground ink cliff & calm river shoal (第三重：近岸焦墨坡石)
+let nearCliff = NSBezierPath()
+nearCliff.move(to: NSPoint(x: 96, y: 96))
+nearCliff.line(to: NSPoint(x: 96, y: 316))
+nearCliff.curve(to: NSPoint(x: 465, y: 238), controlPoint1: NSPoint(x: 225, y: 355), controlPoint2: NSPoint(x: 350, y: 275))
+nearCliff.curve(to: NSPoint(x: 928, y: 205), controlPoint1: NSPoint(x: 615, y: 192), controlPoint2: NSPoint(x: 785, y: 242))
+nearCliff.line(to: NSPoint(x: 928, y: 96))
+nearCliff.close()
+NSGraphicsContext.saveGraphicsState()
+nearCliff.addClip()
+NSGradient(colors: [color(0x182023, alpha: 0.88), color(0x253035, alpha: 0.62)])!.draw(
+    from: NSPoint(x: 320, y: 345),
+    to: NSPoint(x: 620, y: 96),
+    options: [.drawsBeforeStartingLocation, .drawsAfterEndingLocation]
+)
+NSGraphicsContext.restoreGraphicsState()
+
+// 7. Solitary skiff & distant wild geese (寒江一叶扁舟 + 天际双鸿)
+let boat = NSBezierPath()
+boat.move(to: NSPoint(x: 628, y: 282))
+boat.curve(to: NSPoint(x: 742, y: 285), controlPoint1: NSPoint(x: 664, y: 266), controlPoint2: NSPoint(x: 708, y: 268))
+color(0x1B2225, alpha: 0.85).setStroke()
+boat.lineWidth = 7.5
+boat.lineCapStyle = .round
+boat.stroke()
+
+let canopy = roundedPath(NSRect(x: 670, y: 281, width: 34, height: 17), radius: 8)
+color(0x1B2225, alpha: 0.82).setFill()
+canopy.fill()
+
+let ripple = NSBezierPath()
+ripple.move(to: NSPoint(x: 606, y: 260))
+ripple.line(to: NSPoint(x: 720, y: 260))
+color(0x2D3B40, alpha: 0.24).setStroke()
+ripple.lineWidth = 3.5
+ripple.lineCapStyle = .round
+ripple.stroke()
+
+for (gx, gy, span): (CGFloat, CGFloat, CGFloat) in [(468, 728, 22), (512, 756, 16)] {
+    let bird = NSBezierPath()
+    bird.move(to: NSPoint(x: gx - span, y: gy - 6))
+    bird.curve(to: NSPoint(x: gx, y: gy + 4), controlPoint1: NSPoint(x: gx - span * 0.6, y: gy + 5), controlPoint2: NSPoint(x: gx - span * 0.2, y: gy + 5))
+    bird.curve(to: NSPoint(x: gx + span, y: gy - 6), controlPoint1: NSPoint(x: gx + span * 0.2, y: gy + 5), controlPoint2: NSPoint(x: gx + span * 0.6, y: gy + 5))
+    color(0x222B2F, alpha: 0.62).setStroke()
+    bird.lineWidth = 4.2
+    bird.lineCapStyle = .round
+    bird.stroke()
 }
 
-// Xiling Cinnabar Seal Stamp (西泠朱砂白文方印：「浮」)
-let sealRect = NSRect(x: 618, y: 548, width: 124, height: 124)
-let sealPath = roundedPath(sealRect, radius: 14)
+// 8. Authentic Xiling Cinnabar Carved Seal Stamp in upper-left sky (西泠白文名章「浮笺」)
+let sealRect = NSRect(x: 174, y: 584, width: 204, height: 204)
+let sealPath = roundedPath(sealRect, radius: 22)
+let sealShadow = NSShadow()
+sealShadow.shadowColor = color(0x7A1E12, alpha: 0.28)
+sealShadow.shadowBlurRadius = 18
+sealShadow.shadowOffset = NSSize(width: 0, height: -6)
+NSGraphicsContext.saveGraphicsState()
+sealShadow.set()
 color(0xB53826).setFill()
 sealPath.fill()
+NSGraphicsContext.restoreGraphicsState()
 
-let innerSeal = roundedPath(sealRect.insetBy(dx: 9, dy: 9), radius: 8)
-color(0xFAF8F2, alpha: 0.78).setStroke()
-innerSeal.lineWidth = 4
-innerSeal.stroke()
+let sealInner = roundedPath(sealRect.insetBy(dx: 13, dy: 13), radius: 13)
+color(0xFAF8F2, alpha: 0.72).setStroke()
+sealInner.lineWidth = 4.5
+sealInner.stroke()
+
+let sealFont = NSFont(name: "Songti SC", size: 118)
+    .map { NSFontManager.shared.convert($0, toHaveTrait: .boldFontMask) }
+    ?? NSFont.systemFont(ofSize: 116, weight: .bold)
 
 let paragraph = NSMutableParagraphStyle()
 paragraph.alignment = .center
-let sealFont = NSFont(name: "Songti SC", size: 72) ?? NSFont.boldSystemFont(ofSize: 70)
-let attrs: [NSAttributedString.Key: Any] = [
+let sealAttrs: [NSAttributedString.Key: Any] = [
     .font: sealFont,
     .foregroundColor: color(0xFAF8F2),
     .paragraphStyle: paragraph
 ]
-let glyph = NSAttributedString(string: "浮", attributes: attrs)
+let glyph = NSAttributedString(string: "浮", attributes: sealAttrs)
 let glyphSize = glyph.size()
-glyph.draw(in: NSRect(
+let glyphRect = NSRect(
     x: sealRect.midX - glyphSize.width / 2,
-    y: sealRect.midY - glyphSize.height / 2 - 3,
+    y: sealRect.midY - glyphSize.height / 2 - 4,
     width: glyphSize.width,
     height: glyphSize.height
-))
+)
+glyph.draw(in: glyphRect)
 
 NSGraphicsContext.restoreGraphicsState()
 
-// Crisp outer border
-let rim = roundedPath(baseRect.insetBy(dx: 1.5, dy: 1.5), radius: 209)
-color(0x22272A, alpha: 0.14).setStroke()
-rim.lineWidth = 3
-rim.stroke()
+// Subtle outer squircle rim
+color(0x222A2D, alpha: 0.14).setStroke()
+base.lineWidth = 2.5
+base.stroke()
 
 NSGraphicsContext.restoreGraphicsState()
 
-guard let data = rep.representation(using: .png, properties: [:]) else {
-    fputs("Could not render icon.\n", stderr)
-    exit(1)
-}
-let url = URL(fileURLWithPath: outputPath)
-try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-try data.write(to: url)
-print("Wrote \(outputPath)")
+let pngData = rep.representation(using: .png, properties: [:])!
+let outURL = URL(fileURLWithPath: outputPath)
+try FileManager.default.createDirectory(at: outURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+try pngData.write(to: outURL, options: .atomic)

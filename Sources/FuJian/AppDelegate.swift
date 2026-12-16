@@ -15,6 +15,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        if let appIconURL = Bundle.main.url(forResource: "AppIcon", withExtension: "icns"),
+           let freshIcon = NSImage(contentsOf: appIconURL) {
+            NSApp.applicationIconImage = freshIcon
+        }
         NSApp.mainMenu = buildMainMenu()
 
         let environment = ProcessInfo.processInfo.environment
