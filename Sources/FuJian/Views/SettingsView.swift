@@ -35,6 +35,7 @@ struct SettingsView: View {
     @ObservedObject var preferences: AppPreferences
     let onResetPosition: () -> Void
     let onRevealStorage: () -> Void
+    var onPreviewDueAlert: () -> Void = {}
     var onCloseWindow: () -> Void = {}
     var onMinimizeWindow: () -> Void = {}
     var onRecenterWindow: () -> Void = {}
@@ -499,6 +500,55 @@ struct SettingsView: View {
                 isOn: $preferences.enableDueAlertPopup
             )
 
+            if preferences.enableDueAlertPopup {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text("司晨提醒形制（五式可选）")
+                            .font(FuJianTypography.titleFont(13, mode: fontMode))
+                            .foregroundStyle(palette.inkJiao)
+
+                        Spacer()
+
+                        Button(action: onPreviewDueAlert) {
+                            HStack(spacing: 4) {
+                                Text("试")
+                                    .font(FuJianTypography.sealFont(9.5))
+                                    .foregroundStyle(Color(hex: 0xFAF7F0))
+                                    .frame(width: 14, height: 14)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                                            .fill(palette.sealRed)
+                                    )
+                                Text("试览响笺效果")
+                                    .font(FuJianTypography.bodyFont(11.2, mode: fontMode, weight: .medium))
+                                    .foregroundStyle(palette.sealRed)
+                            }
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(
+                                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                    .fill(palette.sealRedWash)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                    .strokeBorder(palette.sealRed.opacity(0.45), lineWidth: 0.8)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    LazyVGrid(
+                        columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
+                        spacing: 10
+                    ) {
+                        ForEach(DueAlertStyle.allCases, id: \.self) { item in
+                            dueAlertStyleCard(item)
+                        }
+                    }
+                }
+                .padding(.top, 2)
+            }
+
             folioSwitchRow(
                 title: "司晨清磬提示音",
                 subtitle: "便笺到点弹出提醒时伴随一声清越提示音，并同步推送 macOS 通知横幅",
@@ -566,6 +616,50 @@ struct SettingsView: View {
         } label: {
             HStack(spacing: 10) {
                 PeekStyleDiagramIcon(style: item, palette: palette, isSelected: selected)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.title)
+                        .font(FuJianTypography.titleFont(13, mode: fontMode, weight: .bold))
+                        .foregroundStyle(palette.inkJiao)
+                    Text(item.subtitle)
+                        .font(FuJianTypography.bodyFont(10.5, mode: fontMode))
+                        .foregroundStyle(palette.inkDan)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 2)
+
+                if selected {
+                    RoundedRectangle(cornerRadius: 2, style: .continuous)
+                        .fill(palette.sealRed)
+                        .frame(width: 7, height: 7)
+                }
+            }
+            .padding(.horizontal, 11)
+            .padding(.vertical, 9)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 8.5, style: .continuous)
+                    .fill(selected ? palette.seamBg : palette.inkWash.opacity(0.65))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 8.5, style: .continuous)
+                    .strokeBorder(
+                        selected ? palette.sealRed : palette.boardBorder,
+                        lineWidth: selected ? 1.25 : 0.8
+                    )
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func dueAlertStyleCard(_ item: DueAlertStyle) -> some View {
+        let selected = preferences.dueAlertStyle == item
+        return Button {
+            preferences.dueAlertStyle = item
+        } label: {
+            HStack(spacing: 10) {
+                DueAlertStyleDiagramIcon(style: item, palette: palette, isSelected: selected)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.title)

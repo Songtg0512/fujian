@@ -155,6 +155,7 @@ final class FuJianCoreTests: XCTestCase {
         prefs.themeMode = .xiaoxiang
         prefs.mountainDensity = .mist
         prefs.typographyMode = .kaiTi
+        prefs.dueAlertStyle = .sundialGnomon
 
         XCTAssertEqual(prefs.anchor.edge, .right)
         XCTAssertEqual(prefs.anchor.fraction, 0.92, accuracy: 0.001)
@@ -170,5 +171,7 @@ final class FuJianCoreTests: XCTestCase {
         XCTAssertEqual(reloaded.themeMode, .xiaoxiang)
         XCTAssertEqual(reloaded.mountainDensity, .mist)
         XCTAssertEqual(reloaded.typographyMode, .kaiTi)
+        XCTAssertEqual(reloaded.dueAlertStyle, .sundialGnomon)
+        XCTAssertEqual(DueAlertStyle.allCases.count, 5)
     }
 }

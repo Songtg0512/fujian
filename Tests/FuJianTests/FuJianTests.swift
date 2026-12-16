@@ -94,6 +94,8 @@ final class FuJianTests: XCTestCase {
         XCTAssertEqual(Layout.settingsSize, CGSize(width: 760, height: 560))
         XCTAssertEqual(Layout.statusPopoverSize.width, 348)
         XCTAssertEqual(NotePeekStyle.allCases.count, 5)
+        XCTAssertEqual(DueAlertStyle.allCases.count, 5)
+        XCTAssertLessThan(DueReminderController.cardSize(for: .slimBanner).height, DueReminderController.cardSize(for: .xishanFolio).height)
         XCTAssertNotEqual(SeamMetrics.peekSize(for: .driftingCloud), SeamMetrics.peekSize(for: .hangingScroll))
         XCTAssertNotEqual(SeamMetrics.peekSize(for: .mountainRange), SeamMetrics.peekSize(for: .moonBamboo))
         XCTAssertNotEqual(SeamMetrics.peekSize(for: .bambooLeaf), SeamMetrics.peekSize(for: .moonBamboo))

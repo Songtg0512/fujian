@@ -182,6 +182,45 @@ public enum NotePeekStyle: String, Codable, CaseIterable, Sendable {
     }
 }
 
+/// Five restrained Song-dynasty Xuan-paper & Shanshui forms for due-time reminder cards (司晨提醒五式).
+public enum DueAlertStyle: String, Codable, CaseIterable, Sendable {
+    case xishanFolio     // 1. 溪山司晨（乌丝四角 · 经典山水册页）
+    case sundialGnomon   // 2. 日晷圭影（十二时辰圭表尺 · 宋刻赤道圆晷投日影）
+    case zhusilanLetter  // 3. 朱丝尺牍（宋式八行朱丝栏 · 斜钤四字篆印）
+    case sunriseMountain // 4. 破晓云山（三叠泼墨远山 · 破晓朱砂朝日）
+    case slimBanner      // 5. 素简横卷（108pt 低矮紧凑横卷 · 专注编码少遮挡）
+
+    public var title: String {
+        switch self {
+        case .xishanFolio: return "溪山司晨"
+        case .sundialGnomon: return "日晷圭影"
+        case .zhusilanLetter: return "朱丝尺牍"
+        case .sunriseMountain: return "破晓云山"
+        case .slimBanner: return "素简横卷"
+        }
+    }
+
+    public var shortTitle: String {
+        switch self {
+        case .xishanFolio: return "溪山"
+        case .sundialGnomon: return "日晷"
+        case .zhusilanLetter: return "尺牍"
+        case .sunriseMountain: return "破晓"
+        case .slimBanner: return "横卷"
+        }
+    }
+
+    public var subtitle: String {
+        switch self {
+        case .xishanFolio: return "乌丝四角折线 · 经典山水册页"
+        case .sundialGnomon: return "十二时辰圭表尺 · 宋刻圆晷日影"
+        case .zhusilanLetter: return "宋式八行朱丝栏 · 斜钤四字篆印"
+        case .sunriseMountain: return "三叠泼墨远山 · 破晓朱砂朝日"
+        case .slimBanner: return "低矮紧凑横卷条 · 专注编码零扰"
+        }
+    }
+}
+
 public enum SeamAnimation: String, Codable, CaseIterable, Sendable {
     case flow, breathe, ripple
 
@@ -311,6 +350,7 @@ public final class AppPreferences: ObservableObject {
         static let hideInFullscreen = "FuJian.hideInFullscreen.v1"
         static let enableDueAlertPopup = "FuJian.enableDueAlertPopup.v1"
         static let enableDueSound = "FuJian.enableDueSound.v1"
+        static let dueAlertStyle = "FuJian.dueAlertStyle.v1"
         static let themeMode = "FuJian.themeMode.v1"
         static let mountainDensity = "FuJian.mountainDensity.v1"
         static let typographyMode = "FuJian.typographyMode.v1"
@@ -405,6 +445,10 @@ public final class AppPreferences: ObservableObject {
         didSet { if !isLoading { defaults.set(enableDueSound, forKey: Keys.enableDueSound) } }
     }
 
+    @Published public var dueAlertStyle: DueAlertStyle {
+        didSet { if !isLoading { defaults.set(dueAlertStyle.rawValue, forKey: Keys.dueAlertStyle) } }
+    }
+
     @Published public var themeMode: ShanshuiThemeMode {
         didSet { if !isLoading { defaults.set(themeMode.rawValue, forKey: Keys.themeMode) } }
     }
@@ -481,6 +525,8 @@ public final class AppPreferences: ObservableObject {
         hideInFullscreenApps = defaults.bool(forKey: Keys.hideInFullscreen)
         enableDueAlertPopup = (defaults.object(forKey: Keys.enableDueAlertPopup) as? Bool) ?? true
         enableDueSound = (defaults.object(forKey: Keys.enableDueSound) as? Bool) ?? true
+        dueAlertStyle = defaults.string(forKey: Keys.dueAlertStyle)
+            .flatMap(DueAlertStyle.init(rawValue:)) ?? .xishanFolio
         themeMode = defaults.string(forKey: Keys.themeMode)
             .flatMap(ShanshuiThemeMode.init(rawValue:)) ?? .xishan
         mountainDensity = defaults.string(forKey: Keys.mountainDensity)

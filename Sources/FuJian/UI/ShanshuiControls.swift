@@ -394,6 +394,96 @@ struct PeekStyleDiagramIcon: View {
     }
 }
 
+/// Miniature vector diagram illustrating each of the 5 Song-dynasty due-reminder card styles.
+struct DueAlertStyleDiagramIcon: View {
+    let style: DueAlertStyle
+    let palette: ShanshuiPalette
+    let isSelected: Bool
+
+    var body: some View {
+        let accent = isSelected ? palette.sealRed : palette.inkNong
+        let fill = palette.seamBg
+
+        Canvas { context, _ in
+            switch style {
+            case .xishanFolio:
+                let rect = CGRect(x: 3, y: 5, width: 26, height: 18)
+                let card = Path(roundedRect: rect, cornerSize: CGSize(width: 3, height: 3))
+                context.fill(card, with: .color(fill))
+                context.stroke(card, with: .color(accent), lineWidth: 1.1)
+                let topBar = CGRect(x: 4, y: 5.5, width: 16, height: 1.8)
+                context.fill(Path(topBar), with: .color(palette.sealRed))
+                let seal = CGRect(x: 6, y: 9, width: 4.5, height: 4.5)
+                context.fill(Path(roundedRect: seal, cornerSize: CGSize(width: 1, height: 1)), with: .color(palette.sealRed))
+
+            case .sundialGnomon:
+                let rect = CGRect(x: 3, y: 5, width: 26, height: 18)
+                let card = Path(roundedRect: rect, cornerSize: CGSize(width: 3, height: 3))
+                context.fill(card, with: .color(fill))
+                context.stroke(card, with: .color(accent), lineWidth: 1.1)
+                var ruler = Path()
+                ruler.move(to: CGPoint(x: 3.5, y: 9.5))
+                ruler.addLine(to: CGPoint(x: 28.5, y: 9.5))
+                context.stroke(ruler, with: .color(accent.opacity(0.45)), lineWidth: 0.8)
+                let dial = CGRect(x: 17.5, y: 10.5, width: 9.5, height: 9.5)
+                context.stroke(Path(ellipseIn: dial), with: .color(palette.sealRed.opacity(0.75)), lineWidth: 0.95)
+                var needle = Path()
+                needle.move(to: CGPoint(x: 22.2, y: 15.2))
+                needle.addLine(to: CGPoint(x: 25.4, y: 12.2))
+                context.stroke(needle, with: .color(palette.sealRed), style: StrokeStyle(lineWidth: 1.15, lineCap: .round))
+
+            case .zhusilanLetter:
+                let rect = CGRect(x: 3, y: 5, width: 26, height: 18)
+                let card = Path(roundedRect: rect, cornerSize: CGSize(width: 3, height: 3))
+                context.fill(card, with: .color(fill))
+                context.stroke(card, with: .color(accent), lineWidth: 1.1)
+                let leftBar = CGRect(x: 4.2, y: 6.5, width: 1.8, height: 15)
+                context.fill(Path(leftBar), with: .color(palette.sealRed))
+                for col in stride(from: 10.0, through: 22.0, by: 4.0) {
+                    var rule = Path()
+                    rule.move(to: CGPoint(x: col, y: 6.5))
+                    rule.addLine(to: CGPoint(x: col, y: 21.5))
+                    context.stroke(rule, with: .color(palette.sealRed.opacity(0.32)), lineWidth: 0.7)
+                }
+                let stamp = CGRect(x: 21, y: 8, width: 5.2, height: 5.2)
+                context.stroke(Path(stamp), with: .color(palette.sealRed), lineWidth: 1.0)
+
+            case .sunriseMountain:
+                let rect = CGRect(x: 3, y: 5, width: 26, height: 18)
+                let card = Path(roundedRect: rect, cornerSize: CGSize(width: 3, height: 3))
+                context.fill(card, with: .color(fill))
+                context.stroke(card, with: .color(accent), lineWidth: 1.1)
+                let sun = CGRect(x: 19.5, y: 8.5, width: 5.2, height: 5.2)
+                context.fill(Path(ellipseIn: sun), with: .color(palette.sealRed))
+                var peaks = Path()
+                peaks.move(to: CGPoint(x: 10, y: 22.2))
+                peaks.addLine(to: CGPoint(x: 17, y: 13.5))
+                peaks.addLine(to: CGPoint(x: 21, y: 17))
+                peaks.addLine(to: CGPoint(x: 25, y: 12.5))
+                peaks.addLine(to: CGPoint(x: 28.2, y: 16.5))
+                peaks.addLine(to: CGPoint(x: 28.2, y: 22.2))
+                peaks.closeSubpath()
+                context.fill(peaks, with: .color(accent.opacity(0.35)))
+
+            case .slimBanner:
+                let rect = CGRect(x: 3, y: 9, width: 26, height: 10.5)
+                let banner = Path(roundedRect: rect, cornerSize: CGSize(width: 2.6, height: 2.6))
+                context.fill(banner, with: .color(fill))
+                context.stroke(banner, with: .color(accent), lineWidth: 1.1)
+                let edgeBar = CGRect(x: 3.5, y: 9.8, width: 2.0, height: 8.9)
+                context.fill(Path(edgeBar), with: .color(palette.sealRed))
+                var textLine = Path()
+                textLine.move(to: CGPoint(x: 8, y: 14.2))
+                textLine.addLine(to: CGPoint(x: 20, y: 14.2))
+                context.stroke(textLine, with: .color(accent.opacity(0.65)), style: StrokeStyle(lineWidth: 1.3, lineCap: .round))
+                let pill = CGRect(x: 22, y: 12.2, width: 4.8, height: 4.0)
+                context.fill(Path(roundedRect: pill, cornerSize: CGSize(width: 1, height: 1)), with: .color(palette.sealRed))
+            }
+        }
+        .frame(width: 32, height: 28)
+    }
+}
+
 /// Miniature Shanshui landscape palette folio card for theme selection.
 struct ThemeSwatchCard: View {
     let mode: ShanshuiThemeMode

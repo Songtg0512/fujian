@@ -14,7 +14,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         store: NoteStore,
         preferences: AppPreferences,
         onResetPosition: @escaping () -> Void,
-        onRevealStorage: @escaping () -> Void
+        onRevealStorage: @escaping () -> Void,
+        onPreviewDueAlert: @escaping () -> Void = {}
     ) {
         if let existing = window {
             if existing.isMiniaturized {
@@ -61,6 +62,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             preferences: preferences,
             onResetPosition: onResetPosition,
             onRevealStorage: onRevealStorage,
+            onPreviewDueAlert: onPreviewDueAlert,
             onCloseWindow: { [weak self] in self?.close() },
             onMinimizeWindow: { [weak self] in self?.minimize() },
             onRecenterWindow: { [weak self] in self?.recenter() }

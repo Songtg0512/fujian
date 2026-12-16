@@ -49,6 +49,7 @@ struct StatusPopoverView: View {
                     themeSection
                     edgeFormSection
                     peekStyleSection
+                    dueAlertStyleSection
                     WusilanRule(palette: palette, verticalPadding: 1)
                     footerSection
                 }
@@ -369,6 +370,39 @@ struct StatusPopoverView: View {
                     let active = preferences.notePeekStyle == item
                     Button {
                         preferences.notePeekStyle = item
+                    } label: {
+                        Text(item.shortTitle)
+                            .font(FuJianTypography.bodyFont(11.2, mode: fontMode, weight: active ? .semibold : .regular))
+                            .foregroundStyle(active ? palette.pillActiveText : palette.inkJiao)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 5)
+                            .background(
+                                RoundedRectangle(cornerRadius: 5.5, style: .continuous)
+                                    .fill(active ? palette.pillActiveBg : palette.seamBg)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 5.5, style: .continuous)
+                                    .strokeBorder(active ? palette.sealRed : palette.boardBorder, lineWidth: active ? 1.1 : 0.8)
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .help("\(item.title) · \(item.subtitle)")
+                }
+            }
+        }
+    }
+
+    private var dueAlertStyleSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("司晨响式")
+                .font(FuJianTypography.titleFont(11.5, mode: fontMode))
+                .foregroundStyle(palette.inkDan)
+
+            HStack(spacing: 5) {
+                ForEach(DueAlertStyle.allCases, id: \.self) { item in
+                    let active = preferences.dueAlertStyle == item
+                    Button {
+                        preferences.dueAlertStyle = item
                     } label: {
                         Text(item.shortTitle)
                             .font(FuJianTypography.bodyFont(11.2, mode: fontMode, weight: active ? .semibold : .regular))

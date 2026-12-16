@@ -143,7 +143,8 @@ final class EdgeController: NSObject {
             store: store,
             preferences: preferences,
             onResetPosition: { [weak self] in self?.resetPosition() },
-            onRevealStorage: { [weak self] in self?.revealNotesFile() }
+            onRevealStorage: { [weak self] in self?.revealNotesFile() },
+            onPreviewDueAlert: { [weak self] in self?.previewDueReminder() }
         )
     }
 
@@ -1268,9 +1269,24 @@ final class EdgeController: NSObject {
             store: store,
             palette: ShanshuiPalette.current(for: preferences.themeMode),
             fontMode: preferences.typographyMode,
+            alertStyle: preferences.dueAlertStyle,
             enablePopup: preferences.enableDueAlertPopup,
             enableSound: preferences.enableDueSound,
             silentMode: demoMode,
+            edge: preferences.anchor.edge,
+            seamFrame: seamPanel.frame,
+            screen: currentScreen
+        )
+    }
+
+    private func previewDueReminder() {
+        guard !shuttingDown, let seamPanel else { return }
+        dueReminder.showPreview(
+            store: store,
+            palette: ShanshuiPalette.current(for: preferences.themeMode),
+            fontMode: preferences.typographyMode,
+            alertStyle: preferences.dueAlertStyle,
+            enableSound: preferences.enableDueSound,
             edge: preferences.anchor.edge,
             seamFrame: seamPanel.frame,
             screen: currentScreen
