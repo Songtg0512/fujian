@@ -4,6 +4,7 @@ import SwiftUI
 struct EditorView: View {
     @ObservedObject var store: NoteStore
     @ObservedObject var preferences: AppPreferences
+    @ObservedObject var overlayState: EditorOverlayState
     let noteID: UUID
     let isNew: Bool
     let onClose: () -> Void
@@ -11,12 +12,12 @@ struct EditorView: View {
     let onDragEnded: () -> Void
 
     @State private var text: String
-    @State private var showDuePicker = false
     @State private var dueDraft: Date
 
     init(
         store: NoteStore,
         preferences: AppPreferences,
+        overlayState: EditorOverlayState,
         note: StickyNote,
         isNew: Bool,
         onClose: @escaping () -> Void,
@@ -25,6 +26,7 @@ struct EditorView: View {
     ) {
         self.store = store
         self.preferences = preferences
+        self.overlayState = overlayState
         self.noteID = note.id
         self.isNew = isNew
         self.onClose = onClose
@@ -51,7 +53,13 @@ struct EditorView: View {
         }
         .padding(34)
         .frame(width: Layout.editorSize.width, height: Layout.editorSize.height)
-        .onExitCommand { onClose() }
+        .onExitCommand {
+            if overlayState.showDuePicker {
+                withAnimation(Theme.quickSpring) { overlayState.showDuePicker = false }
+            } else {
+                onClose()
+            }
+        }
         .onChange(of: text) { _, value in
             guard value != note?.content else { return }
             store.updateContent(id: noteID, content: value)
@@ -292,6 +300,45 @@ struct EditorView: View {
                 .padding(.bottom, 52)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             }
+
+            if overlayState.showDuePicker {
+                Color.black.opacity(palette.isDark ? 0.34 : 0.10)
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        withAnimation(Theme.quickSpring) {
+                            overlayState.showDuePicker = false
+                        }
+                    }
+                    .transition(.opacity)
+
+                ShanshuiDuePickerCard(
+                    draftDate: $dueDraft,
+                    hasExistingDue: note?.dueAt != nil,
+                    palette: palette,
+                    fontMode: fontMode,
+                    onConfirm: { chosen in
+                        store.setDueDate(id: noteID, dueAt: chosen)
+                        withAnimation(Theme.quickSpring) {
+                            overlayState.showDuePicker = false
+                        }
+                    },
+                    onClear: {
+                        store.setDueDate(id: noteID, dueAt: nil)
+                        withAnimation(Theme.quickSpring) {
+                            overlayState.showDuePicker = false
+                        }
+                    },
+                    onCancel: {
+                        withAnimation(Theme.quickSpring) {
+                            overlayState.showDuePicker = false
+                        }
+                    }
+                )
+                .padding(.trailing, 14)
+                .padding(.bottom, 44)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                .transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
         }
         .frame(width: Layout.paperSize.width, height: Layout.paperSize.height)
         .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
@@ -309,85 +356,51 @@ struct EditorView: View {
         return cal.date(from: comps) ?? date
     }
 
-    private var minuteAlignedDueBinding: Binding<Date> {
-        Binding(
-            get: { dueDraft },
-            set: { picked in
-                dueDraft = Self.alignedToMinute(picked)
-            }
-        )
-    }
-
     private var dueButton: some View {
         let dueAt = note?.dueAt
         let overdue = note?.isOverdue == true
+        let active = overlayState.showDuePicker || dueAt != nil
         return Button {
             dueDraft = dueAt ?? Self.alignedToMinute(Date().addingTimeInterval(3600))
-            showDuePicker = true
-        } label: {
-            HStack(spacing: 4) {
-                Image(systemName: "clock")
-                    .font(.system(size: 10, weight: .medium))
-                Text(dueAt.map { DateText.dueShort($0, isCompleted: note?.isCompleted == true) } ?? "提醒时辰")
-                    .font(FuJianTypography.bodyFont(10.8, mode: fontMode))
+            withAnimation(Theme.quickSpring) {
+                overlayState.showDuePicker.toggle()
             }
-            .foregroundStyle(overdue ? palette.sealRed : palette.inkDan)
+        } label: {
+            HStack(spacing: 4.5) {
+                Text(overdue ? "逾" : "辰")
+                    .font(FuJianTypography.sealFont(9.6))
+                    .foregroundStyle(overdue ? Color(hex: 0xFAF7F0) : (active ? palette.sealRed : palette.inkDan))
+                    .frame(width: 14.5, height: 14.5)
+                    .background(
+                        RoundedRectangle(cornerRadius: 2.6, style: .continuous)
+                            .fill(overdue ? palette.sealRed : (active ? palette.sealRedWash : Color.clear))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 2.6, style: .continuous)
+                            .strokeBorder(
+                                overdue ? palette.sealRed : (active ? palette.sealRed.opacity(0.65) : palette.boardBorder),
+                                lineWidth: 0.8
+                            )
+                    )
+
+                Text(dueAt.map { DateText.dueShort($0, isCompleted: note?.isCompleted == true) } ?? "提醒时辰")
+                    .font(FuJianTypography.bodyFont(10.8, mode: fontMode, weight: active ? .medium : .regular))
+            }
+            .foregroundStyle(overdue ? palette.sealRed : (active ? palette.inkJiao : palette.inkDan))
             .padding(.horizontal, 8)
             .padding(.vertical, 3.5)
             .background(
-                RoundedRectangle(cornerRadius: 4.5, style: .continuous)
-                    .fill(overdue ? palette.sealRedWash : palette.inkWash)
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .fill(overdue ? palette.sealRedWash : (overlayState.showDuePicker ? palette.seamBg : palette.inkWash))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .strokeBorder(
+                        overdue ? palette.sealRed.opacity(0.6) : (overlayState.showDuePicker ? palette.sealRed : palette.boardBorder.opacity(0.75)),
+                        lineWidth: 0.8
+                    )
             )
         }
         .buttonStyle(.plain)
-        .popover(isPresented: $showDuePicker, arrowEdge: .bottom) {
-            duePickerPopover
-        }
-    }
-
-    private var duePickerPopover: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("设置提醒时辰")
-                    .font(FuJianTypography.titleFont(14, mode: fontMode))
-                Spacer()
-                if note?.dueAt != nil {
-                    Button("清除") {
-                        store.setDueDate(id: noteID, dueAt: nil)
-                        showDuePicker = false
-                    }
-                    .foregroundStyle(palette.sealRed)
-                    .buttonStyle(.plain)
-                }
-            }
-
-            DatePicker("", selection: minuteAlignedDueBinding, displayedComponents: [.date, .hourAndMinute])
-                .datePickerStyle(.field)
-                .labelsHidden()
-
-            HStack(spacing: 5) {
-                Button("1 分钟后") { dueDraft = Date().addingTimeInterval(60) }
-                Button("15 分钟后") { dueDraft = Date().addingTimeInterval(900) }
-                Button("1 小时后") { dueDraft = Date().addingTimeInterval(3600) }
-                Button("明日 9:00") {
-                    let cal = Calendar.current
-                    let t = cal.date(byAdding: .day, value: 1, to: Date()) ?? Date()
-                    dueDraft = cal.date(bySettingHour: 9, minute: 0, second: 0, of: t) ?? t
-                }
-            }
-            .font(.system(size: 11.2))
-
-            HStack {
-                Spacer()
-                Button("取消") { showDuePicker = false }
-                Button("确定") {
-                    store.setDueDate(id: noteID, dueAt: dueDraft)
-                    showDuePicker = false
-                }
-                .keyboardShortcut(.defaultAction)
-            }
-        }
-        .padding(14)
-        .frame(width: 288)
     }
 }

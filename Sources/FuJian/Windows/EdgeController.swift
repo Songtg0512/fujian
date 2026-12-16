@@ -476,7 +476,9 @@ final class EdgeController: NSObject {
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self else { return event }
             if event.keyCode == 53, self.editor.isOpen {
-                self.editor.close()
+                if !self.editor.consumeEscapeIfNeeded() {
+                    self.editor.close()
+                }
                 return nil
             }
             if event.keyCode == 53, self.peekVisible {

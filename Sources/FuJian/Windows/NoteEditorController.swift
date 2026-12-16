@@ -3,6 +3,11 @@ import FuJianCore
 import SwiftUI
 
 @MainActor
+final class EditorOverlayState: ObservableObject {
+    @Published var showDuePicker = false
+}
+
+@MainActor
 final class NoteEditorController {
     private var panel: NSPanel?
     private var noteID: UUID?
@@ -13,6 +18,7 @@ final class NoteEditorController {
     private var onSnapToEdge: ((EdgeAnchor, NSScreen) -> Void)?
     private var screen: NSScreen?
     private let undoToast = UndoToastController()
+    private let overlayState = EditorOverlayState()
 
     var isOpen: Bool { panel?.isVisible == true }
     var editingNoteID: UUID? { isOpen ? noteID : nil }
@@ -38,6 +44,7 @@ final class NoteEditorController {
             close(restoreFocus: false, callDismiss: false)
         }
         undoToast.hide(immediately: true)
+        overlayState.showDuePicker = false
         if isNew { store.beginDraft(id: note.id) }
 
         if previousApp == nil {
@@ -55,6 +62,7 @@ final class NoteEditorController {
         let view = EditorView(
             store: store,
             preferences: preferences,
+            overlayState: overlayState,
             note: note,
             isNew: isNew,
             onClose: { [weak self] in self?.close() },
@@ -90,6 +98,14 @@ final class NoteEditorController {
             context.timingFunction = CAMediaTimingFunction(name: .easeOut)
             panel.animator().alphaValue = 1
         }
+    }
+
+    func consumeEscapeIfNeeded() -> Bool {
+        guard overlayState.showDuePicker else { return false }
+        withAnimation(Theme.quickSpring) {
+            overlayState.showDuePicker = false
+        }
+        return true
     }
 
     func focus() {
