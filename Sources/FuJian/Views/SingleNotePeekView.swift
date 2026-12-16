@@ -3,7 +3,8 @@ import SwiftUI
 
 // MARK: - Oriental Nature-and-Scroll Silhouettes
 
-/// 1. Asymmetric Song-dynasty drifting mist cloud (左涌云冠、长天舒卷、流岚云尾指向屏侧墨锋).
+/// 1. Asymmetric Song-dynasty drifting mist cloud with broadened upper shoulders
+/// so rubric text and the completion seal always sit comfortably inside the Xuan cloud belly.
 struct SongDriftingCloudShape: Shape {
     let tailOnLeft: Bool
 
@@ -16,16 +17,16 @@ struct SongDriftingCloudShape: Shape {
         }
 
         var p = Path()
-        p.move(to: pt(24, 102))
-        p.addCurve(to: pt(48, 43), control1: pt(9, 82), control2: pt(18, 47))
-        p.addCurve(to: pt(126, 17), control1: pt(66, 41), control2: pt(80, 17))
-        p.addCurve(to: pt(238, 28), control1: pt(170, 17), control2: pt(196, 31))
-        p.addCurve(to: pt(314, 64), control1: pt(275, 25), control2: pt(302, 39))
-        p.addCurve(to: pt(342, 88), control1: pt(323, 81), control2: pt(333, 86))
-        p.addCurve(to: pt(304, 124), control1: pt(331, 96), control2: pt(320, 108))
-        p.addCurve(to: pt(198, 147), control1: pt(284, 145), control2: pt(246, 151))
-        p.addCurve(to: pt(64, 144), control1: pt(150, 143), control2: pt(105, 153))
-        p.addCurve(to: pt(24, 102), control1: pt(34, 138), control2: pt(34, 116))
+        p.move(to: pt(16, 98))
+        p.addCurve(to: pt(36, 30), control1: pt(4, 74), control2: pt(12, 36))
+        p.addCurve(to: pt(122, 12), control1: pt(56, 25), control2: pt(76, 12))
+        p.addCurve(to: pt(246, 20), control1: pt(168, 12), control2: pt(198, 23))
+        p.addCurve(to: pt(322, 52), control1: pt(286, 17), control2: pt(312, 27))
+        p.addCurve(to: pt(344, 86), control1: pt(329, 71), control2: pt(336, 82))
+        p.addCurve(to: pt(310, 128), control1: pt(333, 96), control2: pt(324, 110))
+        p.addCurve(to: pt(198, 153), control1: pt(290, 150), control2: pt(250, 156))
+        p.addCurve(to: pt(58, 150), control1: pt(148, 150), control2: pt(100, 158))
+        p.addCurve(to: pt(16, 98), control1: pt(26, 144), control2: pt(25, 116))
         p.closeSubpath()
         return p
     }
@@ -56,7 +57,8 @@ struct SongCompanionCloudShape: Shape {
     }
 }
 
-/// 2. Song-dynasty soaring multi-peak mountain range silhouette ("以山为笺" · 连绵奇峰剪影).
+/// 2. Song-dynasty soaring multi-peak mountain range silhouette with broad side ridges
+/// so all interior text and the completion seal sit strictly inside the mountain body.
 struct SongMountainRangeShape: Shape {
     func path(in rect: CGRect) -> Path {
         let sx = rect.width / 352.0
@@ -66,23 +68,23 @@ struct SongMountainRangeShape: Shape {
         }
 
         var p = Path()
-        p.move(to: pt(14, 154))
-        p.addCurve(to: pt(22, 94), control1: pt(8, 142), control2: pt(10, 114))
-        p.addCurve(to: pt(68, 48), control1: pt(34, 74), control2: pt(48, 54))
-        p.addCurve(to: pt(114, 46), control1: pt(84, 43), control2: pt(96, 56))
-        p.addCurve(to: pt(182, 10), control1: pt(136, 34), control2: pt(156, 10))
-        p.addCurve(to: pt(252, 44), control1: pt(208, 10), control2: pt(226, 38))
-        p.addCurve(to: pt(304, 38), control1: pt(272, 49), control2: pt(286, 34))
-        p.addCurve(to: pt(340, 114), control1: pt(324, 42), control2: pt(338, 76))
-        p.addCurve(to: pt(314, 161), control1: pt(342, 144), control2: pt(334, 158))
-        p.addCurve(to: pt(128, 163), control1: pt(256, 166), control2: pt(196, 160))
-        p.addCurve(to: pt(14, 154), control1: pt(68, 165), control2: pt(22, 166))
+        p.move(to: pt(12, 158))
+        p.addCurve(to: pt(18, 76), control1: pt(6, 142), control2: pt(8, 102))
+        p.addCurve(to: pt(56, 38), control1: pt(26, 54), control2: pt(38, 41))
+        p.addCurve(to: pt(112, 41), control1: pt(76, 34), control2: pt(92, 49))
+        p.addCurve(to: pt(180, 9), control1: pt(134, 31), control2: pt(154, 9))
+        p.addCurve(to: pt(252, 39), control1: pt(206, 9), control2: pt(226, 35))
+        p.addCurve(to: pt(308, 33), control1: pt(272, 43), control2: pt(290, 29))
+        p.addCurve(to: pt(342, 112), control1: pt(328, 37), control2: pt(340, 72))
+        p.addCurve(to: pt(318, 164), control1: pt(344, 146), control2: pt(336, 161))
+        p.addCurve(to: pt(128, 166), control1: pt(258, 169), control2: pt(196, 163))
+        p.addCurve(to: pt(12, 158), control1: pt(68, 168), control2: pt(20, 169))
         p.closeSubpath()
         return p
     }
 }
 
-/// 3. Sweeping bamboo-leaf / skiff silhouette ("一叶浮竹" · 外尖轻扬破空、内端叶柄连墨锋).
+/// 3. Sweeping bamboo-leaf / skiff silhouette with a fuller central blade belly for comfortable multi-line text.
 struct FloatingBambooLeafShape: Shape {
     let stemOnLeft: Bool
 
@@ -95,14 +97,14 @@ struct FloatingBambooLeafShape: Shape {
         }
 
         var p = Path()
-        p.move(to: pt(8, 54))
-        p.addCurve(to: pt(178, 17), control1: pt(38, 36), control2: pt(96, 17))
-        p.addCurve(to: pt(338, 78), control1: pt(254, 17), control2: pt(308, 40))
-        p.addCurve(to: pt(350, 85), control1: pt(342, 83), control2: pt(345, 85))
-        p.addCurve(to: pt(328, 103), control1: pt(342, 90), control2: pt(336, 94))
-        p.addCurve(to: pt(168, 153), control1: pt(296, 138), control2: pt(240, 155))
-        p.addCurve(to: pt(16, 72), control1: pt(92, 151), control2: pt(40, 116))
-        p.addCurve(to: pt(8, 54), control1: pt(11, 63), control2: pt(9, 58))
+        p.move(to: pt(6, 50))
+        p.addCurve(to: pt(184, 13), control1: pt(34, 18), control2: pt(104, 12))
+        p.addCurve(to: pt(340, 78), control1: pt(264, 14), control2: pt(318, 34))
+        p.addCurve(to: pt(351, 85), control1: pt(344, 83), control2: pt(347, 85))
+        p.addCurve(to: pt(330, 105), control1: pt(343, 90), control2: pt(338, 95))
+        p.addCurve(to: pt(168, 159), control1: pt(304, 148), control2: pt(246, 161))
+        p.addCurve(to: pt(14, 70), control1: pt(84, 157), control2: pt(32, 126))
+        p.addCurve(to: pt(6, 50), control1: pt(9, 60), control2: pt(7, 55))
         p.closeSubpath()
         return p
     }
@@ -308,6 +310,7 @@ struct SingleNotePeekView: View {
                         sealRed: palette.sealRed,
                         action: onToggleComplete
                     )
+                    .padding(.top, 4)
                 }
 
                 Button(action: onOpenEditor) {
@@ -322,10 +325,10 @@ struct SingleNotePeekView: View {
                 }
                 .buttonStyle(.plain)
             }
-            .padding(.leading, tailOnLeft ? 48 : 42)
-            .padding(.trailing, tailOnLeft ? 42 : 48)
-            .padding(.top, 34)
-            .padding(.bottom, 30)
+            .padding(.leading, tailOnLeft ? 60 : 52)
+            .padding(.trailing, tailOnLeft ? 52 : 60)
+            .padding(.top, 42)
+            .padding(.bottom, 36)
         }
         .padding(4)
     }
@@ -547,7 +550,7 @@ struct SingleNotePeekView: View {
                 mtShape.stroke(pigment.opacity(0.45), lineWidth: 1.35)
             )
 
-            // Typography nestled in the open mountain cloud-belly
+            // Typography nestled strictly inside the open mountain cloud-belly
             VStack(alignment: .leading, spacing: 5) {
                 HStack(alignment: .top, spacing: 8) {
                     Button(action: onOpenEditor) {
@@ -564,6 +567,7 @@ struct SingleNotePeekView: View {
                         sealRed: palette.sealRed,
                         action: onToggleComplete
                     )
+                    .padding(.top, 2)
                 }
 
                 Button(action: onOpenEditor) {
@@ -578,9 +582,9 @@ struct SingleNotePeekView: View {
                 }
                 .buttonStyle(.plain)
             }
-            .padding(.horizontal, 42)
-            .padding(.top, 56)
-            .padding(.bottom, 26)
+            .padding(.horizontal, 48)
+            .padding(.top, 60)
+            .padding(.bottom, 30)
         }
         .padding(3)
     }
@@ -664,7 +668,7 @@ struct SingleNotePeekView: View {
                 leafShape.stroke(pigment.opacity(0.46), lineWidth: 1.35)
             )
 
-            // Typography balanced inside the wide leaf belly
+            // Typography balanced strictly inside the broad central leaf blade
             VStack(alignment: .leading, spacing: 5) {
                 HStack(alignment: .top, spacing: 8) {
                     Button(action: onOpenEditor) {
@@ -681,6 +685,7 @@ struct SingleNotePeekView: View {
                         sealRed: palette.sealRed,
                         action: onToggleComplete
                     )
+                    .padding(.top, 4)
                 }
 
                 if !bodyCopy.isEmpty {
@@ -691,9 +696,10 @@ struct SingleNotePeekView: View {
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.leading, stemOnLeft ? 54 : 62)
-            .padding(.trailing, stemOnLeft ? 62 : 54)
-            .padding(.vertical, 28)
+            .padding(.leading, stemOnLeft ? 64 : 68)
+            .padding(.trailing, stemOnLeft ? 68 : 64)
+            .padding(.top, 38)
+            .padding(.bottom, 40)
         }
         .padding(3)
     }
@@ -702,8 +708,8 @@ struct SingleNotePeekView: View {
 
     private var moonBambooForm: some View {
         let bodyCopy = note.cardBodyText
-        let moonDiameter: CGFloat = 216
-        let moonCenter = CGPoint(x: 135, y: 125)
+        let moonDiameter: CGFloat = 226
+        let moonCenter = CGPoint(x: 138, y: 128)
 
         return ZStack {
             // Soft lunar halo
@@ -828,10 +834,10 @@ struct SingleNotePeekView: View {
                 }
                 .buttonStyle(.plain)
             }
-            .padding(.leading, 54)
-            .padding(.trailing, 42)
-            .padding(.top, 56)
-            .padding(.bottom, 50)
+            .padding(.leading, 66)
+            .padding(.trailing, 58)
+            .padding(.top, 62)
+            .padding(.bottom, 58)
         }
     }
 

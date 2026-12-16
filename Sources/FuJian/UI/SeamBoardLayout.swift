@@ -61,21 +61,21 @@ enum SeamMetrics {
     static let outerPad: CGFloat = 6
 
     // Single-Note Peek dimensions per classical form (与贴边墨锋严格间隔 8pt 零重叠)
-    static let singlePeekSize = CGSize(width: 356, height: 184)
+    static let singlePeekSize = CGSize(width: 368, height: 194)
     static let singlePeekGap: CGFloat = 8
 
     static func peekSize(for style: NotePeekStyle) -> CGSize {
         switch style {
         case .driftingCloud:
-            return CGSize(width: 356, height: 184)
+            return CGSize(width: 368, height: 194)
         case .hangingScroll:
             return CGSize(width: 222, height: 274)
         case .mountainRange:
-            return CGSize(width: 356, height: 188)
+            return CGSize(width: 368, height: 202)
         case .bambooLeaf:
-            return CGSize(width: 362, height: 182)
+            return CGSize(width: 378, height: 194)
         case .moonBamboo:
-            return CGSize(width: 262, height: 250)
+            return CGSize(width: 270, height: 256)
         }
     }
 
