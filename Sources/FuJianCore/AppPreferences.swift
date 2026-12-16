@@ -91,21 +91,54 @@ public enum NoteFontSize: String, Codable, CaseIterable, Sendable {
 }
 
 public enum SeamDisplayMode: String, Codable, CaseIterable, Sendable {
-    case capsuleToTabs // 枯笔飞白墨锋（16pt 手绘书法浓淡竖墨线 · 悬停单展 · 默认推荐）
-    case bookmarkTabs  // 立轴层峦墨线（山水勾皴峰峦线条 · 悬停单展）
-    case inkBadges     // 分类墨章（按卷宗露单字方印）
+    case capsuleToTabs  // 1. 枯笔墨锋（18pt 手绘书法飞白竖墨线 · 悬停单展 · 默认推荐）
+    case plumBranch     // 2. 疏枝点梅（水墨老梅疏枝 · 五瓣点梅 + 无框浮字 · 悬停单展）
+    case collectorSeals // 3. 古画骑缝（故宫画缘金石散印 · 阴阳方圆错落首字 · 悬停单展）
+    case inkHalo        // 4. 水晕墨章（生宣浓破淡水墨晕 · 飞墨微点晕心凝字 · 悬停单展）
+    case riverSkiff     // 5. 野渡扁舟（一笺一叶乌篷微舟 · 舟上浮字船头渔火 · 悬停单展）
+    case inkBadges      // 6. 分类卷章（按卷宗归拢露方印 · 点击展开对应分卷）
+
+    public var shortTitle: String {
+        switch self {
+        case .capsuleToTabs: return "枯笔墨锋"
+        case .plumBranch: return "疏枝点梅"
+        case .collectorSeals: return "古画骑缝"
+        case .inkHalo: return "水晕墨章"
+        case .riverSkiff: return "野渡扁舟"
+        case .inkBadges: return "分类卷章"
+        }
+    }
+
+    public var settingsDesc: String {
+        switch self {
+        case .capsuleToTabs: return "18pt 书法飞白竖墨线\n零遮挡悬停展单笺"
+        case .plumBranch: return "苍劲水墨老梅疏枝\n枝头绽梅浮题单字"
+        case .collectorSeals: return "故宫画缘金石散印\n阴阳方圆错落首字"
+        case .inkHalo: return "生宣浓破淡水墨晕\n飞墨微点晕心凝字"
+        case .riverSkiff: return "一笺一叶乌篷微舟\n舟上浮字船头渔火"
+        case .inkBadges: return "按卷宗归拢露方印\n点击即开对应分卷"
+        }
+    }
 
     public var title: String {
         switch self {
         case .capsuleToTabs: return "枯笔墨锋（书法飞白 · 悬停单展）"
-        case .bookmarkTabs: return "层峦墨线（山水勾皴 · 悬停单展）"
-        case .inkBadges: return "分类墨章（按卷宗露单字印）"
+        case .plumBranch: return "疏枝点梅（折枝点梅 · 悬停单展）"
+        case .collectorSeals: return "古画骑缝（金石散印 · 悬停单展）"
+        case .inkHalo: return "水晕墨章（破墨晕染 · 悬停单展）"
+        case .riverSkiff: return "野渡扁舟（乌篷微舟 · 悬停单展）"
+        case .inkBadges: return "分类卷章（按卷宗露单字印）"
         }
+    }
+
+    public var supportsSingleNotePeek: Bool {
+        self != .inkBadges
     }
 
     public static func migrate(_ raw: String?) -> SeamDisplayMode {
         guard let raw else { return .capsuleToTabs }
         if let exact = SeamDisplayMode(rawValue: raw) { return exact }
+        if raw == "bookmarkTabs" { return .plumBranch }
         return .capsuleToTabs
     }
 }

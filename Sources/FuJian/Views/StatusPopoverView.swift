@@ -322,25 +322,22 @@ struct StatusPopoverView: View {
                 .font(FuJianTypography.titleFont(11.5, mode: fontMode))
                 .foregroundStyle(palette.inkDan)
 
-            HStack(spacing: 6) {
+            LazyVGrid(
+                columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3),
+                spacing: 6
+            ) {
                 ForEach(SeamDisplayMode.allCases, id: \.self) { mode in
                     let active = preferences.seamDisplayMode == mode
-                    let label: String = {
-                        switch mode {
-                        case .capsuleToTabs: return "枯笔墨锋"
-                        case .bookmarkTabs: return "层峦墨线"
-                        case .inkBadges: return "分类墨章"
-                        }
-                    }()
                     Button {
                         preferences.seamDisplayMode = mode
                     } label: {
-                        HStack(spacing: 5) {
+                        HStack(spacing: 4.5) {
                             EdgeFormDiagramIcon(mode: mode, palette: palette, isSelected: active)
-                                .scaleEffect(0.68)
-                                .frame(width: 19, height: 22)
-                            Text(label)
-                                .font(FuJianTypography.bodyFont(11.3, mode: fontMode, weight: active ? .semibold : .regular))
+                                .scaleEffect(0.66)
+                                .frame(width: 18, height: 21)
+                            Text(mode.shortTitle)
+                                .font(FuJianTypography.bodyFont(11.2, mode: fontMode, weight: active ? .semibold : .regular))
+                                .lineLimit(1)
                         }
                         .foregroundStyle(active ? palette.pillActiveText : palette.inkJiao)
                         .frame(maxWidth: .infinity)
@@ -355,6 +352,7 @@ struct StatusPopoverView: View {
                         )
                     }
                     .buttonStyle(.plain)
+                    .help(mode.title)
                 }
             }
         }

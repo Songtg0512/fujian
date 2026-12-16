@@ -527,7 +527,7 @@ final class EdgeController: NSObject {
         let coord = isVert ? point.y : point.x
 
         switch preferences.seamDisplayMode {
-        case .capsuleToTabs, .bookmarkTabs:
+        case .capsuleToTabs, .plumBranch, .collectorSeals, .inkHalo, .riverSkiff:
             let mode = preferences.seamDisplayMode
             let count = max(1, seamState.slips.count)
             let stride = SeamMetrics.itemStride(mode: mode, isVertical: isVert)

@@ -382,30 +382,25 @@ struct SettingsView: View {
     private var seamFolio: some View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 10) {
-                Text("贴边收起形态")
+                Text("贴边收起形态（六式可选）")
                     .font(FuJianTypography.titleFont(13, mode: fontMode))
                     .foregroundStyle(palette.inkJiao)
 
-                HStack(spacing: 10) {
-                    edgeFormCard(
-                        mode: .capsuleToTabs,
-                        shortTitle: "枯笔墨锋",
-                        desc: "18pt 书法飞白竖墨线\n零遮挡悬停展留白诗笺"
-                    )
-                    edgeFormCard(
-                        mode: .bookmarkTabs,
-                        shortTitle: "层峦墨线",
-                        desc: "毛笔勾皴正立山峰线\n峰间微刻单字雅宋印"
-                    )
-                    edgeFormCard(
-                        mode: .inkBadges,
-                        shortTitle: "分类墨章",
-                        desc: "按卷宗露单字方印\n点击即开对应分卷"
-                    )
+                LazyVGrid(
+                    columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3),
+                    spacing: 10
+                ) {
+                    ForEach(SeamDisplayMode.allCases, id: \.self) { mode in
+                        edgeFormCard(
+                            mode: mode,
+                            shortTitle: mode.shortTitle,
+                            desc: mode.settingsDesc
+                        )
+                    }
                 }
             }
 
-            if preferences.seamDisplayMode != .inkBadges {
+            if preferences.seamDisplayMode.supportsSingleNotePeek {
                 WusilanRule(palette: palette)
 
                 VStack(alignment: .leading, spacing: 10) {

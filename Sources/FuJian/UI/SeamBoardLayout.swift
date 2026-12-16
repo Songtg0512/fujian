@@ -45,22 +45,13 @@ enum SeamMetrics {
     static let microHorizontalWidth: CGFloat = 52
     static let microHorizontalStride: CGFloat = microHorizontalWidth + microTabGap
 
-    // 2. Upright Shanshui Ridge Brush Lines (立轴层峦勾山墨线 · 26pt)
-    static let ridgeThickness: CGFloat = 26
-    static let ridgeHeight: CGFloat = 58
-    static let ridgeGap: CGFloat = 6
-    static let ridgeStride: CGFloat = ridgeHeight + ridgeGap // 64pt
-
-    static let ridgeHorizontalWidth: CGFloat = 58
-    static let ridgeHorizontalStride: CGFloat = ridgeHorizontalWidth + ridgeGap
-
-    // Minimalist hollow carved micro-seals at the foot (卷 / ＋, 16x16pt)
+    // Minimalist hollow carved micro-seals at the foot (卷 / ＋, 15x15pt)
     static let footerTopGap: CGFloat = 8
-    static let sealButtonExtent: CGFloat = 16
+    static let sealButtonExtent: CGFloat = 15
     static let sealButtonGap: CGFloat = 4
     static let outerPad: CGFloat = 6
 
-    // Single-Note Peek dimensions per classical form (与贴边墨锋严格间隔 8pt 零重叠)
+    // Single-Note Peek dimensions per classical form (与贴边微签严格间隔 8pt 零重叠)
     static let singlePeekSize = CGSize(width: 368, height: 194)
     static let singlePeekGap: CGFloat = 8
 
@@ -81,14 +72,25 @@ enum SeamMetrics {
 
     static let badgeSize: CGFloat = 22
 
-    static func itemStride(mode: SeamDisplayMode, isVertical: Bool) -> CGFloat {
+    static func panelThickness(mode: SeamDisplayMode) -> CGFloat {
         switch mode {
-        case .capsuleToTabs:
-            return isVertical ? microTabStride : microHorizontalStride
-        case .bookmarkTabs:
-            return isVertical ? ridgeStride : ridgeHorizontalStride
-        case .inkBadges:
-            return 30
+        case .capsuleToTabs: return microTabThickness // 18pt
+        case .plumBranch: return 34
+        case .collectorSeals: return 26
+        case .inkHalo: return 30
+        case .riverSkiff: return 34
+        case .inkBadges: return 24
+        }
+    }
+
+    static func itemGap(mode: SeamDisplayMode) -> CGFloat {
+        switch mode {
+        case .capsuleToTabs: return microTabGap // 8pt
+        case .plumBranch: return 2
+        case .collectorSeals: return 6
+        case .inkHalo: return 6
+        case .riverSkiff: return 6
+        case .inkBadges: return 4
         }
     }
 
@@ -96,25 +98,28 @@ enum SeamMetrics {
         switch mode {
         case .capsuleToTabs:
             return isVertical ? microTabHeight : microHorizontalWidth
-        case .bookmarkTabs:
-            return isVertical ? ridgeHeight : ridgeHorizontalWidth
+        case .plumBranch:
+            return 46
+        case .collectorSeals:
+            return 26
+        case .inkHalo:
+            return 32
+        case .riverSkiff:
+            return isVertical ? 40 : 42
         case .inkBadges:
             return 26
         }
     }
 
+    static func itemStride(mode: SeamDisplayMode, isVertical: Bool) -> CGFloat {
+        itemExtent(mode: mode, isVertical: isVertical) + itemGap(mode: mode)
+    }
+
     static func itemsStackSpan(mode: SeamDisplayMode, count: Int, isVertical: Bool) -> CGFloat {
         let n = max(1, count)
-        switch mode {
-        case .capsuleToTabs:
-            let ext = itemExtent(mode: mode, isVertical: isVertical)
-            return CGFloat(n) * ext + CGFloat(n - 1) * microTabGap
-        case .bookmarkTabs:
-            let ext = itemExtent(mode: mode, isVertical: isVertical)
-            return CGFloat(n) * ext + CGFloat(n - 1) * ridgeGap
-        case .inkBadges:
-            return CGFloat(n) * 26 + CGFloat(n - 1) * 4
-        }
+        let ext = itemExtent(mode: mode, isVertical: isVertical)
+        let gap = itemGap(mode: mode)
+        return CGFloat(n) * ext + CGFloat(n - 1) * gap
     }
 
     static func panelSize(
@@ -125,32 +130,23 @@ enum SeamMetrics {
         badgeCount: Int
     ) -> CGSize {
         let isVert = edge.isVertical
-        let ov: CGFloat = overflowCount > 0 ? (sealButtonExtent + sealButtonGap) : 0
-        let footer = footerTopGap + ov + sealButtonExtent + sealButtonGap + sealButtonExtent
+        let thickness = panelThickness(mode: mode)
 
-        switch mode {
-        case .capsuleToTabs:
-            let stack = itemsStackSpan(mode: mode, count: slipCount, isVertical: isVert)
-            let total = outerPad * 2 + stack + footer
-            return isVert
-                ? CGSize(width: microTabThickness, height: total)
-                : CGSize(width: total, height: microTabThickness)
-
-        case .bookmarkTabs:
-            let stack = itemsStackSpan(mode: mode, count: slipCount, isVertical: isVert)
-            let total = outerPad * 2 + stack + footer
-            return isVert
-                ? CGSize(width: ridgeThickness, height: total)
-                : CGSize(width: total, height: ridgeThickness)
-
-        case .inkBadges:
-            let n = max(1, badgeCount)
-            let stack = CGFloat(n) * 26 + CGFloat(n - 1) * 4
+        if mode == .inkBadges {
+            let stack = itemsStackSpan(mode: .inkBadges, count: badgeCount, isVertical: isVert)
             let total = outerPad * 2 + stack + 6 + sealButtonExtent
             return isVert
-                ? CGSize(width: 24, height: total)
-                : CGSize(width: total, height: 24)
+                ? CGSize(width: thickness, height: total)
+                : CGSize(width: total, height: thickness)
         }
+
+        let ov: CGFloat = overflowCount > 0 ? (sealButtonExtent + sealButtonGap) : 0
+        let footer = footerTopGap + ov + sealButtonExtent + sealButtonGap + sealButtonExtent
+        let stack = itemsStackSpan(mode: mode, count: slipCount, isVertical: isVert)
+        let total = outerPad * 2 + stack + footer
+        return isVert
+            ? CGSize(width: thickness, height: total)
+            : CGSize(width: total, height: thickness)
     }
 }
 

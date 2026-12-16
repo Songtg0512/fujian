@@ -183,7 +183,7 @@ struct ShanshuiCounterStepper: View {
     }
 }
 
-/// Architectural vector diagram illustrating each of the 3 edge-docked modes.
+/// Architectural vector diagram illustrating each of the 6 edge-docked modes.
 struct EdgeFormDiagramIcon: View {
     let mode: SeamDisplayMode
     let palette: ShanshuiPalette
@@ -204,7 +204,6 @@ struct EdgeFormDiagramIcon: View {
 
             switch mode {
             case .capsuleToTabs:
-                // Calligraphic tapered vertical brushstrokes + feibai hair-line
                 for idx in 0..<2 {
                     let top = 4 + CGFloat(idx) * 14
                     var brush = Path()
@@ -229,14 +228,80 @@ struct EdgeFormDiagramIcon: View {
                     )
                 }
 
-            case .bookmarkTabs:
-                // Upright calligraphic mountain ridge line
-                var ridge = Path()
-                ridge.move(to: CGPoint(x: bezelX - 0.5, y: 4))
-                ridge.addQuadCurve(to: CGPoint(x: bezelX - 9, y: 12), control: CGPoint(x: bezelX - 5, y: 8))
-                ridge.addQuadCurve(to: CGPoint(x: bezelX - 15, y: 21), control: CGPoint(x: bezelX - 10, y: 17))
-                ridge.addQuadCurve(to: CGPoint(x: bezelX - 0.5, y: 28), control: CGPoint(x: bezelX - 8, y: 25))
-                context.stroke(ridge, with: .color(accent), style: StrokeStyle(lineWidth: 1.35, lineCap: .round))
+            case .plumBranch:
+                // Gnarled vertical branch + lateral spur + 5-petal plum blossom
+                var branch = Path()
+                branch.move(to: CGPoint(x: bezelX - 1.5, y: 3))
+                branch.addQuadCurve(to: CGPoint(x: bezelX - 3.2, y: 16), control: CGPoint(x: bezelX - 4.8, y: 9.5))
+                branch.addQuadCurve(to: CGPoint(x: bezelX - 1.8, y: 29), control: CGPoint(x: bezelX - 0.5, y: 22.5))
+                context.stroke(branch, with: .color(subInk), style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
+
+                var twig = Path()
+                twig.move(to: CGPoint(x: bezelX - 3.0, y: 16))
+                twig.addQuadCurve(to: CGPoint(x: bezelX - 11.0, y: 13), control: CGPoint(x: bezelX - 7.0, y: 13.5))
+                context.stroke(twig, with: .color(subInk), style: StrokeStyle(lineWidth: 1.05, lineCap: .round))
+
+                let cx = bezelX - 11.5
+                let cy: CGFloat = 12.5
+                for p in 0..<5 {
+                    let rad = (-90.0 + Double(p) * 72.0) * .pi / 180.0
+                    let px = cx + CGFloat(cos(rad)) * 2.8
+                    let py = cy + CGFloat(sin(rad)) * 2.8
+                    context.fill(Path(ellipseIn: CGRect(x: px - 1.9, y: py - 1.9, width: 3.8, height: 3.8)), with: .color(palette.sealRed))
+                }
+                context.fill(Path(ellipseIn: CGRect(x: cx - 1.0, y: cy - 1.0, width: 2.0, height: 2.0)), with: .color(palette.seamBg))
+
+                let bud = CGRect(x: bezelX - 9.2, y: 21.5, width: 4.0, height: 4.0)
+                context.fill(Path(ellipseIn: bud), with: .color(accent.opacity(0.75)))
+
+            case .collectorSeals:
+                // Top solid white-cut Cinnabar seal + bottom oval seal
+                let topSeal = CGRect(x: bezelX - 12.5, y: 3.5, width: 10.0, height: 10.0)
+                context.fill(Path(roundedRect: topSeal, cornerSize: CGSize(width: 1.3, height: 1.3)), with: .color(palette.sealRed))
+                let mark = CGRect(x: topSeal.midX - 1.8, y: topSeal.midY - 1.8, width: 3.6, height: 3.6)
+                context.fill(Path(mark), with: .color(Color(hex: 0xFAF6EC)))
+
+                let ovalSeal = CGRect(x: bezelX - 12.0, y: 16.0, width: 9.0, height: 12.5)
+                let ovalPath = Path(roundedRect: ovalSeal, cornerSize: CGSize(width: 4.5, height: 4.5))
+                context.stroke(ovalPath, with: .color(accent), style: StrokeStyle(lineWidth: 1.1, dash: [8, 1.6]))
+
+            case .inkHalo:
+                // Concentric wet-on-wet ink diffusion drop + spatter micro-dot
+                let outer = CGRect(x: bezelX - 18.0, y: 7.0, width: 15.5, height: 15.5)
+                context.fill(Path(ellipseIn: outer), with: .color(accent.opacity(0.24)))
+                let inner = outer.insetBy(dx: 2.6, dy: 2.6)
+                context.stroke(
+                    Path(ellipseIn: inner),
+                    with: .color(accent),
+                    style: StrokeStyle(lineWidth: 1.1, dash: [9, 2])
+                )
+                let spatter = CGRect(x: bezelX - 19.8, y: 5.2, width: 2.4, height: 2.4)
+                context.fill(Path(ellipseIn: spatter), with: .color(palette.sealRed))
+
+            case .riverSkiff:
+                // Arched canopy + sweeping upturned skiff hull + water ripple
+                let cx = bezelX - 11.5
+                let by: CGFloat = 17.5
+                var canopy = Path()
+                canopy.move(to: CGPoint(x: cx - 4.2, y: by))
+                canopy.addQuadCurve(to: CGPoint(x: cx + 4.2, y: by), control: CGPoint(x: cx, y: by - 5.2))
+                context.fill(canopy, with: .color(accent.opacity(0.3)))
+                context.stroke(canopy, with: .color(accent), lineWidth: 1.05)
+
+                var hull = Path()
+                hull.move(to: CGPoint(x: cx - 8.5, y: by - 0.5))
+                hull.addQuadCurve(to: CGPoint(x: cx + 8.5, y: by - 1.0), control: CGPoint(x: cx, y: by + 4.8))
+                hull.addQuadCurve(to: CGPoint(x: cx - 8.5, y: by - 0.5), control: CGPoint(x: cx, y: by + 2.8))
+                hull.closeSubpath()
+                context.fill(hull, with: .color(subInk))
+
+                let lantern = CGRect(x: cx - 8.5, y: by - 3.6, width: 2.5, height: 2.5)
+                context.fill(Path(ellipseIn: lantern), with: .color(palette.sealRed))
+
+                var ripple = Path()
+                ripple.move(to: CGPoint(x: cx - 5.5, y: by + 5.2))
+                ripple.addLine(to: CGPoint(x: cx + 5.5, y: by + 5.2))
+                context.stroke(ripple, with: .color(accent.opacity(0.48)), style: StrokeStyle(lineWidth: 0.85, lineCap: .round))
 
             case .inkBadges:
                 for idx in 0..<2 {

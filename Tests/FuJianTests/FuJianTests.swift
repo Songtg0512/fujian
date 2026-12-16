@@ -32,7 +32,7 @@ final class FuJianTests: XCTestCase {
         XCTAssertFalse(NoteCardDragView.isInsideQuickCompleteZone(CGPoint(x: 120, y: 70), in: bounds))
     }
 
-    func testSeamMetricsAdaptsAcrossCapsuleStripAndCascadingBookmarkTabs() {
+    func testSeamMetricsAdaptsAcrossAllSixShanshuiEdgeForms() {
         let microTabs = SeamMetrics.panelSize(
             mode: .capsuleToTabs, edge: .right,
             slipCount: 5, overflowCount: 0, badgeCount: 2
@@ -41,14 +41,30 @@ final class FuJianTests: XCTestCase {
             mode: .capsuleToTabs, edge: .right,
             slipCount: 5, overflowCount: 3, badgeCount: 2
         )
-        let slimSegmentsHorizontal = SeamMetrics.panelSize(
-            mode: .bookmarkTabs, edge: .top,
+        let plumHorizontal = SeamMetrics.panelSize(
+            mode: .plumBranch, edge: .top,
             slipCount: 4, overflowCount: 0, badgeCount: 2
+        )
+        let collectorSealsRight = SeamMetrics.panelSize(
+            mode: .collectorSeals, edge: .right,
+            slipCount: 3, overflowCount: 0, badgeCount: 2
+        )
+        let inkHaloLeft = SeamMetrics.panelSize(
+            mode: .inkHalo, edge: .left,
+            slipCount: 3, overflowCount: 0, badgeCount: 2
+        )
+        let riverSkiffRight = SeamMetrics.panelSize(
+            mode: .riverSkiff, edge: .right,
+            slipCount: 3, overflowCount: 0, badgeCount: 2
         )
         XCTAssertEqual(microTabs.width, 18)
         XCTAssertEqual(microTabsWithOverflow.width, 18)
         XCTAssertGreaterThan(microTabsWithOverflow.height, microTabs.height)
-        XCTAssertEqual(slimSegmentsHorizontal.height, 26)
+        XCTAssertEqual(plumHorizontal.height, 34)
+        XCTAssertEqual(collectorSealsRight.width, 26)
+        XCTAssertEqual(inkHaloLeft.width, 30)
+        XCTAssertEqual(riverSkiffRight.width, 34)
+        XCTAssertEqual(SeamDisplayMode.allCases.count, 6)
 
         let parsed = EdgeSlipItem.makeGlyphs(from: "周五版本发布核验", maxCount: 3)
         XCTAssertEqual(parsed.glyphs, ["周", "五", "版"])

@@ -1,87 +1,129 @@
 import FuJianCore
 import SwiftUI
 
-/// Renders the edge-docked Shanshui ink indicators:
-/// - Default (.capsuleToTabs): Scheme C「枯笔飞白墨锋」— expressive tapered calligraphic dry-brush vertical ink strokes
-///   with zero boxy frames, overdue Cinnabar drop, and whisper-quiet 16pt hollow micro-seals (`卷`, `＋`).
-/// - Optional (.bookmarkTabs):「立轴层峦墨线」— upright calligraphic mountain contour lines with 1-char cliff glyph.
-/// - Optional (.inkBadges):「分类墨章」— carved square category seal tiles.
+/// Renders the 6 configurable Shanshui & Wenfang edge-docked forms:
+/// 1. `.capsuleToTabs` (`枯笔墨锋` — default): tapered calligraphic dry-brush vertical ink strokes + feibai hair-line.
+/// 2. `.plumBranch` (`疏枝点梅`): continuous gnarled Song ink branch + 5-petal plum blossom + unframed floating glyph.
+/// 3. `.collectorSeals` (`古画骑缝`): Palace Museum scroll-margin collector seals (broken-frame square, solid Cinnabar, oval).
+/// 4. `.inkHalo` (`水晕墨章`): wet-on-wet Xuan paper ink diffusion halo drops + satellite spatter dot + center glyph.
+/// 5. `.riverSkiff` (`野渡扁舟`): upright miniature Song ink skiff + arched canopy + bow lantern + floating glyph.
+/// 6. `.inkBadges` (`分类卷章`): grouped category seal tiles that open the filtered overview board.
 struct SeamTitleSlipsView: View {
     @ObservedObject var state: SeamState
 
     private var palette: ShanshuiPalette { state.themePalette }
     private var fontMode: TypographyMode { state.typographyMode }
 
+    private struct ResolvedSlip: Identifiable {
+        let index: Int
+        let glyph: String
+        let color: NoteColor
+        let isOverdue: Bool
+        let isPinned: Bool
+        var id: Int { index }
+    }
+
+    private var resolvedSlips: [ResolvedSlip] {
+        if state.slips.isEmpty {
+            return [ResolvedSlip(index: 0, glyph: "浮", color: .yuanshan, isOverdue: false, isPinned: false)]
+        }
+        return state.slips.enumerated().map { idx, item in
+            ResolvedSlip(
+                index: idx,
+                glyph: item.microGlyphs.first ?? "笺",
+                color: item.color,
+                isOverdue: item.isOverdue,
+                isPinned: item.isPinned
+            )
+        }
+    }
+
     var body: some View {
         switch state.displayMode {
         case .capsuleToTabs:
-            feibaiBrushStrokesStrip
-        case .bookmarkTabs:
-            uprightMountainLinesStrip
+            singleNoteStripContainer(mode: .capsuleToTabs) { slip, isHovered in
+                if state.edge.isVertical {
+                    verticalFeibaiBrushStroke(
+                        color: slip.color,
+                        isOverdue: slip.isOverdue,
+                        isPinned: slip.isPinned,
+                        isHovered: isHovered
+                    )
+                } else {
+                    horizontalFeibaiBrushStroke(
+                        color: slip.color,
+                        isOverdue: slip.isOverdue,
+                        isPinned: slip.isPinned,
+                        isHovered: isHovered
+                    )
+                }
+            }
+        case .plumBranch:
+            plumBranchStrip
+        case .collectorSeals:
+            singleNoteStripContainer(mode: .collectorSeals) { slip, isHovered in
+                collectorSealNode(slip: slip, isHovered: isHovered)
+            }
+        case .inkHalo:
+            singleNoteStripContainer(mode: .inkHalo) { slip, isHovered in
+                inkHaloNode(slip: slip, isHovered: isHovered)
+            }
+        case .riverSkiff:
+            singleNoteStripContainer(mode: .riverSkiff) { slip, isHovered in
+                riverSkiffNode(slip: slip, isHovered: isHovered)
+            }
         case .inkBadges:
             categoryBadgesStrip
         }
     }
 
-    // MARK: - 1. Default Scheme C: Calligraphic Dry-Brush Ink Strokes (枯笔飞白墨锋)
+    // MARK: - Shared Exact-Geometry Container for Single-Note Modes
 
     @ViewBuilder
-    private var feibaiBrushStrokesStrip: some View {
+    private func singleNoteStripContainer<ItemContent: View>(
+        mode: SeamDisplayMode,
+        @ViewBuilder itemContent: @escaping (ResolvedSlip, Bool) -> ItemContent
+    ) -> some View {
         let isRight = state.edge == .right
         let isTop = state.edge == .top
+        let gap = SeamMetrics.itemGap(mode: mode)
 
         if state.edge.isVertical {
-            VStack(alignment: isRight ? .trailing : .leading, spacing: SeamMetrics.microTabGap) {
-                if state.slips.isEmpty {
-                    verticalFeibaiBrushStroke(
-                        color: .yuanshan,
-                        isOverdue: false,
-                        isPinned: false,
-                        isHovered: state.hoveredTabIndex == 0
-                    )
-                } else {
-                    ForEach(Array(state.slips.enumerated()), id: \.element.id) { index, item in
-                        verticalFeibaiBrushStroke(
-                            color: item.color,
-                            isOverdue: item.isOverdue,
-                            isPinned: item.isPinned,
-                            isHovered: state.hoveredTabIndex == index
-                        )
+            VStack(alignment: isRight ? .trailing : .leading, spacing: SeamMetrics.footerTopGap) {
+                VStack(alignment: isRight ? .trailing : .leading, spacing: gap) {
+                    ForEach(resolvedSlips) { slip in
+                        itemContent(slip, state.hoveredTabIndex == slip.index)
                     }
                 }
-
-                Spacer().frame(height: SeamMetrics.footerTopGap - SeamMetrics.microTabGap)
                 minimalFooterSeals(vertical: true)
             }
             .padding(.vertical, SeamMetrics.outerPad)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isRight ? .trailing : .leading)
         } else {
-            HStack(alignment: isTop ? .top : .bottom, spacing: SeamMetrics.microTabGap) {
-                if state.slips.isEmpty {
-                    horizontalFeibaiBrushStroke(
-                        color: .yuanshan,
-                        isOverdue: false,
-                        isPinned: false,
-                        isHovered: state.hoveredTabIndex == 0
-                    )
-                } else {
-                    ForEach(Array(state.slips.enumerated()), id: \.element.id) { index, item in
-                        horizontalFeibaiBrushStroke(
-                            color: item.color,
-                            isOverdue: item.isOverdue,
-                            isPinned: item.isPinned,
-                            isHovered: state.hoveredTabIndex == index
-                        )
+            HStack(alignment: isTop ? .top : .bottom, spacing: SeamMetrics.footerTopGap) {
+                HStack(alignment: isTop ? .top : .bottom, spacing: gap) {
+                    ForEach(resolvedSlips) { slip in
+                        itemContent(slip, state.hoveredTabIndex == slip.index)
                     }
                 }
-
-                Spacer().frame(width: SeamMetrics.footerTopGap - SeamMetrics.microTabGap)
                 minimalFooterSeals(vertical: false)
             }
             .padding(.horizontal, SeamMetrics.outerPad)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isTop ? .top : .bottom)
         }
     }
+
+    private func hoverOffset(isHovered: Bool, distance: CGFloat = 3.2) -> CGSize {
+        guard isHovered else { return .zero }
+        switch state.edge {
+        case .right: return CGSize(width: -distance, height: 0)
+        case .left: return CGSize(width: distance, height: 0)
+        case .top: return CGSize(width: 0, height: distance)
+        case .bottom: return CGSize(width: 0, height: -distance)
+        }
+    }
+
+    // MARK: - 1. 枯笔墨锋 (Calligraphic Dry-Brush Feibai Ink Strokes)
 
     private func verticalFeibaiBrushStroke(
         color: NoteColor,
@@ -91,7 +133,6 @@ struct SeamTitleSlipsView: View {
     ) -> some View {
         let isRight = state.edge == .right
         let strokeColor = resolvedBrushInk(for: color, isOverdue: isOverdue)
-        let nudge: CGFloat = isHovered ? (isRight ? -2.8 : 2.8) : 0
 
         return Canvas { context, size in
             let h = size.height
@@ -99,7 +140,6 @@ struct SeamTitleSlipsView: View {
             let feibaiX: CGFloat = isRight ? (size.width - 2.3) : 2.3
             let dotX: CGFloat = isRight ? (cx - 5.2) : (cx + 5.2)
 
-            // Main calligraphic vertical stroke: 藏锋顿笔 -> 行笔微曲 -> 悬针出锋
             var brush = Path()
             brush.move(to: CGPoint(x: cx, y: 3.5))
             brush.addCurve(
@@ -124,12 +164,10 @@ struct SeamTitleSlipsView: View {
             )
             brush.closeSubpath()
 
-            // Subtle Xuan halo so stroke stays visible against both pitch-black terminals and pure-white browsers
             let haloColor = palette.isDark ? Color.black.opacity(0.45) : Color.white.opacity(0.65)
             context.stroke(brush, with: .color(haloColor), lineWidth: 0.9)
             context.fill(brush, with: .color(strokeColor.opacity(isHovered ? 1.0 : 0.84)))
 
-            // Dry-brush feibai parallel hair fiber (枯笔飞白副毫)
             var feibai = Path()
             feibai.move(to: CGPoint(x: feibaiX, y: 9.5))
             feibai.addLine(to: CGPoint(x: feibaiX, y: h - 9.5))
@@ -139,7 +177,6 @@ struct SeamTitleSlipsView: View {
                 style: StrokeStyle(lineWidth: 0.95, lineCap: .round, dash: [7, 3.2, 4.5, 3])
             )
 
-            // Cinnabar drop at brush head for overdue or pinned notes (笔首一点朱砂)
             if isOverdue || isPinned {
                 let r: CGFloat = isOverdue ? 2.2 : 1.7
                 let dotRect = CGRect(x: dotX - r, y: 6.2, width: r * 2, height: r * 2)
@@ -147,7 +184,7 @@ struct SeamTitleSlipsView: View {
             }
         }
         .frame(width: 15, height: SeamMetrics.microTabHeight)
-        .offset(x: nudge)
+        .offset(hoverOffset(isHovered: isHovered, distance: 2.8))
         .opacity(isHovered ? 1.0 : 0.80)
         .animation(Theme.quickSpring, value: isHovered)
     }
@@ -160,7 +197,6 @@ struct SeamTitleSlipsView: View {
     ) -> some View {
         let isTop = state.edge == .top
         let strokeColor = resolvedBrushInk(for: color, isOverdue: isOverdue)
-        let nudge: CGFloat = isHovered ? (isTop ? 2.5 : -2.5) : 0
 
         return Canvas { context, size in
             let w = size.width
@@ -199,49 +235,47 @@ struct SeamTitleSlipsView: View {
             }
         }
         .frame(width: SeamMetrics.microHorizontalWidth, height: 15)
-        .offset(y: nudge)
+        .offset(hoverOffset(isHovered: isHovered, distance: 2.5))
         .opacity(isHovered ? 1.0 : 0.80)
         .animation(Theme.quickSpring, value: isHovered)
     }
 
-    // MARK: - 2. Optional: Upright Shanshui Mountain Brush Contour Lines (立轴层峦墨线)
+    // MARK: - 2. 疏枝点梅 (Continuous Gnarled Ink Branch + 5-Petal Plum Blossoms + Unframed Glyph)
 
     @ViewBuilder
-    private var uprightMountainLinesStrip: some View {
+    private var plumBranchStrip: some View {
         let isRight = state.edge == .right
         let isTop = state.edge == .top
+        let gap = SeamMetrics.itemGap(mode: .plumBranch)
+        let ext = SeamMetrics.itemExtent(mode: .plumBranch, isVertical: state.edge.isVertical)
+        let thickness = SeamMetrics.panelThickness(mode: .plumBranch)
 
         if state.edge.isVertical {
-            VStack(alignment: isRight ? .trailing : .leading, spacing: SeamMetrics.ridgeGap) {
-                if state.slips.isEmpty {
-                    uprightMountainSegment(glyph: "浮", color: .yuanshan, isOverdue: false, isHovered: state.hoveredTabIndex == 0)
-                } else {
-                    ForEach(Array(state.slips.enumerated()), id: \.element.id) { index, item in
-                        uprightMountainSegment(
-                            glyph: item.microGlyphs.first ?? "笺",
-                            color: item.color,
-                            isOverdue: item.isOverdue,
-                            isHovered: state.hoveredTabIndex == index
-                        )
+            VStack(alignment: isRight ? .trailing : .leading, spacing: SeamMetrics.footerTopGap) {
+                ZStack {
+                    continuousPlumTrunk(vertical: true)
+                    VStack(spacing: gap) {
+                        ForEach(resolvedSlips) { slip in
+                            verticalPlumNode(slip: slip, isHovered: state.hoveredTabIndex == slip.index)
+                                .frame(width: thickness, height: ext)
+                        }
                     }
                 }
-                Spacer().frame(height: SeamMetrics.footerTopGap - SeamMetrics.ridgeGap)
                 minimalFooterSeals(vertical: true)
             }
             .padding(.vertical, SeamMetrics.outerPad)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isRight ? .trailing : .leading)
         } else {
-            HStack(alignment: isTop ? .top : .bottom, spacing: SeamMetrics.ridgeGap) {
-                ForEach(Array(state.slips.enumerated()), id: \.element.id) { index, item in
-                    horizontalFeibaiBrushStroke(
-                        color: item.color,
-                        isOverdue: item.isOverdue,
-                        isPinned: item.isPinned,
-                        isHovered: state.hoveredTabIndex == index
-                    )
-                    .frame(width: SeamMetrics.ridgeHorizontalWidth)
+            HStack(alignment: isTop ? .top : .bottom, spacing: SeamMetrics.footerTopGap) {
+                ZStack {
+                    continuousPlumTrunk(vertical: false)
+                    HStack(spacing: gap) {
+                        ForEach(resolvedSlips) { slip in
+                            horizontalPlumNode(slip: slip, isHovered: state.hoveredTabIndex == slip.index)
+                                .frame(width: ext, height: thickness)
+                        }
+                    }
                 }
-                Spacer().frame(width: SeamMetrics.footerTopGap - SeamMetrics.ridgeGap)
                 minimalFooterSeals(vertical: false)
             }
             .padding(.horizontal, SeamMetrics.outerPad)
@@ -249,65 +283,365 @@ struct SeamTitleSlipsView: View {
         }
     }
 
-    private func uprightMountainSegment(
-        glyph: String,
-        color: NoteColor,
-        isOverdue: Bool,
-        isHovered: Bool
-    ) -> some View {
+    private func continuousPlumTrunk(vertical: Bool) -> some View {
         let isRight = state.edge == .right
-        let strokeColor = resolvedBrushInk(for: color, isOverdue: isOverdue)
+        let isTop = state.edge == .top
+        let bark = palette.isDark ? Color(hex: 0x94A2A7) : Color(hex: 0x2B3337)
+        let halo = palette.isDark ? Color.black.opacity(0.55) : Color.white.opacity(0.75)
+
+        return Canvas { context, size in
+            var trunk = Path()
+            if vertical {
+                let bx: CGFloat = isRight ? (size.width - 2.6) : 2.6
+                let dir: CGFloat = isRight ? -1 : 1
+                let h = size.height
+                trunk.move(to: CGPoint(x: bx - dir * 1.2, y: 2))
+                let steps = max(2, Int(round(h / 24)))
+                let seg = (h - 4) / CGFloat(steps)
+                for s in 0..<steps {
+                    let y0 = 2 + CGFloat(s) * seg
+                    let y1 = y0 + seg
+                    let sway: CGFloat = (s.isMultiple(of: 2) ? 3.2 : 1.0)
+                    trunk.addQuadCurve(
+                        to: CGPoint(x: bx + dir * (s.isMultiple(of: 2) ? 2.2 : 0.8), y: y1),
+                        control: CGPoint(x: bx + dir * sway, y: (y0 + y1) * 0.5)
+                    )
+                }
+            } else {
+                let by: CGFloat = isTop ? 2.6 : (size.height - 2.6)
+                let dir: CGFloat = isTop ? 1 : -1
+                let w = size.width
+                trunk.move(to: CGPoint(x: 2, y: by - dir * 1.2))
+                let steps = max(2, Int(round(w / 24)))
+                let seg = (w - 4) / CGFloat(steps)
+                for s in 0..<steps {
+                    let x0 = 2 + CGFloat(s) * seg
+                    let x1 = x0 + seg
+                    let sway: CGFloat = (s.isMultiple(of: 2) ? 3.2 : 1.0)
+                    trunk.addQuadCurve(
+                        to: CGPoint(x: x1, y: by + dir * (s.isMultiple(of: 2) ? 2.2 : 0.8)),
+                        control: CGPoint(x: (x0 + x1) * 0.5, y: by + dir * sway)
+                    )
+                }
+            }
+            context.stroke(trunk, with: .color(halo), style: StrokeStyle(lineWidth: 2.9, lineCap: .round))
+            context.stroke(trunk, with: .color(bark), style: StrokeStyle(lineWidth: 2.0, lineCap: .round))
+        }
+        .allowsHitTesting(false)
+    }
+
+    private func verticalPlumNode(slip: ResolvedSlip, isHovered: Bool) -> some View {
+        let isRight = state.edge == .right
+        let bark = palette.isDark ? Color(hex: 0x94A2A7) : Color(hex: 0x2B3337)
+        let isCinnabar = slip.isOverdue || slip.isPinned
+        let blossomColor = isCinnabar ? palette.sealRed : resolvedBrushInk(for: slip.color, isOverdue: false)
+        let haloShadow = palette.isDark ? Color.black.opacity(0.92) : Color.white.opacity(0.96)
 
         return ZStack {
             Canvas { context, size in
-                let w = size.width
-                let h = size.height
-                let bx: CGFloat = isRight ? w : 0
+                let bx: CGFloat = isRight ? (size.width - 4.2) : 4.2
                 let dir: CGFloat = isRight ? -1 : 1
+                let flowerX = bx + dir * (slip.index.isMultiple(of: 2) ? 9.6 : 11.8)
+                let flowerY = size.height * 0.5
 
-                var ridge = Path()
-                ridge.move(to: CGPoint(x: bx + dir * 0.5, y: 5))
-                ridge.addCurve(
-                    to: CGPoint(x: bx + dir * 11, y: 21),
-                    control1: CGPoint(x: bx + dir * 5, y: 11),
-                    control2: CGPoint(x: bx + dir * 9, y: 16)
+                var twig = Path()
+                twig.move(to: CGPoint(x: bx, y: slip.index.isMultiple(of: 2) ? flowerY + 7 : flowerY - 7))
+                twig.addQuadCurve(
+                    to: CGPoint(x: flowerX, y: flowerY),
+                    control: CGPoint(x: bx + dir * 5.0, y: flowerY)
                 )
-                ridge.addQuadCurve(
-                    to: CGPoint(x: bx + dir * 20, y: 42),
-                    control: CGPoint(x: bx + dir * 13, y: 32)
-                )
-                ridge.addQuadCurve(
-                    to: CGPoint(x: bx + dir * 0.5, y: h - 5),
-                    control: CGPoint(x: bx + dir * 11, y: 49)
-                )
-
-                var wash = ridge
-                wash.addLine(to: CGPoint(x: bx, y: 5))
-                wash.closeSubpath()
-
-                context.fill(
-                    wash,
-                    with: .linearGradient(
-                        Gradient(colors: [strokeColor.opacity(0.26), strokeColor.opacity(0.02)]),
-                        startPoint: CGPoint(x: bx + dir * 18, y: 8),
-                        endPoint: CGPoint(x: bx, y: h - 4)
-                    )
-                )
-                context.stroke(ridge, with: .color(strokeColor), style: StrokeStyle(lineWidth: 1.55, lineCap: .round, lineJoin: .round))
+                context.stroke(twig, with: .color(bark), style: StrokeStyle(lineWidth: 1.3, lineCap: .round))
+                drawPlumBlossom(in: &context, center: CGPoint(x: flowerX, y: flowerY), color: blossomColor, isCinnabar: isCinnabar, scale: isHovered ? 1.12 : 1.0)
             }
 
-            Text(glyph)
-                .font(FuJianTypography.titleFont(10.8, mode: fontMode, weight: .bold))
-                .foregroundStyle(isOverdue ? palette.sealRed : strokeColor)
-                .offset(x: isRight ? 3 : -3)
+            Text(slip.glyph)
+                .font(FuJianTypography.titleFont(11.6, mode: fontMode, weight: .bold))
+                .foregroundStyle(slip.isOverdue ? palette.sealRed : palette.inkJiao)
+                .shadow(color: haloShadow, radius: 2.2, x: 0, y: 0.5)
+                .shadow(color: haloShadow, radius: 1.0, x: 0, y: 0)
+                .offset(x: isRight ? -8.5 : 8.5)
         }
-        .frame(width: 24, height: SeamMetrics.ridgeHeight)
-        .offset(x: isHovered ? (isRight ? -2.5 : 2.5) : 0)
-        .opacity(isHovered ? 1.0 : 0.78)
+        .offset(hoverOffset(isHovered: isHovered, distance: 3.0))
+        .opacity(isHovered ? 1.0 : 0.85)
         .animation(Theme.quickSpring, value: isHovered)
     }
 
-    // MARK: - 3. Category Badges Strip (分类墨章)
+    private func horizontalPlumNode(slip: ResolvedSlip, isHovered: Bool) -> some View {
+        let isTop = state.edge == .top
+        let bark = palette.isDark ? Color(hex: 0x94A2A7) : Color(hex: 0x2B3337)
+        let isCinnabar = slip.isOverdue || slip.isPinned
+        let blossomColor = isCinnabar ? palette.sealRed : resolvedBrushInk(for: slip.color, isOverdue: false)
+        let haloShadow = palette.isDark ? Color.black.opacity(0.92) : Color.white.opacity(0.96)
+
+        return ZStack {
+            Canvas { context, size in
+                let by: CGFloat = isTop ? 4.2 : (size.height - 4.2)
+                let dir: CGFloat = isTop ? 1 : -1
+                let flowerX = size.width * 0.5
+                let flowerY = by + dir * 10.2
+
+                var twig = Path()
+                twig.move(to: CGPoint(x: flowerX - 7, y: by))
+                twig.addQuadCurve(
+                    to: CGPoint(x: flowerX, y: flowerY),
+                    control: CGPoint(x: flowerX, y: by + dir * 4.8)
+                )
+                context.stroke(twig, with: .color(bark), style: StrokeStyle(lineWidth: 1.3, lineCap: .round))
+                drawPlumBlossom(in: &context, center: CGPoint(x: flowerX, y: flowerY), color: blossomColor, isCinnabar: isCinnabar, scale: isHovered ? 1.12 : 1.0)
+            }
+
+            Text(slip.glyph)
+                .font(FuJianTypography.titleFont(11.4, mode: fontMode, weight: .bold))
+                .foregroundStyle(slip.isOverdue ? palette.sealRed : palette.inkJiao)
+                .shadow(color: haloShadow, radius: 2.2, x: 0, y: 0.5)
+                .offset(y: isTop ? 8.5 : -8.5)
+        }
+        .offset(hoverOffset(isHovered: isHovered, distance: 2.8))
+        .opacity(isHovered ? 1.0 : 0.85)
+        .animation(Theme.quickSpring, value: isHovered)
+    }
+
+    private func drawPlumBlossom(
+        in context: inout GraphicsContext,
+        center: CGPoint,
+        color: Color,
+        isCinnabar: Bool,
+        scale: CGFloat
+    ) {
+        let orbit: CGFloat = 3.85 * scale
+        let petalR: CGFloat = 2.65 * scale
+        for idx in 0..<5 {
+            let rad = (-90.0 + Double(idx) * 72.0) * .pi / 180.0
+            let px = center.x + CGFloat(cos(rad)) * orbit
+            let py = center.y + CGFloat(sin(rad)) * orbit
+            let rect = CGRect(x: px - petalR, y: py - petalR, width: petalR * 2, height: petalR * 2)
+            context.fill(Path(ellipseIn: rect), with: .color(color.opacity(isCinnabar ? 0.94 : 0.84)))
+        }
+        let coreR: CGFloat = 1.65 * scale
+        let dotR: CGFloat = 0.8 * scale
+        context.fill(
+            Path(ellipseIn: CGRect(x: center.x - coreR, y: center.y - coreR, width: coreR * 2, height: coreR * 2)),
+            with: .color(palette.seamBg)
+        )
+        context.fill(
+            Path(ellipseIn: CGRect(x: center.x - dotR, y: center.y - dotR, width: dotR * 2, height: dotR * 2)),
+            with: .color(isCinnabar ? Color(hex: 0xFAF3E6) : palette.inkJiao)
+        )
+    }
+
+    // MARK: - 3. 古画骑缝 (Palace Museum Scroll-Margin Collector Seals)
+
+    private func collectorSealNode(slip: ResolvedSlip, isHovered: Bool) -> some View {
+        let isSolidYin = slip.isOverdue || slip.isPinned
+        let isOval = !isSolidYin && (slip.index % 3 == 2)
+        let strokeTone: Color = {
+            if slip.isOverdue || slip.isPinned || slip.index % 3 == 0 {
+                return palette.sealRed
+            }
+            return resolvedBrushInk(for: slip.color, isOverdue: false)
+        }()
+        let ext = SeamMetrics.itemExtent(mode: .collectorSeals, isVertical: state.edge.isVertical)
+        let thickness = SeamMetrics.panelThickness(mode: .collectorSeals)
+
+        return ZStack {
+            Canvas { context, size in
+                let cx = size.width * 0.5
+                let cy = size.height * 0.5
+                if isSolidYin {
+                    // 白文满朱砂印（金石切角残意 + 宣白刻字）
+                    let w: CGFloat = 19.0
+                    let h: CGFloat = 19.5
+                    let x0 = cx - w * 0.5
+                    let y0 = cy - h * 0.5
+                    var block = Path()
+                    block.move(to: CGPoint(x: x0 + 1.8, y: y0))
+                    block.addLine(to: CGPoint(x: x0 + w - 1.6, y: y0))
+                    block.addLine(to: CGPoint(x: x0 + w, y: y0 + 1.8))
+                    block.addLine(to: CGPoint(x: x0 + w, y: y0 + h - 1.4))
+                    block.addLine(to: CGPoint(x: x0 + w - 2.0, y: y0 + h))
+                    block.addLine(to: CGPoint(x: x0 + 1.4, y: y0 + h))
+                    block.addLine(to: CGPoint(x: x0, y: y0 + h - 1.8))
+                    block.addLine(to: CGPoint(x: x0, y: y0 + 1.6))
+                    block.closeSubpath()
+                    context.fill(block, with: .color(palette.sealRed))
+                } else if isOval {
+                    // 随形鹅蛋引首印
+                    let rect = CGRect(x: cx - 8.5, y: cy - 11.5, width: 17.0, height: 23.0)
+                    let capsule = Path(roundedRect: rect, cornerSize: CGSize(width: 8.5, height: 8.5))
+                    context.fill(capsule, with: .color(palette.seamBg.opacity(0.94)))
+                    context.stroke(
+                        capsule,
+                        with: .color(strokeTone),
+                        style: StrokeStyle(lineWidth: 1.25, lineCap: .round, dash: [18, 2.4, 22, 2.0])
+                    )
+                } else {
+                    // 朱文阳刻断边方印
+                    let rect = CGRect(x: cx - 9.2, y: cy - 9.8, width: 18.4, height: 19.6)
+                    let bg = Path(roundedRect: rect, cornerSize: CGSize(width: 1.8, height: 1.8))
+                    context.fill(bg, with: .color(palette.seamBg.opacity(0.94)))
+                    context.stroke(
+                        bg,
+                        with: .color(strokeTone),
+                        style: StrokeStyle(lineWidth: 1.28, lineCap: .round, dash: [24, 2.8, 19, 2.4])
+                    )
+                }
+            }
+
+            Text(slip.glyph)
+                .font(FuJianTypography.sealFont(11.2))
+                .foregroundStyle(isSolidYin ? Color(hex: 0xFAF6EC) : strokeTone)
+        }
+        .frame(
+            width: state.edge.isVertical ? thickness : ext,
+            height: state.edge.isVertical ? ext : thickness
+        )
+        .offset(hoverOffset(isHovered: isHovered, distance: 3.0))
+        .opacity(isHovered ? 1.0 : 0.86)
+        .animation(Theme.quickSpring, value: isHovered)
+    }
+
+    // MARK: - 4. 水晕墨章 (Wet-on-Wet Xuan Paper Ink Diffusion Drop + Satellite Spatter)
+
+    private func inkHaloNode(slip: ResolvedSlip, isHovered: Bool) -> some View {
+        let isUrgent = slip.isOverdue || slip.isPinned
+        let inkTone = isUrgent ? palette.sealRed : resolvedBrushInk(for: slip.color, isOverdue: false)
+        let ext = SeamMetrics.itemExtent(mode: .inkHalo, isVertical: state.edge.isVertical)
+        let thickness = SeamMetrics.panelThickness(mode: .inkHalo)
+
+        return ZStack {
+            Canvas { context, size in
+                let cx = size.width * 0.5
+                let cy = size.height * 0.5
+
+                // Organic asymmetric wet-on-wet outer ink bleed
+                var bleed = Path()
+                bleed.move(to: CGPoint(x: cx + 0.5, y: cy - 12.2))
+                bleed.addCurve(
+                    to: CGPoint(x: cx + 12.0, y: cy + 0.4),
+                    control1: CGPoint(x: cx + 7.8, y: cy - 12.6),
+                    control2: CGPoint(x: cx + 12.5, y: cy - 6.8)
+                )
+                bleed.addCurve(
+                    to: CGPoint(x: cx - 0.8, y: cy + 12.0),
+                    control1: CGPoint(x: cx + 11.4, y: cy + 7.6),
+                    control2: CGPoint(x: cx + 6.4, y: cy + 12.4)
+                )
+                bleed.addCurve(
+                    to: CGPoint(x: cx - 11.8, y: cy - 0.8),
+                    control1: CGPoint(x: cx - 7.8, y: cy + 11.5),
+                    control2: CGPoint(x: cx - 12.4, y: cy + 6.2)
+                )
+                bleed.addCurve(
+                    to: CGPoint(x: cx + 0.5, y: cy - 12.2),
+                    control1: CGPoint(x: cx - 11.0, y: cy - 7.6),
+                    control2: CGPoint(x: cx - 6.2, y: cy - 11.8)
+                )
+                bleed.closeSubpath()
+                context.fill(bleed, with: .color(inkTone.opacity(palette.isDark ? 0.32 : 0.23)))
+
+                // Inner concentrated broken-ink water rim
+                let coreRect = CGRect(x: cx - 9.3, y: cy - 9.3, width: 18.6, height: 18.6)
+                let core = Path(ellipseIn: coreRect)
+                context.fill(core, with: .color(palette.seamBg.opacity(0.92)))
+                context.stroke(
+                    core,
+                    with: .color(inkTone.opacity(0.68)),
+                    style: StrokeStyle(lineWidth: 1.12, lineCap: .round, dash: [19, 2.6, 14, 2.2])
+                )
+
+                // Natural satellite ink spatter micro-dot (飞墨微点)
+                let spatterX = slip.index.isMultiple(of: 2) ? (cx - 10.6) : (cx + 10.4)
+                let spatterY = slip.index.isMultiple(of: 2) ? (cy - 9.4) : (cy + 9.6)
+                let spatter = CGRect(x: spatterX - 1.35, y: spatterY - 1.35, width: 2.7, height: 2.7)
+                context.fill(Path(ellipseIn: spatter), with: .color(inkTone.opacity(0.72)))
+            }
+
+            Text(slip.glyph)
+                .font(FuJianTypography.titleFont(11.4, mode: fontMode, weight: .bold))
+                .foregroundStyle(isUrgent ? palette.sealRed : palette.inkJiao)
+        }
+        .frame(
+            width: state.edge.isVertical ? thickness : ext,
+            height: state.edge.isVertical ? ext : thickness
+        )
+        .offset(hoverOffset(isHovered: isHovered, distance: 3.0))
+        .opacity(isHovered ? 1.0 : 0.86)
+        .animation(Theme.quickSpring, value: isHovered)
+    }
+
+    // MARK: - 5. 野渡扁舟 (Upright Miniature Song Ink Skiff + Canopy + Bow Lantern)
+
+    private func riverSkiffNode(slip: ResolvedSlip, isHovered: Bool) -> some View {
+        let isUrgent = slip.isOverdue || slip.isPinned
+        let canopyColor = isUrgent ? palette.sealRed : resolvedBrushInk(for: slip.color, isOverdue: false)
+        let hullColor = palette.isDark ? Color(hex: 0xCDD6DA) : Color(hex: 0x242C30)
+        let haloShadow = palette.isDark ? Color.black.opacity(0.92) : Color.white.opacity(0.96)
+        let ext = SeamMetrics.itemExtent(mode: .riverSkiff, isVertical: state.edge.isVertical)
+        let thickness = SeamMetrics.panelThickness(mode: .riverSkiff)
+
+        return ZStack {
+            Canvas { context, size in
+                let cx = size.width * 0.5
+                let boatY = size.height * 0.67
+
+                // Woven arched canopy (乌篷微拱)
+                var canopy = Path()
+                canopy.move(to: CGPoint(x: cx - 6.0, y: boatY + 0.6))
+                canopy.addQuadCurve(
+                    to: CGPoint(x: cx + 6.0, y: boatY + 0.6),
+                    control: CGPoint(x: cx, y: boatY - 6.4)
+                )
+                context.fill(canopy, with: .color(canopyColor.opacity(0.35)))
+                context.stroke(canopy, with: .color(canopyColor), style: StrokeStyle(lineWidth: 1.15, lineCap: .round))
+
+                // Sweeping one-stroke upturned skiff hull (一笔扁舟)
+                var hull = Path()
+                hull.move(to: CGPoint(x: cx - 13.0, y: boatY - 0.6))
+                hull.addQuadCurve(
+                    to: CGPoint(x: cx + 13.0, y: boatY - 1.5),
+                    control: CGPoint(x: cx, y: boatY + 6.4)
+                )
+                hull.addQuadCurve(
+                    to: CGPoint(x: cx - 13.0, y: boatY - 0.6),
+                    control: CGPoint(x: cx, y: boatY + 4.2)
+                )
+                hull.closeSubpath()
+                context.fill(hull, with: .color(hullColor))
+
+                // Overdue/pinned Cinnabar bow lantern pointing inward (船头一点朱砂渔火)
+                if isUrgent {
+                    let bowX: CGFloat = (state.edge == .left) ? (cx + 11.2) : (cx - 11.2)
+                    let lantern = CGRect(x: bowX - 1.85, y: boatY - 4.4, width: 3.7, height: 3.7)
+                    context.fill(Path(ellipseIn: lantern), with: .color(palette.sealRed))
+                }
+
+                // Whisper-faint water ripple
+                var ripple = Path()
+                ripple.move(to: CGPoint(x: cx - 9.5, y: boatY + 7.2))
+                ripple.addQuadCurve(
+                    to: CGPoint(x: cx + 9.0, y: boatY + 7.0),
+                    control: CGPoint(x: cx, y: boatY + 8.6)
+                )
+                context.stroke(ripple, with: .color(canopyColor.opacity(0.45)), style: StrokeStyle(lineWidth: 0.85, lineCap: .round))
+            }
+
+            Text(slip.glyph)
+                .font(FuJianTypography.titleFont(11.4, mode: fontMode, weight: .bold))
+                .foregroundStyle(slip.isOverdue ? palette.sealRed : palette.inkJiao)
+                .shadow(color: haloShadow, radius: 2.2, x: 0, y: 0.5)
+                .shadow(color: haloShadow, radius: 1.0, x: 0, y: 0)
+                .offset(y: -8.5)
+        }
+        .frame(
+            width: state.edge.isVertical ? thickness : ext,
+            height: state.edge.isVertical ? ext : thickness
+        )
+        .offset(hoverOffset(isHovered: isHovered, distance: 3.2))
+        .opacity(isHovered ? 1.0 : 0.85)
+        .animation(Theme.quickSpring, value: isHovered)
+    }
+
+    // MARK: - 6. 分类卷章 (Grouped Category Seal Tiles)
 
     @ViewBuilder
     private var categoryBadgesStrip: some View {
@@ -316,30 +650,32 @@ struct SeamTitleSlipsView: View {
         let shape = RoundedRectangle(cornerRadius: 3.5, style: .continuous)
 
         if state.edge.isVertical {
-            VStack(alignment: isRight ? .trailing : .leading, spacing: 4) {
-                if state.badges.isEmpty {
-                    categorySealTile(text: "浮", color: .yuanshan, hasOverdue: false, shape: shape)
-                } else {
-                    ForEach(state.badges) { b in
-                        categorySealTile(text: b.sealCharacter, color: b.color, hasOverdue: b.hasOverdue, shape: shape)
+            VStack(alignment: isRight ? .trailing : .leading, spacing: 6) {
+                VStack(alignment: isRight ? .trailing : .leading, spacing: 4) {
+                    if state.badges.isEmpty {
+                        categorySealTile(text: "浮", color: .yuanshan, hasOverdue: false, shape: shape)
+                    } else {
+                        ForEach(state.badges) { b in
+                            categorySealTile(text: b.sealCharacter, color: b.color, hasOverdue: b.hasOverdue, shape: shape)
+                        }
                     }
                 }
-                Spacer().frame(height: 2)
                 microHollowSeal(label: "＋", isCinnabar: true)
                     .padding(isRight ? .trailing : .leading, 2)
             }
             .padding(.vertical, SeamMetrics.outerPad)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isRight ? .trailing : .leading)
         } else {
-            HStack(alignment: isTop ? .top : .bottom, spacing: 4) {
-                if state.badges.isEmpty {
-                    categorySealTile(text: "浮", color: .yuanshan, hasOverdue: false, shape: shape)
-                } else {
-                    ForEach(state.badges) { b in
-                        categorySealTile(text: b.sealCharacter, color: b.color, hasOverdue: b.hasOverdue, shape: shape)
+            HStack(alignment: isTop ? .top : .bottom, spacing: 6) {
+                HStack(alignment: isTop ? .top : .bottom, spacing: 4) {
+                    if state.badges.isEmpty {
+                        categorySealTile(text: "浮", color: .yuanshan, hasOverdue: false, shape: shape)
+                    } else {
+                        ForEach(state.badges) { b in
+                            categorySealTile(text: b.sealCharacter, color: b.color, hasOverdue: b.hasOverdue, shape: shape)
+                        }
                     }
                 }
-                Spacer().frame(width: 2)
                 microHollowSeal(label: "＋", isCinnabar: true)
             }
             .padding(.horizontal, SeamMetrics.outerPad)
@@ -393,7 +729,7 @@ struct SeamTitleSlipsView: View {
         return Text(label)
             .font(FuJianTypography.sealFont(label.count > 1 ? 8.2 : 9.6))
             .foregroundStyle(isCinnabar ? palette.sealRed : palette.inkNong)
-            .frame(width: SeamMetrics.sealButtonExtent - 1, height: SeamMetrics.sealButtonExtent - 1)
+            .frame(width: SeamMetrics.sealButtonExtent, height: SeamMetrics.sealButtonExtent)
             .background(palette.seamBg.opacity(0.75))
             .clipShape(shape)
             .overlay(shape.strokeBorder(stroke.opacity(0.85), lineWidth: 0.9))

@@ -138,7 +138,7 @@ final class FuJianCoreTests: XCTestCase {
         prefs.setEdgeFraction(0.99)
         prefs.isPositionLocked = true
         prefs.screenStrategy = .followMouse
-        prefs.seamDisplayMode = .bookmarkTabs
+        prefs.seamDisplayMode = .plumBranch
         prefs.hoverOpenDelayMs = 1200
         prefs.themeMode = .xiaoxiang
         prefs.mountainDensity = .mist
@@ -147,12 +147,14 @@ final class FuJianCoreTests: XCTestCase {
         XCTAssertEqual(prefs.anchor.edge, .right)
         XCTAssertEqual(prefs.anchor.fraction, 0.92, accuracy: 0.001)
         XCTAssertEqual(prefs.hoverOpenDelayMs, 800)
+        XCTAssertEqual(SeamDisplayMode.allCases.count, 6)
+        XCTAssertEqual(SeamDisplayMode.migrate("bookmarkTabs"), .plumBranch)
 
         let reloaded = AppPreferences(defaults: defaults)
         XCTAssertEqual(reloaded.anchor.edge, .right)
         XCTAssertTrue(reloaded.isPositionLocked)
         XCTAssertEqual(reloaded.screenStrategy, .followMouse)
-        XCTAssertEqual(reloaded.seamDisplayMode, .bookmarkTabs)
+        XCTAssertEqual(reloaded.seamDisplayMode, .plumBranch)
         XCTAssertEqual(reloaded.themeMode, .xiaoxiang)
         XCTAssertEqual(reloaded.mountainDensity, .mist)
         XCTAssertEqual(reloaded.typographyMode, .kaiTi)
