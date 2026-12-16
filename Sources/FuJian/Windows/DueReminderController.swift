@@ -556,10 +556,10 @@ struct DueReminderView: View {
         let activeRingIdx = (((Int( floor((decimalHour + 1.0) / 2.0) ) - 6) % 12) + 12) % 12
 
         return Canvas { context, size in
-            let cx = size.width - 56
-            let cy = size.height * 0.54
-            let r1: CGFloat = 60
-            let r2: CGFloat = 44
+            let cx = size.width - 54
+            let cy = size.height * 0.46
+            let r1: CGFloat = 48
+            let r2: CGFloat = 34
             let red = palette.sealRed
 
             context.stroke(
@@ -603,15 +603,15 @@ struct DueReminderView: View {
             // 12 Shichen glyphs around annulus
             for idx in 0..<12 {
                 let rad = (-90.0 + Double(idx) * 30.0) * .pi / 180.0
-                let midR: CGFloat = 52
+                let midR: CGFloat = 41
                 let pt = CGPoint(x: cx + CGFloat(cos(rad)) * midR, y: cy + CGFloat(sin(rad)) * midR)
                 let isActive = idx == activeRingIdx
                 if isActive {
-                    let badge = CGRect(x: pt.x - 7.2, y: pt.y - 7.2, width: 14.4, height: 14.4)
+                    let badge = CGRect(x: pt.x - 6.6, y: pt.y - 6.6, width: 13.2, height: 13.2)
                     context.fill(Path(ellipseIn: badge), with: .color(red.opacity(0.92)))
                 }
                 let text = Text(Self.sundialShichenRing[idx])
-                    .font(FuJianTypography.titleFont(9.4, mode: fontMode, weight: isActive ? .bold : .regular))
+                    .font(FuJianTypography.titleFont(8.8, mode: fontMode, weight: isActive ? .bold : .regular))
                     .foregroundColor(isActive ? Color(hex: 0xFAF7F0) : red.opacity(0.35))
                 context.draw(text, at: pt, anchor: .center)
             }
@@ -657,11 +657,11 @@ struct DueReminderView: View {
                 }
                 .allowsHitTesting(false)
 
-                // Tilted 4-character carved square seal「时辰已至」
+                // Tilted 4-character carved square seal「时辰已至」positioned cleanly below top-right close button
                 fourCharCarvedSeal
                     .rotationEffect(.degrees(-6))
-                    .padding(.top, 18)
-                    .padding(.trailing, 34)
+                    .padding(.top, 44)
+                    .padding(.trailing, 18)
                     .frame(maxWidth: .infinity, alignment: .topTrailing)
                     .allowsHitTesting(false)
 

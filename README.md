@@ -17,6 +17,10 @@
     <img src="https://img.shields.io/badge/Dependencies-Zero-3f6d56?style=flat-square" alt="Zero Dependencies" />
     <img src="https://img.shields.io/badge/Storage-Local_JSON-6e5544?style=flat-square" alt="Local JSON" />
   </p>
+
+  <br/>
+
+  <img src="docs/images/01-overview-showcase.png" width="100%" alt="浮笺全景总览：山水笺匣与屏缘烟岚云笺单展" />
 </div>
 
 ---
@@ -52,6 +56,10 @@ flowchart LR
 
 ### 1. 六式「屏缘微签」—— 收起亦见风骨
 
+<p align="center">
+  <img src="docs/images/02-six-edge-forms.png" width="100%" alt="六式屏缘微签实机渲染图鉴" />
+</p>
+
 收拢于屏幕**左、右、上、下**任意一缘时，提供 **6 种去框化贴边形态**，兼顾极简视野与防遗忘线索：
 
 | 贴边形态 | 东方意象 | 视觉与信息特征 | 悬停 / 点击行为 |
@@ -69,6 +77,10 @@ flowchart LR
 
 ### 2. 五式「单笺悬停抽展」—— 打破方盒的宋画剪影
 
+<p align="center">
+  <img src="docs/images/03-five-peek-forms.png" width="100%" alt="五式单笺悬停抽展宋画剪影图鉴" />
+</p>
+
 光标轻触任意单枚贴边微签，便笺以 `8pt` 净距悬浮抽出，提供 **5 种可配置古典展开形制**（所有文字与「完 / 毕」朱砂印均严格落于纸面安全区内）：
 
 1. **烟岚云笺** *(默认)*：不对称宋画舒卷流云轮廓，外衬柔化烟岚云晕，内嵌云海孤峰；
@@ -81,6 +93,10 @@ flowchart LR
 
 ### 3. 宣纸编辑笺与「司晨择时笺」—— 落笔生宣，随手合度
 
+<p align="center">
+  <img src="docs/images/04-editor-and-popover.png" width="100%" alt="宣纸编辑笺、宋刻司晨择时笺与菜单栏宣纸面板" />
+</p>
+
 - **首行成题与高清原生字格**：首行自动放大渲染为雅宋题名，正文清晰舒朗；支持 `#卷宗名` 行内标签自动识别与顶部宣纸卷宗印章选单双向同步；
 - **全纸面留白自由拖拽**：顶栏空白、左右页边、底栏空白、乌木镇纸，乃至**正文下方与短句右侧的整片宣纸山水留白区**均可直接按住拖动窗口（字迹上保持原生光标与划选，轻点留白自动落光标）；将宣笺**推向屏幕任意四边物理边缘**即可直接吸附换边并收卷；
 - **六色矿物水墨设色**：内置 `松烟纯墨`、`远山青黛`、`寒林花青`、`烟竹石绿`、`富春浅绛`、`宿墨云灰` 六款传统国画矿物色调；
@@ -89,6 +105,10 @@ flowchart LR
 ---
 
 ### 4. 「司晨响笺」到点提醒系统 —— 准点清磬，五式可选
+
+<p align="center">
+  <img src="docs/images/05-five-due-alerts.png" width="100%" alt="五式司晨响笺到点主动提醒形制" />
+</p>
 
 针对 macOS 专注模式或本地签名环境下系统通知易被静默吞没的痛点，浮笺采用 **1 秒级准点巡检 + 置顶无焦点打扰响笺 + 清磬提示音 + macOS 原生通知中心** 双通道联动：
 
@@ -114,6 +134,10 @@ flowchart LR
 ---
 
 ## 三、山水画境与字格体系
+
+<p align="center">
+  <img src="docs/images/06-settings-and-themes.png" width="100%" alt="偏好规制设置中心与三套山水画境色彩体系" />
+</p>
 
 | 维度 | 可选配置项 | 设计说明 |
 | :--- | :--- | :--- |
@@ -199,6 +223,7 @@ echo '{"query": "联调"}' | "$CLI" search_notes
 ```text
 fujian/
 ├── Package.swift                  # Swift 6 Package 定义（FuJianCore / FuJian / FuJianCLI）
+├── docs/images/                   # 实机高清渲染的产品展示图集（01~06）
 ├── Resources/
 │   ├── AppIcon.icns               # 宋画山水册页应用图标（含「浮」字朱砂印与扁舟朝日）
 │   ├── icon-1024.png              # 1024px 高清母版图标
