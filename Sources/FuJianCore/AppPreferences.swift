@@ -97,9 +97,9 @@ public enum SeamDisplayMode: String, Codable, CaseIterable, Sendable {
 
     public var title: String {
         switch self {
-        case .capsuleToTabs: return "玉筹展书耳（自动伸缩）"
-        case .bookmarkTabs: return "常驻竖排书耳（始终露签）"
-        case .inkBadges: return "分类墨章扣（卷宗方印）"
+        case .capsuleToTabs: return "远山化悬签（水墨山脊 ↔ 触边展古笺）"
+        case .bookmarkTabs: return "常驻古籍悬签（始终露乌丝栏竖笺）"
+        case .inkBadges: return "文房墨章扣（按卷宗露单字印）"
         }
     }
 

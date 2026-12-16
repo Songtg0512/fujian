@@ -219,15 +219,20 @@ final class EdgeController: NSObject {
         let active = store.activeNotes
         seamState.activeNoteCount = active.count
 
-        seamState.capsules = active.prefix(14).map { note in
-            EdgeCapsuleDot(id: note.id, color: note.color, isOverdue: note.isOverdue)
+        seamState.peaks = active.prefix(12).map { note in
+            EdgeMountainPeak(
+                id: note.id,
+                color: note.color,
+                isOverdue: note.isOverdue,
+                isPinned: note.isPinned
+            )
         }
 
         let topNotes = store.edgeSlipNotes(limit: preferences.slipMaxCount)
         seamState.overflowCount = max(0, active.count - topNotes.count)
         seamState.slips = topNotes.map { note in
             let grp = store.resolvedGroup(for: note)
-            let parsed = EdgeSlipItem.makeGlyphs(from: note.displayTitle, maxCount: 3)
+            let parsed = EdgeSlipItem.makeGlyphs(from: note.displayTitle, maxCount: 4)
             return EdgeSlipItem(
                 id: note.id,
                 groupID: grp.id,
@@ -264,7 +269,7 @@ final class EdgeController: NSObject {
             edge: preferences.anchor.edge,
             expanded: expanded,
             slipCount: seamState.slips.count,
-            capsuleCount: seamState.capsules.count,
+            capsuleCount: seamState.peaks.count,
             overflowCount: seamState.overflowCount,
             badgeCount: seamState.badges.count
         )
@@ -450,7 +455,7 @@ final class EdgeController: NSObject {
     // MARK: - Seam Hit-Testing, Bookmark Tabs & Auto-Retract
 
     private enum BookmarkHitZone {
-        case tab(Int)
+        case tab(index: Int, quickComplete: Bool)
         case overflowPill
         case boardToggle
         case newNote
@@ -460,25 +465,29 @@ final class EdgeController: NSObject {
         let isVert = preferences.anchor.edge.isVertical
         let coord = isVert ? point.y : point.x
         let tabCount = max(1, seamState.slips.count)
-        let tabExtent = isVert ? SeamMetrics.tabHeight : SeamMetrics.horizontalTabWidth
-        let stride = isVert ? SeamMetrics.tabStride : SeamMetrics.horizontalTabStride
+        let tabExtent = isVert ? SeamMetrics.slipHeight : SeamMetrics.horizontalSlipWidth
+        let stride = isVert ? SeamMetrics.slipStride : SeamMetrics.horizontalSlipStride
+        let stackEnd = SeamMetrics.outerPad + SeamMetrics.slipsStackSpan(slipCount: tabCount, isVertical: isVert)
 
-        for index in (0..<tabCount).reversed() {
-            let start = SeamMetrics.outerPad + CGFloat(index) * stride
-            let end = start + tabExtent
-            if coord >= start && coord <= end {
-                return .tab(index)
-            }
+        if coord <= stackEnd + 1 {
+            let index = min(max(0, Int(floor((coord - SeamMetrics.outerPad) / stride))), tabCount - 1)
+            let tabStart = SeamMetrics.outerPad + CGFloat(index) * stride
+            let localInTab = coord - tabStart
+            let hitQuickComplete = isVert
+                && !seamState.slips.isEmpty
+                && seamState.hoveredTabIndex == index
+                && localInTab >= (tabExtent - 20)
+            return .tab(index: index, quickComplete: hitQuickComplete)
         }
 
-        var cursor = SeamMetrics.outerPad + SeamMetrics.tabsStackSpan(tabCount: tabCount, isVertical: isVert)
+        var cursor = stackEnd
         if seamState.overflowCount > 0 {
-            let ovEnd = cursor + SeamMetrics.controlGap + (isVert ? SeamMetrics.overflowPillExtent : 26)
+            let ovEnd = cursor + SeamMetrics.sealGap + (isVert ? SeamMetrics.overflowSealExtent : 32)
             if coord <= ovEnd { return .overflowPill }
             cursor = ovEnd
         }
 
-        let boardEnd = cursor + SeamMetrics.controlGap + (isVert ? SeamMetrics.boardPillExtent : 26)
+        let boardEnd = cursor + SeamMetrics.sealGap + (isVert ? SeamMetrics.boardSealExtent : 28)
         if coord <= boardEnd { return .boardToggle }
         return .newNote
     }
@@ -497,20 +506,23 @@ final class EdgeController: NSObject {
         }
 
         switch resolveBookmarkHit(at: point, in: size) {
-        case .tab(let idx):
+        case .tab(let idx, let quickComplete):
             if seamState.hoveredTabIndex != idx { seamState.hoveredTabIndex = idx }
             guard seamState.slips.indices.contains(idx) else { return "点击研墨题新笺" }
             let slip = seamState.slips[idx]
-            return "\(slip.sealCharacter)·\(slip.groupName)｜\(slip.title)\n左键打开此笺 · 右键落印已毕"
+            if quickComplete {
+                return "点击「完」印直接将《\(slip.title)》标记已毕"
+            }
+            return "\(slip.sealCharacter)·\(slip.groupName)｜\(slip.title)\n点签身编辑 · 点底部「完」印秒勾已毕"
         case .overflowPill:
             if seamState.hoveredTabIndex != nil { seamState.hoveredTabIndex = nil }
-            return "另有 \(seamState.overflowCount) 张待办便笺，点击展开山水笺匣"
+            return "余 \(seamState.overflowCount) 笺未露，点击展卷全览"
         case .boardToggle:
             if seamState.hoveredTabIndex != nil { seamState.hoveredTabIndex = nil }
-            return boardVisible ? "收起山水笺匣" : "展开山水笺匣（全部分类卷宗）"
+            return boardVisible ? "收卷" : "展卷 · 打开山水笺匣总览全部分类"
         case .newNote:
             if seamState.hoveredTabIndex != nil { seamState.hoveredTabIndex = nil }
-            return "研墨题新笺（\(preferences.newNoteHotKey.label)）"
+            return "题新笺（\(preferences.newNoteHotKey.label)）"
         }
     }
 
@@ -580,14 +592,16 @@ final class EdgeController: NSObject {
 
         case .capsuleToTabs, .bookmarkTabs:
             switch resolveBookmarkHit(at: point, in: size) {
-            case .tab(let idx):
+            case .tab(let idx, let quickComplete):
                 if seamState.slips.isEmpty {
                     createNote()
                     return
                 }
                 guard seamState.slips.indices.contains(idx) else { return }
                 let noteID = seamState.slips[idx].id
-                if editor.editingNoteID == noteID {
+                if quickComplete {
+                    store.toggleComplete(id: noteID)
+                } else if editor.editingNoteID == noteID {
                     editor.close()
                 } else {
                     openEditor(noteID: noteID, isNew: false)
@@ -611,7 +625,7 @@ final class EdgeController: NSObject {
         let menu = NSMenu()
 
         if showingTabs,
-           case .tab(let idx) = resolveBookmarkHit(at: point, in: size),
+           case .tab(let idx, _) = resolveBookmarkHit(at: point, in: size),
            seamState.slips.indices.contains(idx) {
             let slip = seamState.slips[idx]
             let completeItem = NSMenuItem(

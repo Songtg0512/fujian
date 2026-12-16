@@ -1,84 +1,56 @@
 import FuJianCore
 import SwiftUI
 
-/// Traditional angled book-ear trapezoid shape with smooth rounded inner corners
-/// and a 100% flush bezel edge, matching classic side-bookmark sticky tabs in Shanshui style.
-struct ShanshuiBookmarkTabShape: Shape {
+/// Classical Song-dynasty octagonal chamfered Xuan book-slip (古籍切角八角牙签):
+/// crisp 45-degree scholar chamfers on the inner corners, straight scroll-rod spine on the bezel edge.
+struct ClassicalChamferedSlipShape: Shape {
     let edge: EdgeSide
+    var chamfer: CGFloat = 5.5
 
     func path(in rect: CGRect) -> Path {
         var p = Path()
         let w = rect.width
         let h = rect.height
-        guard w > 8, h > 8 else {
-            p.addRect(rect)
-            return p
-        }
+        let c = min(chamfer, min(w, h) * 0.28)
 
         switch edge {
         case .right:
-            // Flush along right edge (x = w); tapered left profile (top slightly wider than bottom)
-            let topInset: CGFloat = 0.5
-            let bottomInset: CGFloat = min(4.8, w * 0.16)
-            let rTop: CGFloat = 8.5
-            let rBot: CGFloat = 7.5
+            // Spine on right (x = w); 45° chamfers on top-left and bottom-left
             p.move(to: CGPoint(x: w, y: 0))
-            p.addLine(to: CGPoint(x: topInset + rTop, y: 2.2))
-            p.addQuadCurve(
-                to: CGPoint(x: topInset, y: 2.2 + rTop),
-                control: CGPoint(x: topInset, y: 2.2)
-            )
-            p.addLine(to: CGPoint(x: bottomInset, y: h - rBot - 1.5))
-            p.addQuadCurve(
-                to: CGPoint(x: bottomInset + rBot, y: h - 0.8),
-                control: CGPoint(x: bottomInset, y: h - 1.0)
-            )
+            p.addLine(to: CGPoint(x: c, y: 0))
+            p.addLine(to: CGPoint(x: 0, y: c))
+            p.addLine(to: CGPoint(x: 0, y: h - c))
+            p.addLine(to: CGPoint(x: c, y: h))
             p.addLine(to: CGPoint(x: w, y: h))
             p.closeSubpath()
 
         case .left:
-            // Flush along left edge (x = 0); tapered right profile
-            let topEdgeX = w - 0.5
-            let bottomEdgeX = w - min(4.8, w * 0.16)
-            let rTop: CGFloat = 8.5
-            let rBot: CGFloat = 7.5
+            // Spine on left (x = 0); 45° chamfers on top-right and bottom-right
             p.move(to: CGPoint(x: 0, y: 0))
-            p.addLine(to: CGPoint(x: topEdgeX - rTop, y: 2.2))
-            p.addQuadCurve(
-                to: CGPoint(x: topEdgeX, y: 2.2 + rTop),
-                control: CGPoint(x: topEdgeX, y: 2.2)
-            )
-            p.addLine(to: CGPoint(x: bottomEdgeX, y: h - rBot - 1.5))
-            p.addQuadCurve(
-                to: CGPoint(x: bottomEdgeX - rBot, y: h - 0.8),
-                control: CGPoint(x: bottomEdgeX, y: h - 1.0)
-            )
+            p.addLine(to: CGPoint(x: w - c, y: 0))
+            p.addLine(to: CGPoint(x: w, y: c))
+            p.addLine(to: CGPoint(x: w, y: h - c))
+            p.addLine(to: CGPoint(x: w - c, y: h))
             p.addLine(to: CGPoint(x: 0, y: h))
             p.closeSubpath()
 
         case .top:
-            // Flush along top edge (y = 0); tapered bottom profile
-            let leftY = h - 0.5
-            let rightY = h - min(4.2, h * 0.14)
-            let r: CGFloat = 7.5
+            // Spine on top (y = 0); chamfers on bottom-left and bottom-right
             p.move(to: CGPoint(x: 0, y: 0))
-            p.addLine(to: CGPoint(x: 1.8, y: leftY - r))
-            p.addQuadCurve(to: CGPoint(x: 1.8 + r, y: leftY), control: CGPoint(x: 1.8, y: leftY))
-            p.addLine(to: CGPoint(x: w - r - 1.5, y: rightY))
-            p.addQuadCurve(to: CGPoint(x: w - 1.0, y: rightY - r), control: CGPoint(x: w - 1.2, y: rightY))
+            p.addLine(to: CGPoint(x: 0, y: h - c))
+            p.addLine(to: CGPoint(x: c, y: h))
+            p.addLine(to: CGPoint(x: w - c, y: h))
+            p.addLine(to: CGPoint(x: w, y: h - c))
             p.addLine(to: CGPoint(x: w, y: 0))
             p.closeSubpath()
 
         case .bottom:
-            // Flush along bottom edge (y = h); tapered top profile
-            let leftY: CGFloat = 0.5
-            let rightY: CGFloat = min(4.2, h * 0.14)
-            let r: CGFloat = 7.5
+            // Spine on bottom (y = h); chamfers on top-left and top-right
             p.move(to: CGPoint(x: 0, y: h))
-            p.addLine(to: CGPoint(x: 1.8, y: leftY + r))
-            p.addQuadCurve(to: CGPoint(x: 1.8 + r, y: leftY), control: CGPoint(x: 1.8, y: leftY))
-            p.addLine(to: CGPoint(x: w - r - 1.5, y: rightY))
-            p.addQuadCurve(to: CGPoint(x: w - 1.0, y: rightY + r), control: CGPoint(x: w - 1.2, y: rightY))
+            p.addLine(to: CGPoint(x: 0, y: c))
+            p.addLine(to: CGPoint(x: c, y: 0))
+            p.addLine(to: CGPoint(x: w - c, y: 0))
+            p.addLine(to: CGPoint(x: w, y: c))
             p.addLine(to: CGPoint(x: w, y: h))
             p.closeSubpath()
         }
@@ -86,10 +58,13 @@ struct ShanshuiBookmarkTabShape: Shape {
     }
 }
 
-/// Renders the three Shanshui screen-edge docked presentations:
-/// 1. `capsuleToTabs` (retracted): Ultra-slim ink-capsule strip (Image 2 style, mineral Shanshui colors).
-/// 2. `capsuleToTabs` (expanded) / `bookmarkTabs` (always): Cascading vertical 3-char bookmark tabs + `+N` + `匣` + `+` (Image 3 style in Shanshui Xuan-paper aesthetic).
-/// 3. `inkBadges`: Category seal badges.
+/// FuJian's signature original edge-docked design:
+/// - Idle: "远山立轴线" — an ink-wash undulating mountain ridge silhouette growing from the bezel,
+///   where each note is a mineral-tinted peak, overdue notes glow with a Cinnabar sunrise dot,
+///   and a tiny square Cinnabar corner seal 「浮」 anchors the base.
+/// - Unfurled: "墨轴悬牙签" — an Ebony scroll rod along the bezel suspending chamfered Xuan-paper
+///   scholar slips with Song-brocade mineral crowns, Wusilan inner hairlines, 4-char vertical calligraphy,
+///   1-click hover 「完」 seal, dark inkstone 「卷」 seal, and Xiling white-cut Cinnabar 「题」 square seal.
 struct SeamTitleSlipsView: View {
     @ObservedObject var state: SeamState
 
@@ -100,12 +75,12 @@ struct SeamTitleSlipsView: View {
         switch state.displayMode {
         case .capsuleToTabs:
             if state.isExpandedOnEdge {
-                cascadingBookmarkTabsView
+                scrollSuspendedSlipsView
             } else {
-                inkCapsuleStripView
+                shanshuiMountainRidgeView
             }
         case .bookmarkTabs:
-            cascadingBookmarkTabsView
+            scrollSuspendedSlipsView
         case .inkBadges:
             if state.isExpandedOnEdge {
                 expandedBadgesContent
@@ -115,350 +90,502 @@ struct SeamTitleSlipsView: View {
         }
     }
 
-    // MARK: - Image 2 Style: Slim Shanshui Ink-Capsule Strip (水墨玉筹细条)
+    // MARK: - 1. Original Idle State: 远山立轴 · 水墨山脊 + 押角「浮」字朱印
 
     @ViewBuilder
-    private var inkCapsuleStripView: some View {
+    private var shanshuiMountainRidgeView: some View {
         let isRight = state.edge == .right
         let isTop = state.edge == .top
-        let trackFill = palette.isDark
-            ? Color(hex: 0x161B1E, opacity: 0.82)
-            : Color(hex: 0x283136, opacity: 0.24)
-        let dots = Array(state.capsules.prefix(14))
 
         if state.edge.isVertical {
-            let trackShape = UnevenRoundedRectangle(
-                topLeadingRadius: isRight ? 6.5 : 0,
-                bottomLeadingRadius: isRight ? 6.5 : 0,
-                bottomTrailingRadius: isRight ? 0 : 6.5,
-                topTrailingRadius: isRight ? 0 : 6.5,
-                style: .continuous
-            )
-            VStack(spacing: SeamMetrics.capsuleGap) {
-                if dots.isEmpty {
-                    RoundedRectangle(cornerRadius: 3, style: .continuous)
-                        .fill(palette.sealRed)
-                        .frame(width: SeamMetrics.capsuleDotThickness, height: SeamMetrics.capsuleDotLength + 4)
-                } else {
-                    ForEach(dots) { dot in
-                        let fill = dot.isOverdue
-                            ? palette.sealRed
-                            : palette.cardStyle(for: dot.color).capsuleColor
-                        RoundedRectangle(cornerRadius: 3, style: .continuous)
-                            .fill(fill)
-                            .frame(width: SeamMetrics.capsuleDotThickness, height: SeamMetrics.capsuleDotLength)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 3, style: .continuous)
-                                    .strokeBorder(Color.white.opacity(palette.isDark ? 0.14 : 0.35), lineWidth: 0.45)
-                            )
-                    }
-                }
+            VStack(alignment: isRight ? .trailing : .leading, spacing: 3) {
+                verticalMountainCanvas
+                cornerCinnabarSeal
+                    .padding(isRight ? .trailing : .leading, 1)
             }
-            .padding(.vertical, SeamMetrics.capsulePad)
-            .frame(width: SeamMetrics.capsuleTrackThickness)
-            .background(trackFill)
-            .clipShape(trackShape)
-            .overlay(trackShape.strokeBorder(palette.boardBorder.opacity(0.45), lineWidth: 0.7))
+            .padding(.vertical, 4)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isRight ? .trailing : .leading)
         } else {
-            let trackShape = UnevenRoundedRectangle(
-                topLeadingRadius: isTop ? 0 : 6.5,
-                bottomLeadingRadius: isTop ? 6.5 : 0,
-                bottomTrailingRadius: isTop ? 6.5 : 0,
-                topTrailingRadius: isTop ? 0 : 6.5,
-                style: .continuous
-            )
-            HStack(spacing: SeamMetrics.capsuleGap) {
-                if dots.isEmpty {
-                    RoundedRectangle(cornerRadius: 3, style: .continuous)
-                        .fill(palette.sealRed)
-                        .frame(width: SeamMetrics.capsuleDotLength + 4, height: SeamMetrics.capsuleDotThickness)
-                } else {
-                    ForEach(dots) { dot in
-                        let fill = dot.isOverdue
-                            ? palette.sealRed
-                            : palette.cardStyle(for: dot.color).capsuleColor
-                        RoundedRectangle(cornerRadius: 3, style: .continuous)
-                            .fill(fill)
-                            .frame(width: SeamMetrics.capsuleDotLength, height: SeamMetrics.capsuleDotThickness)
-                    }
-                }
+            HStack(alignment: isTop ? .top : .bottom, spacing: 4) {
+                horizontalMountainCanvas
+                cornerCinnabarSeal
+                    .padding(isTop ? .top : .bottom, 1)
             }
-            .padding(.horizontal, SeamMetrics.capsulePad)
-            .frame(height: SeamMetrics.capsuleTrackThickness)
-            .background(trackFill)
-            .clipShape(trackShape)
-            .overlay(trackShape.strokeBorder(palette.boardBorder.opacity(0.45), lineWidth: 0.7))
+            .padding(.horizontal, 4)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isTop ? .top : .bottom)
         }
     }
 
-    // MARK: - Image 3 Style: Cascading Shanshui Bookmark Tabs (古籍层叠竖排书耳)
+    private var verticalMountainCanvas: some View {
+        Canvas { context, size in
+            guard size.width > 4, size.height > 12 else { return }
+            let isRight = state.edge == .right
+            let baseX: CGFloat = isRight ? size.width : 0
+            let dir: CGFloat = isRight ? -1 : 1
+            let peaks = state.peaks
+            let count = max(3, min(12, peaks.count))
+            let segH = size.height / CGFloat(count)
+
+            // Continuous distant mist mountain backdrop along the bezel
+            var mist = Path()
+            mist.move(to: CGPoint(x: baseX, y: 0))
+            for i in 0..<count {
+                let y0 = CGFloat(i) * segH
+                let ym = y0 + segH * 0.5
+                let y1 = y0 + segH
+                let crest: CGFloat = (i % 2 == 0) ? 8.5 : 6.2
+                mist.addQuadCurve(
+                    to: CGPoint(x: baseX + dir * 3.0, y: y1),
+                    control: CGPoint(x: baseX + dir * crest, y: ym)
+                )
+            }
+            mist.addLine(to: CGPoint(x: baseX, y: size.height))
+            mist.closeSubpath()
+            context.fill(mist, with: .color(palette.seamBg.opacity(0.88)))
+            context.fill(mist, with: .color(palette.mountainInk.opacity(palette.isDark ? 0.25 : 0.14)))
+
+            // Individual note peaks rendered as layered ink-wash mountains
+            let displayPeaks: [EdgeMountainPeak] = peaks.isEmpty
+                ? [
+                    EdgeMountainPeak(id: UUID(), color: .yuanshan, isOverdue: false, isPinned: false),
+                    EdgeMountainPeak(id: UUID(), color: .huaqing, isOverdue: false, isPinned: false),
+                    EdgeMountainPeak(id: UUID(), color: .nongmo, isOverdue: false, isPinned: false)
+                ]
+                : Array(peaks.prefix(12))
+
+            let n = displayPeaks.count
+            let step = size.height / CGFloat(max(1, n))
+            for (idx, peak) in displayPeaks.enumerated() {
+                let centerY = (CGFloat(idx) + 0.5) * step
+                let halfSpan = max(11, step * 0.68)
+                let yStart = max(0, centerY - halfSpan)
+                let yEnd = min(size.height, centerY + halfSpan)
+                let heightAmp: CGFloat = peak.isOverdue ? 13.5 : (peak.isPinned ? 12.2 : (idx % 2 == 0 ? 10.8 : 9.0))
+                let apexX = baseX + dir * heightAmp
+                let apexY = centerY + (idx % 2 == 0 ? -1.5 : 1.5)
+
+                var mPath = Path()
+                mPath.move(to: CGPoint(x: baseX, y: yStart))
+                mPath.addCurve(
+                    to: CGPoint(x: apexX, y: apexY),
+                    control1: CGPoint(x: baseX + dir * 2.5, y: yStart + halfSpan * 0.35),
+                    control2: CGPoint(x: apexX, y: apexY - halfSpan * 0.28)
+                )
+                mPath.addCurve(
+                    to: CGPoint(x: baseX, y: yEnd),
+                    control1: CGPoint(x: apexX, y: apexY + halfSpan * 0.28),
+                    control2: CGPoint(x: baseX + dir * 2.5, y: yEnd - halfSpan * 0.35)
+                )
+                mPath.closeSubpath()
+
+                let pigment = peak.isOverdue
+                    ? palette.sealRed
+                    : palette.cardStyle(for: peak.color).capsuleColor
+
+                context.fill(
+                    mPath,
+                    with: .linearGradient(
+                        Gradient(colors: [
+                            pigment.opacity(peaks.isEmpty ? 0.42 : 0.88),
+                            pigment.opacity(peaks.isEmpty ? 0.10 : 0.24)
+                        ]),
+                        startPoint: CGPoint(x: apexX, y: apexY),
+                        endPoint: CGPoint(x: baseX, y: apexY)
+                    )
+                )
+
+                // Calligraphic ink contour stroke along the mountain ridge
+                var ridgeStroke = Path()
+                ridgeStroke.move(to: CGPoint(x: baseX + dir * 1.2, y: yStart + 1))
+                ridgeStroke.addQuadCurve(
+                    to: CGPoint(x: apexX, y: apexY),
+                    control: CGPoint(x: apexX - dir * 1.5, y: (yStart + apexY) * 0.5)
+                )
+                ridgeStroke.addQuadCurve(
+                    to: CGPoint(x: baseX + dir * 1.2, y: yEnd - 1),
+                    control: CGPoint(x: apexX - dir * 1.5, y: (yEnd + apexY) * 0.5)
+                )
+                context.stroke(ridgeStroke, with: .color(pigment.opacity(peaks.isEmpty ? 0.45 : 0.95)), lineWidth: 1.05)
+
+                // Cinnabar Sunrise Dot above overdue peak (日出朱砂点)
+                if peak.isOverdue {
+                    let sunCenter = CGPoint(x: apexX + dir * 1.2, y: apexY - 5)
+                    let sunRect = CGRect(x: sunCenter.x - 2.3, y: sunCenter.y - 2.3, width: 4.6, height: 4.6)
+                    context.fill(Path(ellipseIn: sunRect), with: .color(palette.sealRed))
+                }
+            }
+
+            // Thin ink spine binding line right on the bezel
+            var spine = Path()
+            spine.move(to: CGPoint(x: baseX - dir * 0.75, y: 0))
+            spine.addLine(to: CGPoint(x: baseX - dir * 0.75, y: size.height))
+            context.stroke(spine, with: .color(palette.inkNong.opacity(0.65)), lineWidth: 1.5)
+        }
+        .frame(width: SeamMetrics.ridgePanelThickness)
+        .frame(maxHeight: .infinity)
+    }
+
+    private var horizontalMountainCanvas: some View {
+        Canvas { context, size in
+            guard size.width > 12, size.height > 4 else { return }
+            let isTop = state.edge == .top
+            let baseY: CGFloat = isTop ? 0 : size.height
+            let dir: CGFloat = isTop ? 1 : -1
+            let displayPeaks: [EdgeMountainPeak] = state.peaks.isEmpty
+                ? [
+                    EdgeMountainPeak(id: UUID(), color: .yuanshan, isOverdue: false, isPinned: false),
+                    EdgeMountainPeak(id: UUID(), color: .huaqing, isOverdue: false, isPinned: false),
+                    EdgeMountainPeak(id: UUID(), color: .nongmo, isOverdue: false, isPinned: false)
+                ]
+                : Array(state.peaks.prefix(12))
+
+            let n = displayPeaks.count
+            let step = size.width / CGFloat(max(1, n))
+            for (idx, peak) in displayPeaks.enumerated() {
+                let centerX = (CGFloat(idx) + 0.5) * step
+                let halfSpan = max(11, step * 0.68)
+                let xStart = max(0, centerX - halfSpan)
+                let xEnd = min(size.width, centerX + halfSpan)
+                let amp: CGFloat = peak.isOverdue ? 13 : (idx % 2 == 0 ? 10.5 : 8.8)
+                let apexY = baseY + dir * amp
+
+                var mPath = Path()
+                mPath.move(to: CGPoint(x: xStart, y: baseY))
+                mPath.addQuadCurve(to: CGPoint(x: centerX, y: apexY), control: CGPoint(x: (xStart + centerX) * 0.5, y: apexY))
+                mPath.addQuadCurve(to: CGPoint(x: xEnd, y: baseY), control: CGPoint(x: (xEnd + centerX) * 0.5, y: apexY))
+                mPath.closeSubpath()
+
+                let pigment = peak.isOverdue ? palette.sealRed : palette.cardStyle(for: peak.color).capsuleColor
+                context.fill(mPath, with: .color(pigment.opacity(0.80)))
+            }
+        }
+        .frame(height: SeamMetrics.ridgePanelThickness)
+        .frame(maxWidth: .infinity)
+    }
+
+    /// Tiny 13x13 Cinnabar corner seal 「浮」 anchoring the mountain ridge.
+    private var cornerCinnabarSeal: some View {
+        Text("浮")
+            .font(FuJianTypography.sealFont(8.5))
+            .foregroundStyle(Color(hex: 0xF7F6F1))
+            .frame(width: 13.5, height: 13.5)
+            .background(
+                RoundedRectangle(cornerRadius: 1.8, style: .continuous)
+                    .fill(palette.sealRed)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 1.2, style: .continuous)
+                    .strokeBorder(Color(hex: 0xF7F6F1, opacity: 0.45), lineWidth: 0.5)
+                    .padding(1)
+            )
+    }
+
+    // MARK: - 2. Original Unfurled State: 墨轴悬牙签（宋锦天头 + 乌丝栏八角宣笺 + 西泠「题」印）
 
     @ViewBuilder
-    private var cascadingBookmarkTabsView: some View {
+    private var scrollSuspendedSlipsView: some View {
         if state.edge.isVertical {
             let isRight = state.edge == .right
             let edgeAlign: HorizontalAlignment = isRight ? .trailing : .leading
             let frameAlign: Alignment = isRight ? .trailing : .leading
 
-            VStack(alignment: edgeAlign, spacing: SeamMetrics.controlGap) {
-                // Cascading overlapping bookmark tabs
-                VStack(alignment: edgeAlign, spacing: -SeamMetrics.tabOverlap) {
-                    if state.slips.isEmpty {
-                        verticalBookmarkTab(
-                            glyphs: ["题", "新", "笺"],
-                            hasEllipsis: false,
-                            color: .yuanshan,
-                            isOverdue: false,
-                            isPinned: false,
-                            index: 0,
-                            isHovered: state.hoveredTabIndex == 0
-                        )
-                    } else {
-                        ForEach(Array(state.slips.enumerated()), id: \.element.id) { index, item in
-                            verticalBookmarkTab(
-                                glyphs: item.verticalGlyphs,
-                                hasEllipsis: item.hasEllipsis,
-                                color: item.color,
-                                isOverdue: item.isOverdue,
-                                isPinned: item.isPinned,
-                                index: index,
-                                isHovered: state.hoveredTabIndex == index
+            ZStack(alignment: frameAlign) {
+                // Continuous Ebony Scroll Rod along the physical bezel (乌木画轴杆)
+                Rectangle()
+                    .fill(palette.pillActiveBg.opacity(0.85))
+                    .frame(width: SeamMetrics.scrollRodThickness)
+                    .padding(.vertical, 2)
+
+                VStack(alignment: edgeAlign, spacing: SeamMetrics.sealGap) {
+                    VStack(alignment: edgeAlign, spacing: SeamMetrics.slipGap) {
+                        if state.slips.isEmpty {
+                            verticalScholarSlip(
+                                sealChar: "浮",
+                                glyphs: ["研", "墨", "题", "笺"],
+                                hasEllipsis: false,
+                                color: .yuanshan,
+                                isOverdue: false,
+                                isPinned: false,
+                                isHovered: state.hoveredTabIndex == 0
                             )
+                        } else {
+                            ForEach(Array(state.slips.enumerated()), id: \.element.id) { index, item in
+                                verticalScholarSlip(
+                                    sealChar: item.sealCharacter,
+                                    glyphs: item.verticalGlyphs,
+                                    hasEllipsis: item.hasEllipsis,
+                                    color: item.color,
+                                    isOverdue: item.isOverdue,
+                                    isPinned: item.isPinned,
+                                    isHovered: state.hoveredTabIndex == index
+                                )
+                            }
                         }
                     }
+
+                    if state.overflowCount > 0 {
+                        overflowScholarSlip(count: state.overflowCount, vertical: true)
+                    }
+
+                    // Inkstone square seal: 「卷」 / 「收」
+                    inkstoneBoardSeal(vertical: true)
+
+                    // Signature Xiling White-Cut Cinnabar Square Seal: 「题」 (replaces generic circle '+')
+                    xilingComposeSeal
                 }
-
-                // +N overflow tab (when more active notes exist beyond visible tabs)
-                if state.overflowCount > 0 {
-                    verticalEdgePill(
-                        text: "+\(state.overflowCount)",
-                        isMono: true,
-                        isAccent: false,
-                        height: SeamMetrics.overflowPillExtent
-                    )
-                }
-
-                // "匣" all-notes board toggle seal pill
-                verticalEdgePill(
-                    text: state.isBoardOpen ? "收" : "匣",
-                    isMono: false,
-                    isAccent: state.isBoardOpen,
-                    height: SeamMetrics.boardPillExtent
-                )
-
-                // Circular "+" quick new-note button (matching bottom of Image 3)
-                plusCircleButton
-                    .padding(isRight ? .trailing : .leading, 1)
+                .padding(.vertical, SeamMetrics.outerPad)
+                .padding(isRight ? .trailing : .leading, SeamMetrics.scrollRodThickness)
             }
-            .padding(.vertical, SeamMetrics.outerPad)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: frameAlign)
         } else {
             let isTop = state.edge == .top
             let vAlign: VerticalAlignment = isTop ? .top : .bottom
             let frameAlign: Alignment = isTop ? .top : .bottom
 
-            HStack(alignment: vAlign, spacing: SeamMetrics.controlGap) {
-                HStack(alignment: vAlign, spacing: -SeamMetrics.horizontalTabOverlap) {
-                    if state.slips.isEmpty {
-                        horizontalBookmarkTab(
-                            label: "题新笺",
-                            color: .yuanshan,
-                            isOverdue: false,
-                            index: 0,
-                            isHovered: state.hoveredTabIndex == 0
-                        )
-                    } else {
-                        ForEach(Array(state.slips.enumerated()), id: \.element.id) { index, item in
-                            let label = item.verticalGlyphs.joined() + (item.hasEllipsis ? "…" : "")
-                            horizontalBookmarkTab(
-                                label: label,
-                                color: item.color,
-                                isOverdue: item.isOverdue,
-                                index: index,
-                                isHovered: state.hoveredTabIndex == index
+            ZStack(alignment: frameAlign) {
+                Rectangle()
+                    .fill(palette.pillActiveBg.opacity(0.85))
+                    .frame(height: SeamMetrics.scrollRodThickness)
+                    .padding(.horizontal, 2)
+
+                HStack(alignment: vAlign, spacing: SeamMetrics.sealGap) {
+                    HStack(alignment: vAlign, spacing: SeamMetrics.slipGap) {
+                        if state.slips.isEmpty {
+                            horizontalScholarSlip(
+                                sealChar: "浮",
+                                label: "研墨题笺",
+                                color: .yuanshan,
+                                isOverdue: false,
+                                isHovered: state.hoveredTabIndex == 0
                             )
+                        } else {
+                            ForEach(Array(state.slips.enumerated()), id: \.element.id) { index, item in
+                                let text = item.verticalGlyphs.joined() + (item.hasEllipsis ? "…" : "")
+                                horizontalScholarSlip(
+                                    sealChar: item.sealCharacter,
+                                    label: text,
+                                    color: item.color,
+                                    isOverdue: item.isOverdue,
+                                    isHovered: state.hoveredTabIndex == index
+                                )
+                            }
                         }
                     }
+
+                    if state.overflowCount > 0 {
+                        overflowScholarSlip(count: state.overflowCount, vertical: false)
+                    }
+
+                    inkstoneBoardSeal(vertical: false)
+                    xilingComposeSeal
                 }
-
-                if state.overflowCount > 0 {
-                    horizontalEdgePill(text: "+\(state.overflowCount)", isMono: true, isAccent: false)
-                }
-
-                horizontalEdgePill(text: state.isBoardOpen ? "收" : "匣", isMono: false, isAccent: state.isBoardOpen)
-
-                plusCircleButton
+                .padding(.horizontal, SeamMetrics.outerPad)
+                .padding(isTop ? .top : .bottom, SeamMetrics.scrollRodThickness)
             }
-            .padding(.horizontal, SeamMetrics.outerPad)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: frameAlign)
         }
     }
 
-    private func verticalBookmarkTab(
+    private func verticalScholarSlip(
+        sealChar: String,
         glyphs: [String],
         hasEllipsis: Bool,
         color: NoteColor,
         isOverdue: Bool,
         isPinned: Bool,
-        index: Int,
         isHovered: Bool
     ) -> some View {
-        let isRight = state.edge == .right
         let wash = palette.cardStyle(for: color)
-        let tabShape = ShanshuiBookmarkTabShape(edge: state.edge)
-        let activeWidth = SeamMetrics.tabRestingWidth + (isHovered ? SeamMetrics.tabHoverOutset : 0)
-        let strokeColor = isOverdue
-            ? palette.sealRed.opacity(0.75)
-            : (isHovered ? wash.capsuleColor.opacity(0.85) : wash.border)
+        let slipShape = ClassicalChamferedSlipShape(edge: state.edge, chamfer: 5.5)
+        let width = SeamMetrics.slipRestingWidth + (isHovered ? SeamMetrics.slipHoverOutset : 0)
+        let crownColor = isOverdue ? palette.sealRed : wash.capsuleColor
+        let borderColor = isOverdue
+            ? palette.sealRed.opacity(0.78)
+            : (isHovered ? wash.capsuleColor.opacity(0.90) : palette.boardBorder)
 
-        return ZStack {
-            tabShape
-                .fill(
-                    LinearGradient(
-                        colors: [wash.tabFill, wash.background],
-                        startPoint: isRight ? .leading : .trailing,
-                        endPoint: isRight ? .trailing : .leading
-                    )
-                )
+        return ZStack(alignment: .top) {
+            // Raw Xuan paper base
+            wash.background
 
-            // Subtle Shanshui mineral pigment rim along the outer curved fold
-            tabShape
-                .stroke(strokeColor, lineWidth: isHovered ? 1.2 : 0.95)
+            // Subtle diagonal Shanshui mountain wash at bottom of slip
+            LinearGradient(
+                colors: [.clear, wash.tabFill.opacity(0.85)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
 
-            // Vertical 3-character Songti / chosen calligraphy stack
-            VStack(spacing: 2) {
-                if isOverdue {
-                    Circle()
-                        .fill(palette.sealRed)
-                        .frame(width: 4.5, height: 4.5)
-                        .padding(.bottom, 1)
+            // Inner Wusilan (乌丝栏) double-hairline book frame
+            ClassicalChamferedSlipShape(edge: state.edge, chamfer: 4.2)
+                .stroke(palette.wusilanLine, lineWidth: 0.65)
+                .padding(2.6)
+
+            VStack(spacing: 0) {
+                // Song-Brocade Mineral Crown (宋锦设色天头 + 卷宗微雕字印)
+                ZStack {
+                    crownColor.opacity(palette.isDark ? 0.36 : 0.20)
+                    HStack(spacing: 2) {
+                        if isOverdue {
+                            Circle()
+                                .fill(palette.sealRed)
+                                .frame(width: 4.5, height: 4.5)
+                        }
+                        Text(sealChar)
+                            .font(FuJianTypography.sealFont(9.5))
+                            .foregroundStyle(isOverdue ? palette.sealRed : crownColor)
+                    }
+                }
+                .frame(height: 15.5)
+                .overlay(alignment: .bottom) {
+                    Rectangle()
+                        .fill(crownColor.opacity(0.45))
+                        .frame(height: 0.8)
+                }
+
+                Spacer(minLength: 2)
+
+                // Vertical 4-char calligraphy copy
+                VStack(spacing: 1.5) {
+                    ForEach(Array(glyphs.enumerated()), id: \.offset) { _, ch in
+                        Text(ch)
+                            .font(FuJianTypography.titleFont(11.6, mode: fontMode, weight: .semibold))
+                            .foregroundStyle(isOverdue ? palette.sealRed : palette.inkJiao)
+                            .frame(height: 13.5)
+                    }
+                    if hasEllipsis && !isHovered {
+                        Text("⋮")
+                            .font(.system(size: 8.5, weight: .bold))
+                            .foregroundStyle(palette.inkDan)
+                            .frame(height: 7)
+                    }
+                }
+
+                Spacer(minLength: 2)
+
+                // Hover reveals 1-click Cinnabar 「完」 completion mini-seal right on the slip!
+                if isHovered && !state.slips.isEmpty {
+                    Text("完")
+                        .font(FuJianTypography.sealFont(9))
+                        .foregroundStyle(palette.sealRed)
+                        .frame(width: 18, height: 14)
+                        .background(
+                            RoundedRectangle(cornerRadius: 2, style: .continuous)
+                                .fill(palette.sealRedWash)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 2, style: .continuous)
+                                .strokeBorder(palette.sealRed.opacity(0.75), lineWidth: 0.9)
+                        )
+                        .padding(.bottom, 3.5)
                 } else if isPinned {
-                    RoundedRectangle(cornerRadius: 1)
-                        .fill(wash.capsuleColor)
-                        .frame(width: 7, height: 2)
-                        .padding(.bottom, 1)
-                }
-
-                ForEach(Array(glyphs.enumerated()), id: \.offset) { _, ch in
-                    Text(ch)
-                        .font(FuJianTypography.titleFont(12.2, mode: fontMode, weight: .semibold))
-                        .foregroundStyle(isOverdue ? palette.sealRed : palette.inkJiao)
-                        .frame(height: 15)
-                }
-
-                if hasEllipsis {
-                    Text("⋯")
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(palette.inkDan)
-                        .frame(height: 8)
+                    Rectangle()
+                        .fill(crownColor.opacity(0.65))
+                        .frame(width: 10, height: 1.5)
+                        .padding(.bottom, 4)
                 }
             }
-            .padding(isRight ? .leading : .trailing, 2)
         }
-        .frame(width: activeWidth, height: SeamMetrics.tabHeight)
+        .frame(width: width, height: SeamMetrics.slipHeight)
+        .clipShape(slipShape)
+        .overlay(slipShape.stroke(borderColor, lineWidth: isHovered ? 1.15 : 0.9))
         .shadow(
-            color: palette.shadow.opacity(isHovered ? 0.24 : 0.13),
+            color: palette.shadow.opacity(isHovered ? 0.22 : 0.11),
             radius: isHovered ? 5 : 2.5,
-            x: isRight ? -1 : 1,
-            y: -1.5
+            y: 1.5
         )
-        .zIndex(isHovered ? 200 : Double(index + 1))
         .animation(Theme.quickSpring, value: isHovered)
     }
 
-    private func horizontalBookmarkTab(
+    private func horizontalScholarSlip(
+        sealChar: String,
         label: String,
         color: NoteColor,
         isOverdue: Bool,
-        index: Int,
         isHovered: Bool
     ) -> some View {
-        let isTop = state.edge == .top
         let wash = palette.cardStyle(for: color)
-        let tabShape = ShanshuiBookmarkTabShape(edge: state.edge)
-        let activeHeight: CGFloat = 28 + (isHovered ? 4 : 0)
+        let slipShape = ClassicalChamferedSlipShape(edge: state.edge, chamfer: 5)
+        let crownColor = isOverdue ? palette.sealRed : wash.capsuleColor
+        let height = SeamMetrics.horizontalSlipHeight + (isHovered ? 4 : 0)
 
-        return ZStack {
-            tabShape.fill(wash.tabFill)
-            tabShape.stroke(isOverdue ? palette.sealRed.opacity(0.75) : wash.border, lineWidth: 0.95)
-
-            HStack(spacing: 3) {
-                if isOverdue {
-                    Circle().fill(palette.sealRed).frame(width: 4.5, height: 4.5)
-                }
-                Text(label)
-                    .font(FuJianTypography.titleFont(11.2, mode: fontMode, weight: .semibold))
-                    .foregroundStyle(isOverdue ? palette.sealRed : palette.inkJiao)
-                    .lineLimit(1)
+        return HStack(spacing: 0) {
+            ZStack {
+                crownColor.opacity(palette.isDark ? 0.36 : 0.20)
+                Text(sealChar)
+                    .font(FuJianTypography.sealFont(9.5))
+                    .foregroundStyle(isOverdue ? palette.sealRed : crownColor)
             }
-            .padding(.horizontal, 6)
+            .frame(width: 17)
+            .overlay(alignment: .trailing) {
+                Rectangle().fill(crownColor.opacity(0.42)).frame(width: 0.8)
+            }
+
+            Text(label)
+                .font(FuJianTypography.titleFont(11.2, mode: fontMode, weight: .semibold))
+                .foregroundStyle(isOverdue ? palette.sealRed : palette.inkJiao)
+                .lineLimit(1)
+                .padding(.horizontal, 6)
+                .frame(maxWidth: .infinity)
         }
-        .frame(width: SeamMetrics.horizontalTabWidth, height: activeHeight)
-        .shadow(color: palette.shadow.opacity(0.14), radius: 3, x: -1, y: isTop ? 1 : -1)
-        .zIndex(isHovered ? 200 : Double(index + 1))
+        .frame(width: SeamMetrics.horizontalSlipWidth, height: height)
+        .background(wash.background)
+        .clipShape(slipShape)
+        .overlay(slipShape.stroke(isOverdue ? palette.sealRed.opacity(0.75) : palette.boardBorder, lineWidth: 0.9))
+        .shadow(color: palette.shadow.opacity(0.13), radius: 2.5, y: 1)
         .animation(Theme.quickSpring, value: isHovered)
     }
 
-    private func verticalEdgePill(
-        text: String,
-        isMono: Bool,
-        isAccent: Bool,
-        height: CGFloat
-    ) -> some View {
-        let isRight = state.edge == .right
-        let shape = UnevenRoundedRectangle(
-            topLeadingRadius: isRight ? 6.5 : 0,
-            bottomLeadingRadius: isRight ? 6.5 : 0,
-            bottomTrailingRadius: isRight ? 0 : 6.5,
-            topTrailingRadius: isRight ? 0 : 6.5,
-            style: .continuous
-        )
-        return Text(text)
-            .font(isMono ? FuJianTypography.monoFont(10.5, weight: .bold) : FuJianTypography.sealFont(11.5))
-            .foregroundStyle(isAccent ? Color(hex: 0xF7F6F1) : palette.inkJiao)
-            .frame(width: SeamMetrics.tabRestingWidth - 1, height: height)
-            .background(isAccent ? palette.sealRed : palette.seamBg)
+    private func overflowScholarSlip(count: Int, vertical: Bool) -> some View {
+        let shape = ClassicalChamferedSlipShape(edge: state.edge, chamfer: 4)
+        return Text("余\(count)")
+            .font(FuJianTypography.titleFont(10, mode: fontMode, weight: .semibold))
+            .foregroundStyle(palette.inkDan)
+            .frame(
+                width: vertical ? SeamMetrics.slipRestingWidth - 3 : 32,
+                height: vertical ? SeamMetrics.overflowSealExtent : 26
+            )
+            .background(palette.seamBg)
             .clipShape(shape)
-            .overlay(shape.strokeBorder(isAccent ? palette.sealRed : palette.boardBorder, lineWidth: 0.9))
-            .shadow(color: palette.shadow.opacity(0.14), radius: 3, y: 1)
+            .overlay(shape.stroke(palette.boardBorder, lineWidth: 0.85))
     }
 
-    private func horizontalEdgePill(text: String, isMono: Bool, isAccent: Bool) -> some View {
-        let isTop = state.edge == .top
-        let shape = UnevenRoundedRectangle(
-            topLeadingRadius: isTop ? 0 : 6.5,
-            bottomLeadingRadius: isTop ? 6.5 : 0,
-            bottomTrailingRadius: isTop ? 6.5 : 0,
-            topTrailingRadius: isTop ? 0 : 6.5,
-            style: .continuous
-        )
-        return Text(text)
-            .font(isMono ? FuJianTypography.monoFont(10.5, weight: .bold) : FuJianTypography.sealFont(11.5))
-            .foregroundStyle(isAccent ? Color(hex: 0xF7F6F1) : palette.inkJiao)
-            .frame(width: 26, height: 27)
-            .background(isAccent ? palette.sealRed : palette.seamBg)
+    /// Dark inkstone square seal 「卷」 (open full categorized Shanshui board) / 「收」 (collapse).
+    private func inkstoneBoardSeal(vertical: Bool) -> some View {
+        let shape = ClassicalChamferedSlipShape(edge: state.edge, chamfer: 4)
+        return Text(state.isBoardOpen ? "收" : "卷")
+            .font(FuJianTypography.sealFont(12))
+            .foregroundStyle(state.isBoardOpen ? palette.sealRed : palette.pillActiveText)
+            .frame(
+                width: vertical ? SeamMetrics.slipRestingWidth - 2 : 28,
+                height: vertical ? SeamMetrics.boardSealExtent : 28
+            )
+            .background(state.isBoardOpen ? palette.seamBg : palette.pillActiveBg)
             .clipShape(shape)
-            .overlay(shape.strokeBorder(isAccent ? palette.sealRed : palette.boardBorder, lineWidth: 0.9))
-            .shadow(color: palette.shadow.opacity(0.14), radius: 3, y: 1)
+            .overlay(
+                shape.stroke(
+                    state.isBoardOpen ? palette.sealRed.opacity(0.75) : palette.boardBorder,
+                    lineWidth: 0.95
+                )
+            )
+            .shadow(color: palette.shadow.opacity(0.15), radius: 3, y: 1.5)
     }
 
-    private var plusCircleButton: some View {
+    /// Xiling White-Cut Cinnabar Square Seal 「题」 (replaces modern circle '+' button with authentic Chinese seal!).
+    private var xilingComposeSeal: some View {
         ZStack {
-            Circle()
-                .fill(palette.seamBg)
-            Circle()
-                .strokeBorder(palette.boardBorder, lineWidth: 0.95)
-            Image(systemName: "plus")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(palette.inkJiao)
+            RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                .fill(palette.sealRed)
+            RoundedRectangle(cornerRadius: 2.2, style: .continuous)
+                .strokeBorder(Color(hex: 0xF7F6F1, opacity: 0.62), lineWidth: 0.85)
+                .padding(2.2)
+            Text("题")
+                .font(FuJianTypography.sealFont(13))
+                .foregroundStyle(Color(hex: 0xF7F6F1))
         }
-        .frame(width: SeamMetrics.plusCircleSize, height: SeamMetrics.plusCircleSize)
-        .shadow(color: palette.shadow.opacity(0.16), radius: 3.5, y: 1.5)
+        .frame(width: SeamMetrics.composeSealSize, height: SeamMetrics.composeSealSize)
+        .shadow(color: palette.shadow.opacity(0.20), radius: 3.5, y: 1.5)
     }
 
-    // MARK: - Mode 3: Category Seal Badges (分类墨章扣)
+    // MARK: - 3. Category Seal Badges (文房墨章扣)
 
     @ViewBuilder
     private var retractedBadgesContent: some View {
@@ -468,16 +595,10 @@ struct SeamTitleSlipsView: View {
         if state.edge.isVertical {
             VStack(spacing: 4) {
                 if items.isEmpty {
-                    verticalEdgePill(text: "浮", isMono: false, isAccent: true, height: 28)
+                    xilingComposeSeal.scaleEffect(0.76)
                 } else {
                     ForEach(items) { b in
-                        let shape = UnevenRoundedRectangle(
-                            topLeadingRadius: isRight ? 5.5 : 0,
-                            bottomLeadingRadius: isRight ? 5.5 : 0,
-                            bottomTrailingRadius: isRight ? 0 : 5.5,
-                            topTrailingRadius: isRight ? 0 : 5.5,
-                            style: .continuous
-                        )
+                        let shape = ClassicalChamferedSlipShape(edge: state.edge, chamfer: 4)
                         let wash = palette.cardStyle(for: b.color)
                         Text(b.sealCharacter)
                             .font(FuJianTypography.sealFont(11))
@@ -485,7 +606,7 @@ struct SeamTitleSlipsView: View {
                             .frame(width: 22, height: 28)
                             .background(wash.tabFill)
                             .clipShape(shape)
-                            .overlay(shape.strokeBorder(b.hasOverdue ? palette.sealRed : wash.border, lineWidth: 0.85))
+                            .overlay(shape.stroke(b.hasOverdue ? palette.sealRed : wash.border, lineWidth: 0.85))
                     }
                 }
             }
@@ -494,17 +615,18 @@ struct SeamTitleSlipsView: View {
         } else {
             HStack(spacing: 4) {
                 if items.isEmpty {
-                    horizontalEdgePill(text: "浮", isMono: false, isAccent: true)
+                    xilingComposeSeal.scaleEffect(0.76)
                 } else {
                     ForEach(items) { b in
+                        let shape = ClassicalChamferedSlipShape(edge: state.edge, chamfer: 4)
                         let wash = palette.cardStyle(for: b.color)
                         Text(b.sealCharacter)
                             .font(FuJianTypography.sealFont(11))
                             .foregroundStyle(b.hasOverdue ? palette.sealRed : palette.inkJiao)
                             .frame(width: 28, height: 22)
                             .background(wash.tabFill)
-                            .clipShape(RoundedRectangle(cornerRadius: 4.5))
-                            .overlay(RoundedRectangle(cornerRadius: 4.5).strokeBorder(wash.border, lineWidth: 0.85))
+                            .clipShape(shape)
+                            .overlay(shape.stroke(wash.border, lineWidth: 0.85))
                     }
                 }
             }
@@ -519,7 +641,7 @@ struct SeamTitleSlipsView: View {
         if state.edge.isVertical {
             VStack(spacing: SeamMetrics.badgeSpacing) {
                 if items.isEmpty {
-                    expandedSingleSealBadge
+                    xilingComposeSeal
                 } else {
                     ForEach(items) { badge in expandedBadgeTile(badge) }
                 }
@@ -529,7 +651,7 @@ struct SeamTitleSlipsView: View {
         } else {
             HStack(spacing: SeamMetrics.badgeSpacing) {
                 if items.isEmpty {
-                    expandedSingleSealBadge
+                    xilingComposeSeal
                 } else {
                     ForEach(items) { badge in expandedBadgeTile(badge) }
                 }
@@ -546,9 +668,9 @@ struct SeamTitleSlipsView: View {
                 .font(FuJianTypography.sealFont(13))
                 .foregroundStyle(palette.inkJiao)
                 .frame(width: SeamMetrics.badgeSize, height: SeamMetrics.badgeSize)
-                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(wash.tabFill))
+                .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(wash.tabFill))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
                         .strokeBorder(badge.hasOverdue ? palette.sealRed : wash.border, lineWidth: 1)
                 )
                 .shadow(color: palette.shadow.opacity(0.16), radius: 3.5, y: 1.5)
@@ -559,18 +681,10 @@ struct SeamTitleSlipsView: View {
                 .padding(.horizontal, 3.5)
                 .frame(minWidth: 14, minHeight: 14)
                 .background(
-                    RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                    RoundedRectangle(cornerRadius: 2.5, style: .continuous)
                         .fill(badge.hasOverdue ? palette.sealRed : palette.pillActiveBg)
                 )
                 .offset(x: 2, y: 2)
         }
-    }
-
-    private var expandedSingleSealBadge: some View {
-        Text("浮")
-            .font(FuJianTypography.sealFont(13.5))
-            .foregroundStyle(Color(hex: 0xF7F6F1))
-            .frame(width: SeamMetrics.badgeSize, height: SeamMetrics.badgeSize)
-            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(palette.sealRed))
     }
 }

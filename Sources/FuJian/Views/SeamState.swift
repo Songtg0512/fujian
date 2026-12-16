@@ -16,7 +16,7 @@ final class SeamState: ObservableObject {
     @Published var hasDueNote = false
     @Published var activeNoteCount = 0
     @Published var overflowCount = 0
-    @Published var capsules: [EdgeCapsuleDot] = []
+    @Published var peaks: [EdgeMountainPeak] = []
     @Published var slips: [EdgeSlipItem] = []
     @Published var badges: [EdgeBadgeItem] = []
     @Published var isBoardOpen = false
