@@ -60,9 +60,22 @@ enum SeamMetrics {
     static let sealButtonGap: CGFloat = 4
     static let outerPad: CGFloat = 6
 
-    // Scheme C Blank-Space Poem Slip dimensions (留白折枝诗笺 · 与贴边墨锋严格间隔 8pt 零重叠)
-    static let singlePeekSize = CGSize(width: 278, height: 126)
+    // Single-Note Peek dimensions per classical form (与贴边墨锋严格间隔 8pt 零重叠)
+    static let singlePeekSize = CGSize(width: 356, height: 184)
     static let singlePeekGap: CGFloat = 8
+
+    static func peekSize(for style: NotePeekStyle) -> CGSize {
+        switch style {
+        case .driftingCloud:
+            return CGSize(width: 356, height: 184)
+        case .hangingScroll:
+            return CGSize(width: 222, height: 274)
+        case .begoniaFan:
+            return CGSize(width: 274, height: 256)
+        case .ebonyHandscroll:
+            return CGSize(width: 332, height: 150)
+        }
+    }
 
     static let badgeSize: CGFloat = 22
 

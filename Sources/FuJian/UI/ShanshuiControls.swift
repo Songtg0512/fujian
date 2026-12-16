@@ -255,6 +255,61 @@ struct EdgeFormDiagramIcon: View {
     }
 }
 
+/// Miniature vector icon illustrating each of the 4 single-note hover expansion silhouettes.
+struct PeekStyleDiagramIcon: View {
+    let style: NotePeekStyle
+    let palette: ShanshuiPalette
+    let isSelected: Bool
+
+    var body: some View {
+        let accent = isSelected ? palette.sealRed : palette.inkNong
+        let fill = palette.seamBg
+
+        Canvas { context, _ in
+            switch style {
+            case .driftingCloud:
+                var cloud = Path()
+                cloud.move(to: CGPoint(x: 4, y: 16))
+                cloud.addCurve(to: CGPoint(x: 9, y: 8), control1: CGPoint(x: 2, y: 12), control2: CGPoint(x: 4, y: 8))
+                cloud.addCurve(to: CGPoint(x: 19, y: 6), control1: CGPoint(x: 12, y: 5), control2: CGPoint(x: 16, y: 5))
+                cloud.addCurve(to: CGPoint(x: 29, y: 13), control1: CGPoint(x: 24, y: 7), control2: CGPoint(x: 27, y: 10))
+                cloud.addCurve(to: CGPoint(x: 23, y: 20), control1: CGPoint(x: 30, y: 17), control2: CGPoint(x: 27, y: 20))
+                cloud.addCurve(to: CGPoint(x: 4, y: 16), control1: CGPoint(x: 15, y: 21), control2: CGPoint(x: 6, y: 20))
+                cloud.closeSubpath()
+                context.fill(cloud, with: .color(fill))
+                context.stroke(cloud, with: .color(accent), lineWidth: 1.2)
+
+            case .hangingScroll:
+                let topRod = CGRect(x: 7, y: 3, width: 18, height: 2)
+                let paper = CGRect(x: 9, y: 5, width: 14, height: 18)
+                let botRod = CGRect(x: 6, y: 23, width: 20, height: 2.5)
+                context.fill(Path(paper), with: .color(fill))
+                context.stroke(Path(paper), with: .color(accent.opacity(0.8)), lineWidth: 1.0)
+                context.fill(Path(roundedRect: topRod, cornerSize: CGSize(width: 1, height: 1)), with: .color(accent))
+                context.fill(Path(roundedRect: botRod, cornerSize: CGSize(width: 1, height: 1)), with: .color(accent))
+
+            case .begoniaFan:
+                let fanRect = CGRect(x: 6, y: 3, width: 20, height: 18)
+                let fan = BegoniaPalaceFanShape().path(in: fanRect)
+                context.fill(fan, with: .color(fill))
+                context.stroke(fan, with: .color(accent), lineWidth: 1.2)
+                let handle = CGRect(x: 15, y: 21, width: 2, height: 4.5)
+                context.fill(Path(handle), with: .color(accent))
+
+            case .ebonyHandscroll:
+                let roller = CGRect(x: 4, y: 5, width: 2.8, height: 18)
+                let body = CGRect(x: 7, y: 7, width: 19, height: 14)
+                let brocade = CGRect(x: 22, y: 7, width: 4, height: 14)
+                context.fill(Path(body), with: .color(fill))
+                context.fill(Path(brocade), with: .color(accent.opacity(0.22)))
+                context.stroke(Path(body), with: .color(accent.opacity(0.85)), lineWidth: 1.0)
+                context.fill(Path(roundedRect: roller, cornerSize: CGSize(width: 1.2, height: 1.2)), with: .color(accent))
+            }
+        }
+        .frame(width: 32, height: 28)
+    }
+}
+
 /// Miniature Shanshui landscape palette folio card for theme selection.
 struct ThemeSwatchCard: View {
     let mode: ShanshuiThemeMode

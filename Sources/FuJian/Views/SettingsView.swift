@@ -369,6 +369,23 @@ struct SettingsView: View {
             if preferences.seamDisplayMode != .inkBadges {
                 WusilanRule(palette: palette)
 
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("单笺悬停展开形制（四式可选）")
+                        .font(FuJianTypography.titleFont(13, mode: fontMode))
+                        .foregroundStyle(palette.inkJiao)
+
+                    LazyVGrid(
+                        columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
+                        spacing: 10
+                    ) {
+                        ForEach(NotePeekStyle.allCases, id: \.self) { item in
+                            peekStyleCard(item)
+                        }
+                    }
+                }
+
+                WusilanRule(palette: palette)
+
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("边缘显露微签上限")
@@ -478,6 +495,50 @@ struct SettingsView: View {
                 }
             }
             .padding(11)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 8.5, style: .continuous)
+                    .fill(selected ? palette.seamBg : palette.inkWash.opacity(0.65))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 8.5, style: .continuous)
+                    .strokeBorder(
+                        selected ? palette.sealRed : palette.boardBorder,
+                        lineWidth: selected ? 1.25 : 0.8
+                    )
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func peekStyleCard(_ item: NotePeekStyle) -> some View {
+        let selected = preferences.notePeekStyle == item
+        return Button {
+            preferences.notePeekStyle = item
+        } label: {
+            HStack(spacing: 10) {
+                PeekStyleDiagramIcon(style: item, palette: palette, isSelected: selected)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.title)
+                        .font(FuJianTypography.titleFont(13, mode: fontMode, weight: .bold))
+                        .foregroundStyle(palette.inkJiao)
+                    Text(item.subtitle)
+                        .font(FuJianTypography.bodyFont(10.5, mode: fontMode))
+                        .foregroundStyle(palette.inkDan)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 2)
+
+                if selected {
+                    RoundedRectangle(cornerRadius: 2, style: .continuous)
+                        .fill(palette.sealRed)
+                        .frame(width: 7, height: 7)
+                }
+            }
+            .padding(.horizontal, 11)
+            .padding(.vertical, 9)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: 8.5, style: .continuous)

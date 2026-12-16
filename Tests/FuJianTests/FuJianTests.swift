@@ -75,7 +75,10 @@ final class FuJianTests: XCTestCase {
     func testSettingsFolioAndStatusPopoverExcludeSkillClutter() {
         let sections = SettingsSection.allCases.map(\.rawValue)
         XCTAssertEqual(sections, ["屏风方位", "贴边唤出", "画境字格", "卷宗热键"])
-        XCTAssertEqual(Layout.settingsSize, CGSize(width: 760, height: 548))
-        XCTAssertEqual(Layout.statusPopoverSize.width, 340)
+        XCTAssertEqual(Layout.settingsSize, CGSize(width: 760, height: 560))
+        XCTAssertEqual(Layout.statusPopoverSize.width, 348)
+        XCTAssertEqual(NotePeekStyle.allCases.count, 4)
+        XCTAssertNotEqual(SeamMetrics.peekSize(for: .driftingCloud), SeamMetrics.peekSize(for: .hangingScroll))
+        XCTAssertNotEqual(SeamMetrics.peekSize(for: .begoniaFan), SeamMetrics.peekSize(for: .ebonyHandscroll))
     }
 }

@@ -689,6 +689,7 @@ final class EdgeController: NSObject {
                 note: note,
                 group: group,
                 edge: preferences.anchor.edge,
+                peekStyle: preferences.notePeekStyle,
                 palette: palette,
                 fontMode: preferences.typographyMode,
                 fontSize: preferences.noteFontSize,
@@ -736,16 +737,20 @@ final class EdgeController: NSObject {
             peekNoteID = note.id
             peekSlipIndex = slipIndex
             host.rootView = makePeekRootView(for: note)
+            host.frame = NSRect(origin: .zero, size: destination.size)
             if animated {
                 NSAnimationContext.runAnimationGroup { context in
                     context.duration = 0.14
                     context.timingFunction = CAMediaTimingFunction(controlPoints: 0.18, 1.0, 0.3, 1.0)
                     panel.animator().setFrame(destination, display: true)
                     panel.animator().alphaValue = 1
+                } completionHandler: {
+                    panel.invalidateShadow()
                 }
             } else {
                 panel.setFrame(destination, display: true)
                 panel.alphaValue = 1
+                panel.invalidateShadow()
             }
             return
         }
@@ -757,7 +762,7 @@ final class EdgeController: NSObject {
         panel.level = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue + 1)
 
         let host = FirstMouseHostingView(rootView: makePeekRootView(for: note))
-        host.frame = NSRect(origin: .zero, size: SeamMetrics.singlePeekSize)
+        host.frame = NSRect(origin: .zero, size: destination.size)
         host.autoresizingMask = [.width, .height]
         panel.contentView = host
         panel.alphaValue = 0
@@ -815,7 +820,7 @@ final class EdgeController: NSObject {
     }
 
     private func peekFrame(forSlipIndex index: Int, screen: NSScreen) -> CGRect {
-        let size = SeamMetrics.singlePeekSize
+        let size = SeamMetrics.peekSize(for: preferences.notePeekStyle)
         let usable = screen.visibleFrame
         let seam = seamPanel.frame
         let gap = SeamMetrics.singlePeekGap

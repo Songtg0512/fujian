@@ -91,7 +91,7 @@ public enum NoteFontSize: String, Codable, CaseIterable, Sendable {
 }
 
 public enum SeamDisplayMode: String, Codable, CaseIterable, Sendable {
-    case capsuleToTabs // 枯笔飞白墨锋（16pt 手绘书法浓淡竖墨线 · 悬停单展留白折枝笺 · 默认推荐）
+    case capsuleToTabs // 枯笔飞白墨锋（16pt 手绘书法浓淡竖墨线 · 悬停单展 · 默认推荐）
     case bookmarkTabs  // 立轴层峦墨线（山水勾皴峰峦线条 · 悬停单展）
     case inkBadges     // 分类墨章（按卷宗露单字方印）
 
@@ -107,6 +107,32 @@ public enum SeamDisplayMode: String, Codable, CaseIterable, Sendable {
         guard let raw else { return .capsuleToTabs }
         if let exact = SeamDisplayMode(rawValue: raw) { return exact }
         return .capsuleToTabs
+    }
+}
+
+/// Four configurable Chinese classical forms for single-note hover expansion (单笺悬停展开四式).
+public enum NotePeekStyle: String, Codable, CaseIterable, Sendable {
+    case driftingCloud   // 云笺 C：破墨烟岚流云笺（舒卷双层羽化流云）
+    case hangingScroll   // 形态 A：竖幅立轴八行花笺（天杆地轴 · 八行朱丝栏）
+    case begoniaFan      // 形态三：宋韵海棠纨扇（四瓣海棠熟绢宫扇 · 湘妃短柄）
+    case ebonyHandscroll // 形态四：乌木轴头小手卷（宋锦包首 · 乌木画轴横披）
+
+    public var title: String {
+        switch self {
+        case .driftingCloud: return "烟岚云笺"
+        case .hangingScroll: return "立轴花笺"
+        case .begoniaFan: return "海棠纨扇"
+        case .ebonyHandscroll: return "乌木手卷"
+        }
+    }
+
+    public var subtitle: String {
+        switch self {
+        case .driftingCloud: return "宋画舒卷流云 · 雾化无界云边"
+        case .hangingScroll: return "竖幅八行朱丝 · 乌木天杆地轴"
+        case .begoniaFan: return "四瓣熟绢团扇 · 江南云山湘竹"
+        case .ebonyHandscroll: return "宋锦引首绫边 · 乌木朱轴横披"
+        }
     }
 }
 
@@ -228,6 +254,7 @@ public final class AppPreferences: ObservableObject {
         static let screenStrategy = "FuJian.screenStrategy.v1"
         private static let seamDisplayModeV2 = "FuJian.seamDisplayMode.v2"
         static let seamDisplayMode = "FuJian.seamDisplayMode.v2"
+        static let notePeekStyle = "FuJian.notePeekStyle.v1"
         static let slipMaxCount = "FuJian.slipMaxCount.v2"
         static let seamLength = "FuJian.seamLength.v1"
         static let seamWidth = "FuJian.seamWidth.v1"
@@ -264,6 +291,10 @@ public final class AppPreferences: ObservableObject {
 
     @Published public var seamDisplayMode: SeamDisplayMode {
         didSet { if !isLoading { defaults.set(seamDisplayMode.rawValue, forKey: Keys.seamDisplayMode) } }
+    }
+
+    @Published public var notePeekStyle: NotePeekStyle {
+        didSet { if !isLoading { defaults.set(notePeekStyle.rawValue, forKey: Keys.notePeekStyle) } }
     }
 
     @Published public var slipMaxCount: Int {
@@ -369,6 +400,8 @@ public final class AppPreferences: ObservableObject {
         screenStrategy = defaults.string(forKey: Keys.screenStrategy)
             .flatMap(ScreenStrategy.init(rawValue:)) ?? .pinnedDisplay
         seamDisplayMode = SeamDisplayMode.migrate(defaults.string(forKey: Keys.seamDisplayMode))
+        notePeekStyle = defaults.string(forKey: Keys.notePeekStyle)
+            .flatMap(NotePeekStyle.init(rawValue:)) ?? .driftingCloud
 
         let rawSlips = defaults.object(forKey: Keys.slipMaxCount) as? Int ?? 6
         slipMaxCount = min(max(rawSlips, SeamSizing.slipCountRange.lowerBound), SeamSizing.slipCountRange.upperBound)

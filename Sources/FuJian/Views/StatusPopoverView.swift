@@ -48,6 +48,7 @@ struct StatusPopoverView: View {
                     edgeSideSection
                     themeSection
                     edgeFormSection
+                    peekStyleSection
                     WusilanRule(palette: palette, verticalPadding: 1)
                     footerSection
                 }
@@ -352,6 +353,38 @@ struct StatusPopoverView: View {
                             RoundedRectangle(cornerRadius: 6, style: .continuous)
                                 .strokeBorder(active ? palette.sealRed : palette.boardBorder, lineWidth: active ? 1.1 : 0.8)
                         )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private var peekStyleSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("单笺展式")
+                .font(FuJianTypography.titleFont(11.5, mode: fontMode))
+                .foregroundStyle(palette.inkDan)
+
+            HStack(spacing: 5) {
+                ForEach(NotePeekStyle.allCases, id: \.self) { item in
+                    let active = preferences.notePeekStyle == item
+                    Button {
+                        preferences.notePeekStyle = item
+                    } label: {
+                        Text(item.title)
+                            .font(FuJianTypography.bodyFont(11.0, mode: fontMode, weight: active ? .semibold : .regular))
+                            .foregroundStyle(active ? palette.pillActiveText : palette.inkJiao)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 5)
+                            .background(
+                                RoundedRectangle(cornerRadius: 5.5, style: .continuous)
+                                    .fill(active ? palette.pillActiveBg : palette.seamBg)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 5.5, style: .continuous)
+                                    .strokeBorder(active ? palette.sealRed : palette.boardBorder, lineWidth: active ? 1.1 : 0.8)
+                            )
                     }
                     .buttonStyle(.plain)
                 }
