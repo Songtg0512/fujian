@@ -245,25 +245,36 @@ fujian/
 │   ├── FuJianCoreTests/           # 核心存储、旧格式兼容、完结沉底与提醒重激活单测
 │   └── FuJianTests/               # 调色板、排版、贴边几何尺寸与交互热区单测
 └── scripts/
-    ├── build-app.sh               # 一键编译 Release 双产物、组装 .app 包并完成本地签名
-    ├── make-icon.swift            # 纯 CoreGraphics 矢量绘制宋画山水 AppIcon 生成器
-    └── test_cli.py                # 应用包签名校验、CLI 读写兼容与 GUI 启动端到端冒烟测试
+│   ├── build-app.sh               # 一键编译 Release 双产物、组装 .app 包并完成本地签名
+│   ├── package-release.sh         # 构建 DMG 拖拽安装包、ZIP 归档包与 SHA-256 校验文件
+│   ├── make-icon.swift            # 纯 CoreGraphics 矢量绘制宋画山水 AppIcon 生成器
+│   └── test_cli.py                # 应用包签名校验、CLI 读写兼容与 GUI 启动端到端冒烟测试
 ```
 
 ---
 
-## 七、快速开始：构建、安装与测试
+## 七、快速开始：下载安装与源码构建
 
-### 环境要求
+### 方式一：直接下载安装包（推荐）
 
-- **操作系统**：macOS 14.0（Sonoma）或更高版本（原生支持 Apple Silicon 与 Intel）
+前往 [**GitHub Releases**](https://github.com/Songtg0512/fujian/releases) 下载最新版本的 **`FuJian-v1.0.0-macOS-arm64.dmg`**（或 `.zip` 压缩包）：
+
+1. 双击打开 `.dmg` 镜像，将 **「浮笺.app」** 拖入右侧 **`Applications`** 文件夹；
+2. 由于应用采用开源本地签名（未经 Apple 商业公证），首次打开若提示「无法验证开发者」，在终端执行一次解除隔离属性即可正常启动：
+
+```bash
+xattr -cr "/Applications/浮笺.app"
+open "/Applications/浮笺.app"
+```
+
+### 方式二：从源码一键编译
+
+- **操作系统**：macOS 14.0（Sonoma）或更高版本
 - **编译工具**：Xcode 16+ 或 macOS Command Line Tools（Swift 6.0+）
-
-### 1. 一键构建并启动应用
 
 ```bash
 # 克隆仓库
-git clone https://github.com/<your-username>/fujian.git
+git clone https://github.com/Songtg0512/fujian.git
 cd fujian
 
 # 编译 Release 版应用包并执行本地代码签名（产物位于 dist/浮笺.app）
@@ -272,8 +283,8 @@ cd fujian
 # 启动浮笺
 open "dist/浮笺.app"
 
-# （可选）安装至系统应用程序目录
-cp -R "dist/浮笺.app" /Applications/
+# （可选）打包 DMG / ZIP 发行安装包
+./scripts/package-release.sh v1.0.0
 ```
 
 ### 2. 使用隔离沙盒数据体验 Demo（不污染个人真实便笺）
