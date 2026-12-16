@@ -70,10 +70,12 @@ enum SeamMetrics {
             return CGSize(width: 356, height: 184)
         case .hangingScroll:
             return CGSize(width: 222, height: 274)
-        case .begoniaFan:
-            return CGSize(width: 274, height: 256)
-        case .ebonyHandscroll:
-            return CGSize(width: 332, height: 150)
+        case .mountainRange:
+            return CGSize(width: 356, height: 188)
+        case .bambooLeaf:
+            return CGSize(width: 362, height: 182)
+        case .moonBamboo:
+            return CGSize(width: 262, height: 250)
         }
     }
 

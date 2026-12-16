@@ -370,7 +370,7 @@ struct SettingsView: View {
                 WusilanRule(palette: palette)
 
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("单笺悬停展开形制（四式可选）")
+                    Text("单笺悬停展开形制（五式可选）")
                         .font(FuJianTypography.titleFont(13, mode: fontMode))
                         .foregroundStyle(palette.inkJiao)
 

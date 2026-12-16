@@ -255,7 +255,7 @@ struct EdgeFormDiagramIcon: View {
     }
 }
 
-/// Miniature vector icon illustrating each of the 4 single-note hover expansion silhouettes.
+/// Miniature vector icon illustrating each of the 5 single-note hover expansion silhouettes.
 struct PeekStyleDiagramIcon: View {
     let style: NotePeekStyle
     let palette: ShanshuiPalette
@@ -288,22 +288,41 @@ struct PeekStyleDiagramIcon: View {
                 context.fill(Path(roundedRect: topRod, cornerSize: CGSize(width: 1, height: 1)), with: .color(accent))
                 context.fill(Path(roundedRect: botRod, cornerSize: CGSize(width: 1, height: 1)), with: .color(accent))
 
-            case .begoniaFan:
-                let fanRect = CGRect(x: 6, y: 3, width: 20, height: 18)
-                let fan = BegoniaPalaceFanShape().path(in: fanRect)
-                context.fill(fan, with: .color(fill))
-                context.stroke(fan, with: .color(accent), lineWidth: 1.2)
-                let handle = CGRect(x: 15, y: 21, width: 2, height: 4.5)
-                context.fill(Path(handle), with: .color(accent))
+            case .mountainRange:
+                let sun = CGRect(x: 20, y: 5, width: 5, height: 5)
+                context.fill(Path(ellipseIn: sun), with: .color(palette.sealRed))
+                var mt = Path()
+                mt.move(to: CGPoint(x: 3, y: 22))
+                mt.addLine(to: CGPoint(x: 9, y: 13))
+                mt.addLine(to: CGPoint(x: 13, y: 15))
+                mt.addLine(to: CGPoint(x: 18, y: 6))
+                mt.addLine(to: CGPoint(x: 24, y: 14))
+                mt.addLine(to: CGPoint(x: 29, y: 22))
+                mt.closeSubpath()
+                context.fill(mt, with: .color(fill))
+                context.stroke(mt, with: .color(accent), style: StrokeStyle(lineWidth: 1.2, lineJoin: .round))
 
-            case .ebonyHandscroll:
-                let roller = CGRect(x: 4, y: 5, width: 2.8, height: 18)
-                let body = CGRect(x: 7, y: 7, width: 19, height: 14)
-                let brocade = CGRect(x: 22, y: 7, width: 4, height: 14)
-                context.fill(Path(body), with: .color(fill))
-                context.fill(Path(brocade), with: .color(accent.opacity(0.22)))
-                context.stroke(Path(body), with: .color(accent.opacity(0.85)), lineWidth: 1.0)
-                context.fill(Path(roundedRect: roller, cornerSize: CGSize(width: 1.2, height: 1.2)), with: .color(accent))
+            case .bambooLeaf:
+                var leaf = Path()
+                leaf.move(to: CGPoint(x: 3, y: 12))
+                leaf.addQuadCurve(to: CGPoint(x: 29, y: 15), control: CGPoint(x: 16, y: 4))
+                leaf.addQuadCurve(to: CGPoint(x: 3, y: 12), control: CGPoint(x: 16, y: 23))
+                leaf.closeSubpath()
+                context.fill(leaf, with: .color(fill))
+                context.stroke(leaf, with: .color(accent), lineWidth: 1.2)
+                var ripple = Path()
+                ripple.move(to: CGPoint(x: 9, y: 23))
+                ripple.addLine(to: CGPoint(x: 23, y: 23))
+                context.stroke(ripple, with: .color(accent.opacity(0.45)), style: StrokeStyle(lineWidth: 0.9, lineCap: .round))
+
+            case .moonBamboo:
+                let moonRect = CGRect(x: 7, y: 4, width: 19, height: 19)
+                context.fill(Path(ellipseIn: moonRect), with: .color(fill))
+                context.stroke(Path(ellipseIn: moonRect), with: .color(accent), lineWidth: 1.15)
+                var twig = Path()
+                twig.move(to: CGPoint(x: 3, y: 12))
+                twig.addQuadCurve(to: CGPoint(x: 14, y: 6), control: CGPoint(x: 8, y: 8))
+                context.stroke(twig, with: .color(accent), style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
             }
         }
         .frame(width: 32, height: 28)

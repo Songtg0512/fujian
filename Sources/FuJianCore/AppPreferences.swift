@@ -110,28 +110,41 @@ public enum SeamDisplayMode: String, Codable, CaseIterable, Sendable {
     }
 }
 
-/// Four configurable Chinese classical forms for single-note hover expansion (单笺悬停展开四式).
+/// Five configurable Chinese classical forms for single-note hover expansion (单笺悬停展开五式).
 public enum NotePeekStyle: String, Codable, CaseIterable, Sendable {
-    case driftingCloud   // 云笺 C：破墨烟岚流云笺（舒卷双层羽化流云）
-    case hangingScroll   // 形态 A：竖幅立轴八行花笺（天杆地轴 · 八行朱丝栏）
-    case begoniaFan      // 形态三：宋韵海棠纨扇（四瓣海棠熟绢宫扇 · 湘妃短柄）
-    case ebonyHandscroll // 形态四：乌木轴头小手卷（宋锦包首 · 乌木画轴横披）
+    case driftingCloud // 1. 烟岚云笺（宋画舒卷流云 · 雾化无界）
+    case hangingScroll // 2. 立轴花笺（乌木天杆地轴 · 八行朱丝）
+    case mountainRange // 3. 远山叠嶂（以山为笺 · 峰后朱砂朝日）
+    case bambooLeaf    // 4. 一叶浮竹（修竹飞叶 · 水面微澜涟漪）
+    case moonBamboo    // 5. 云破满月（满月镜心 · 斜竹破框掩云）
 
     public var title: String {
         switch self {
         case .driftingCloud: return "烟岚云笺"
         case .hangingScroll: return "立轴花笺"
-        case .begoniaFan: return "海棠纨扇"
-        case .ebonyHandscroll: return "乌木手卷"
+        case .mountainRange: return "远山叠嶂"
+        case .bambooLeaf: return "一叶浮竹"
+        case .moonBamboo: return "云破满月"
+        }
+    }
+
+    public var shortTitle: String {
+        switch self {
+        case .driftingCloud: return "云笺"
+        case .hangingScroll: return "立轴"
+        case .mountainRange: return "远山"
+        case .bambooLeaf: return "浮竹"
+        case .moonBamboo: return "满月"
         }
     }
 
     public var subtitle: String {
         switch self {
-        case .driftingCloud: return "宋画舒卷流云 · 雾化无界云边"
+        case .driftingCloud: return "宋画舒卷流云 · 雾化无界云晕"
         case .hangingScroll: return "竖幅八行朱丝 · 乌木天杆地轴"
-        case .begoniaFan: return "四瓣熟绢团扇 · 江南云山湘竹"
-        case .ebonyHandscroll: return "宋锦引首绫边 · 乌木朱轴横披"
+        case .mountainRange: return "以层峦奇峰为笺 · 峰后半轮朝日"
+        case .bambooLeaf: return "修竹一叶扁舟 · 水面双圈微澜"
+        case .moonBamboo: return "园林满月镜心 · 斜竹破框掩云"
         }
     }
 }

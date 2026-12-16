@@ -77,8 +77,9 @@ final class FuJianTests: XCTestCase {
         XCTAssertEqual(sections, ["屏风方位", "贴边唤出", "画境字格", "卷宗热键"])
         XCTAssertEqual(Layout.settingsSize, CGSize(width: 760, height: 560))
         XCTAssertEqual(Layout.statusPopoverSize.width, 348)
-        XCTAssertEqual(NotePeekStyle.allCases.count, 4)
+        XCTAssertEqual(NotePeekStyle.allCases.count, 5)
         XCTAssertNotEqual(SeamMetrics.peekSize(for: .driftingCloud), SeamMetrics.peekSize(for: .hangingScroll))
-        XCTAssertNotEqual(SeamMetrics.peekSize(for: .begoniaFan), SeamMetrics.peekSize(for: .ebonyHandscroll))
+        XCTAssertNotEqual(SeamMetrics.peekSize(for: .mountainRange), SeamMetrics.peekSize(for: .moonBamboo))
+        XCTAssertNotEqual(SeamMetrics.peekSize(for: .bambooLeaf), SeamMetrics.peekSize(for: .moonBamboo))
     }
 }

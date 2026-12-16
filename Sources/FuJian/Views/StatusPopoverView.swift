@@ -372,8 +372,8 @@ struct StatusPopoverView: View {
                     Button {
                         preferences.notePeekStyle = item
                     } label: {
-                        Text(item.title)
-                            .font(FuJianTypography.bodyFont(11.0, mode: fontMode, weight: active ? .semibold : .regular))
+                        Text(item.shortTitle)
+                            .font(FuJianTypography.bodyFont(11.2, mode: fontMode, weight: active ? .semibold : .regular))
                             .foregroundStyle(active ? palette.pillActiveText : palette.inkJiao)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 5)
@@ -387,6 +387,7 @@ struct StatusPopoverView: View {
                             )
                     }
                     .buttonStyle(.plain)
+                    .help("\(item.title) · \(item.subtitle)")
                 }
             }
         }

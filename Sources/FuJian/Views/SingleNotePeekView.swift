@@ -1,9 +1,9 @@
 import FuJianCore
 import SwiftUI
 
-// MARK: - Custom Oriental Classical Silhouettes
+// MARK: - Oriental Nature-and-Scroll Silhouettes
 
-/// Asymmetric Song-dynasty drifting mist cloud (左涌云冠、长天舒卷、流岚云尾指向屏侧墨锋).
+/// 1. Asymmetric Song-dynasty drifting mist cloud (左涌云冠、长天舒卷、流岚云尾指向屏侧墨锋).
 struct SongDriftingCloudShape: Shape {
     let tailOnLeft: Bool
 
@@ -31,7 +31,6 @@ struct SongDriftingCloudShape: Shape {
     }
 }
 
-/// Offset companion mist cloud behind the primary cloud for layered vapor depth (双层叠云副影).
 struct SongCompanionCloudShape: Shape {
     let tailOnLeft: Bool
 
@@ -57,44 +56,53 @@ struct SongCompanionCloudShape: Shape {
     }
 }
 
-/// Song-dynasty four-lobed Begonia silk palace fan silhouette (四瓣海棠式纨扇面).
-struct BegoniaPalaceFanShape: Shape {
+/// 2. Song-dynasty soaring multi-peak mountain range silhouette ("以山为笺" · 连绵奇峰剪影).
+struct SongMountainRangeShape: Shape {
     func path(in rect: CGRect) -> Path {
-        let w = rect.width
-        let h = rect.height
-        let cx = rect.midX
-        let cy = rect.midY
-        let topIndent = rect.minY + h * 0.032
-        let botIndent = rect.maxY - h * 0.032
-        let leftIndent = rect.minX + w * 0.026
-        let rightIndent = rect.maxX - w * 0.026
+        let sx = rect.width / 352.0
+        let sy = rect.height / 182.0
+        func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            CGPoint(x: rect.minX + x * sx, y: rect.minY + y * sy)
+        }
 
         var p = Path()
-        p.move(to: CGPoint(x: cx, y: topIndent))
-        // Top-right Begonia petal
-        p.addCurve(
-            to: CGPoint(x: rightIndent, y: cy),
-            control1: CGPoint(x: cx + w * 0.34, y: rect.minY - h * 0.035),
-            control2: CGPoint(x: rect.maxX + w * 0.03, y: cy - h * 0.34)
-        )
-        // Bottom-right Begonia petal
-        p.addCurve(
-            to: CGPoint(x: cx, y: botIndent),
-            control1: CGPoint(x: rect.maxX + w * 0.03, y: cy + h * 0.34),
-            control2: CGPoint(x: cx + w * 0.34, y: rect.maxY + h * 0.035)
-        )
-        // Bottom-left Begonia petal
-        p.addCurve(
-            to: CGPoint(x: leftIndent, y: cy),
-            control1: CGPoint(x: cx - w * 0.34, y: rect.maxY + h * 0.035),
-            control2: CGPoint(x: rect.minX - w * 0.03, y: cy + h * 0.34)
-        )
-        // Top-left Begonia petal
-        p.addCurve(
-            to: CGPoint(x: cx, y: topIndent),
-            control1: CGPoint(x: rect.minX - w * 0.03, y: cy - h * 0.34),
-            control2: CGPoint(x: cx - w * 0.34, y: rect.minY - h * 0.035)
-        )
+        p.move(to: pt(14, 154))
+        p.addCurve(to: pt(22, 94), control1: pt(8, 142), control2: pt(10, 114))
+        p.addCurve(to: pt(68, 48), control1: pt(34, 74), control2: pt(48, 54))
+        p.addCurve(to: pt(114, 46), control1: pt(84, 43), control2: pt(96, 56))
+        p.addCurve(to: pt(182, 10), control1: pt(136, 34), control2: pt(156, 10))
+        p.addCurve(to: pt(252, 44), control1: pt(208, 10), control2: pt(226, 38))
+        p.addCurve(to: pt(304, 38), control1: pt(272, 49), control2: pt(286, 34))
+        p.addCurve(to: pt(340, 114), control1: pt(324, 42), control2: pt(338, 76))
+        p.addCurve(to: pt(314, 161), control1: pt(342, 144), control2: pt(334, 158))
+        p.addCurve(to: pt(128, 163), control1: pt(256, 166), control2: pt(196, 160))
+        p.addCurve(to: pt(14, 154), control1: pt(68, 165), control2: pt(22, 166))
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// 3. Sweeping bamboo-leaf / skiff silhouette ("一叶浮竹" · 外尖轻扬破空、内端叶柄连墨锋).
+struct FloatingBambooLeafShape: Shape {
+    let stemOnLeft: Bool
+
+    func path(in rect: CGRect) -> Path {
+        let sx = rect.width / 358.0
+        let sy = rect.height / 178.0
+        func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            let rx = stemOnLeft ? (358.0 - x) : x
+            return CGPoint(x: rect.minX + rx * sx, y: rect.minY + y * sy)
+        }
+
+        var p = Path()
+        p.move(to: pt(8, 54))
+        p.addCurve(to: pt(178, 17), control1: pt(38, 36), control2: pt(96, 17))
+        p.addCurve(to: pt(338, 78), control1: pt(254, 17), control2: pt(308, 40))
+        p.addCurve(to: pt(350, 85), control1: pt(342, 83), control2: pt(345, 85))
+        p.addCurve(to: pt(328, 103), control1: pt(342, 90), control2: pt(336, 94))
+        p.addCurve(to: pt(168, 153), control1: pt(296, 138), control2: pt(240, 155))
+        p.addCurve(to: pt(16, 72), control1: pt(92, 151), control2: pt(40, 116))
+        p.addCurve(to: pt(8, 54), control1: pt(11, 63), control2: pt(9, 58))
         p.closeSubpath()
         return p
     }
@@ -154,7 +162,7 @@ struct CarvedCompleteSealButton: View {
     }
 }
 
-// MARK: - SingleNotePeekView (Four Configurable Classical Forms)
+// MARK: - SingleNotePeekView (Five User-Approved Classical Forms)
 
 struct SingleNotePeekView: View {
     let note: StickyNote
@@ -174,11 +182,11 @@ struct SingleNotePeekView: View {
     }
 
     private var paperTop: Color {
-        palette.isDark ? Color(hex: 0x1D2429) : Color(hex: 0xFAF8F1)
+        palette.isDark ? Color(hex: 0x1E262B) : Color(hex: 0xFAF8F1)
     }
 
     private var paperBottom: Color {
-        palette.isDark ? Color(hex: 0x151B1F) : Color(hex: 0xEFECE1)
+        palette.isDark ? Color(hex: 0x151B1F) : Color(hex: 0xEFEBE0)
     }
 
     var body: some View {
@@ -189,17 +197,19 @@ struct SingleNotePeekView: View {
                 driftingCloudForm
             case .hangingScroll:
                 hangingScrollForm
-            case .begoniaFan:
-                begoniaFanForm
-            case .ebonyHandscroll:
-                ebonyHandscrollForm
+            case .mountainRange:
+                mountainRangeForm
+            case .bambooLeaf:
+                bambooLeafForm
+            case .moonBamboo:
+                moonBambooForm
             }
         }
         .frame(width: size.width, height: size.height)
         .onHover(perform: onHover)
     }
 
-    // MARK: - Form 1 (Cloud C): 烟岚云笺 (Feathered Layered Drifting Mist Cloud)
+    // MARK: - 1. 烟岚云笺 (Feathered Layered Drifting Mist Cloud)
 
     private var driftingCloudForm: some View {
         let tailOnLeft = (edge == .left)
@@ -208,7 +218,6 @@ struct SingleNotePeekView: View {
         let bodyCopy = note.cardBodyText
 
         return ZStack {
-            // 1. Feathered vapor aura behind main cloud (破墨雾化外云晕)
             backShape
                 .fill(
                     LinearGradient(
@@ -219,7 +228,6 @@ struct SingleNotePeekView: View {
                 )
                 .blur(radius: 4.8)
 
-            // 2. Detached trailing cloud wisp near lower tail (流云碎缕)
             Canvas { context, size in
                 let sx = size.width / 352.0
                 let sy = size.height / 176.0
@@ -237,7 +245,6 @@ struct SingleNotePeekView: View {
             .blur(radius: 0.6)
             .allowsHitTesting(false)
 
-            // 3. Soft raw-Xuan cloud core + emerging cloud-sea mountain peak & mist ribbon
             ZStack {
                 LinearGradient(colors: [paperTop, paperBottom], startPoint: .topLeading, endPoint: .bottomTrailing)
 
@@ -245,7 +252,6 @@ struct SingleNotePeekView: View {
                     Canvas { context, size in
                         let w = size.width
                         let h = size.height
-                        // Drifting mist ribbon across lower cloud belly
                         var mist = Path()
                         mist.move(to: CGPoint(x: w * 0.10, y: h * 0.74))
                         mist.addCurve(
@@ -260,7 +266,6 @@ struct SingleNotePeekView: View {
                         )
                         context.fill(mist, with: .color(pigment.opacity(0.15)))
 
-                        // Distant mountain summit emerging through the sea of clouds (云海孤峰)
                         var peak = Path()
                         peak.move(to: CGPoint(x: w * 0.48, y: h * 0.84))
                         peak.addLine(to: CGPoint(x: w * 0.63, y: h * 0.56))
@@ -287,12 +292,11 @@ struct SingleNotePeekView: View {
                     .blur(radius: 0.35)
             )
 
-            // 4. Poem Typography nestled inside the cloud belly
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .top, spacing: 8) {
                     Button(action: onOpenEditor) {
                         VStack(alignment: .leading, spacing: 2) {
-                            rubricLine
+                            rubricWithTimestamp
                             titleText(maxLines: bodyCopy.isEmpty ? 2 : 1)
                         }
                         .contentShape(Rectangle())
@@ -326,7 +330,7 @@ struct SingleNotePeekView: View {
         .padding(4)
     }
 
-    // MARK: - Form 2 (Form A): 立轴花笺 (Tall 8-Column Vertical Hanging Scroll)
+    // MARK: - 2. 立轴花笺 (Tall 8-Column Vertical Hanging Scroll)
 
     private var hangingScrollForm: some View {
         let bodyCopy = note.cardBodyText
@@ -335,7 +339,6 @@ struct SingleNotePeekView: View {
             : palette.sealRed.opacity(0.10)
 
         return VStack(spacing: 0) {
-            // Top Ebony Hanging Rod (乌木天杆)
             RoundedRectangle(cornerRadius: 2.6, style: .continuous)
                 .fill(
                     LinearGradient(
@@ -346,11 +349,9 @@ struct SingleNotePeekView: View {
                 )
                 .frame(width: 208, height: 5.5)
 
-            // Tall Vertical Xuan Letter Body (194 x 244pt)
             ZStack(alignment: .topLeading) {
                 LinearGradient(colors: [paperTop, paperBottom], startPoint: .top, endPoint: .bottom)
 
-                // Faint vertical Zhusilan 8-column letter lines (八行朱丝暗格)
                 Canvas { context, size in
                     var x: CGFloat = 38
                     while x < size.width - 12 {
@@ -363,7 +364,6 @@ struct SingleNotePeekView: View {
                 }
                 .allowsHitTesting(false)
 
-                // Upper Shanshui sunrise painting brow (笺首云山朝日画眉)
                 if mountainDensity != .plain {
                     Canvas { context, size in
                         let w = size.width
@@ -399,7 +399,7 @@ struct SingleNotePeekView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Button(action: onOpenEditor) {
                         VStack(alignment: .leading, spacing: 5) {
-                            rubricLine
+                            rubricOnly
                             titleText(maxLines: 2)
                             if !bodyCopy.isEmpty {
                                 bodyText(bodyCopy, maxLines: 5)
@@ -434,7 +434,6 @@ struct SingleNotePeekView: View {
                     .strokeBorder(palette.boardBorder, lineWidth: 0.9)
             )
 
-            // Bottom Weighted Scroll Roller with Cinnabar End-Caps (乌木地轴 · 朱砂轴首)
             ZStack {
                 RoundedRectangle(cornerRadius: 3.5, style: .continuous)
                     .fill(
@@ -460,324 +459,385 @@ struct SingleNotePeekView: View {
         .padding(.vertical, 6)
     }
 
-    // MARK: - Form 3: 宋韵海棠纨扇 (Quatrefoil Begonia Silk Palace Fan)
+    // MARK: - 3. 远山叠嶂 ("以山为笺" — Soaring Song Mountain Range Silhouette + Rising Cinnabar Sun)
 
-    private var begoniaFanForm: some View {
-        let fanShape = BegoniaPalaceFanShape()
+    private var mountainRangeForm: some View {
+        let mtShape = SongMountainRangeShape()
         let bodyCopy = note.cardBodyText
 
-        return VStack(spacing: 0) {
-            ZStack {
-                // Silk fan face
-                ZStack {
-                    LinearGradient(colors: [paperTop, paperBottom], startPoint: .top, endPoint: .bottom)
-
-                    // Faint central bamboo spine watermark (纨扇中骨暗影)
-                    Rectangle()
-                        .fill(pigment.opacity(0.055))
-                        .frame(width: 2.2)
-
-                    if mountainDensity != .plain {
-                        Canvas { context, size in
-                            let w = size.width
-                            let h = size.height
-                            var mt = Path()
-                            mt.move(to: CGPoint(x: 0, y: h))
-                            mt.addLine(to: CGPoint(x: 0, y: h * 0.72))
-                            mt.addQuadCurve(
-                                to: CGPoint(x: w * 0.54, y: h * 0.68),
-                                control: CGPoint(x: w * 0.26, y: h * 0.50)
-                            )
-                            mt.addQuadCurve(
-                                to: CGPoint(x: w, y: h * 0.60),
-                                control: CGPoint(x: w * 0.78, y: h * 0.80)
-                            )
-                            mt.addLine(to: CGPoint(x: w, y: h))
-                            mt.closeSubpath()
-                            context.fill(
-                                mt,
-                                with: .linearGradient(
-                                    Gradient(colors: [pigment.opacity(0.24), pigment.opacity(0.02)]),
-                                    startPoint: CGPoint(x: w * 0.5, y: h * 0.54),
-                                    endPoint: CGPoint(x: w * 0.5, y: h)
-                                )
-                            )
-
-                            // Distant wild geese
-                            for (gx, gy, span): (CGFloat, CGFloat, CGFloat) in [(w * 0.70, h * 0.56, 5.5), (w * 0.75, h * 0.52, 4.2)] {
-                                var bird = Path()
-                                bird.move(to: CGPoint(x: gx - span, y: gy + 1.5))
-                                bird.addQuadCurve(to: CGPoint(x: gx, y: gy), control: CGPoint(x: gx - span * 0.5, y: gy - 1.5))
-                                bird.addQuadCurve(to: CGPoint(x: gx + span, y: gy + 1.5), control: CGPoint(x: gx + span * 0.5, y: gy - 1.5))
-                                context.stroke(bird, with: .color(pigment.opacity(0.36)), lineWidth: 0.9)
-                            }
-                        }
-                        .allowsHitTesting(false)
-                    }
+        return ZStack {
+            // Distant mountain range + Cinnabar rising sun peeking from behind the saddle (峰后半轮朱砂朝日 + 远岫叠影)
+            Canvas { context, size in
+                let sx = size.width / 352.0
+                let sy = size.height / 182.0
+                func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+                    CGPoint(x: x * sx, y: y * sy)
                 }
-                .clipShape(fanShape)
-                .overlay(
-                    fanShape.stroke(pigment.opacity(palette.isDark ? 0.42 : 0.34), lineWidth: 1.6)
+
+                let sunCenter = pt(242, 28)
+                let haloR = 19 * sx
+                let coreR = 12.5 * sx
+                context.fill(
+                    Path(ellipseIn: CGRect(x: sunCenter.x - haloR, y: sunCenter.y - haloR, width: haloR * 2, height: haloR * 2)),
+                    with: .color(palette.sealRed.opacity(0.18))
                 )
-                .overlay(
-                    fanShape
-                        .insetBy(dx: 4, dy: 4)
-                        .stroke(palette.wusilanLine, lineWidth: 0.7)
-                        .allowsHitTesting(false)
+                context.fill(
+                    Path(ellipseIn: CGRect(x: sunCenter.x - coreR, y: sunCenter.y - coreR, width: coreR * 2, height: coreR * 2)),
+                    with: .color(palette.sealRed.opacity(0.86))
                 )
 
-                // Centered Palace Fan Calligraphy
-                VStack(spacing: 6) {
+                var far = Path()
+                far.move(to: pt(38, 62))
+                far.addCurve(to: pt(108, 20), control1: pt(62, 32), control2: pt(84, 18))
+                far.addCurve(to: pt(172, 40), control1: pt(132, 22), control2: pt(148, 42))
+                far.addCurve(to: pt(258, 20), control1: pt(202, 38), control2: pt(232, 16))
+                far.addCurve(to: pt(316, 74), control1: pt(282, 24), control2: pt(302, 52))
+                far.addLine(to: pt(40, 84))
+                far.closeSubpath()
+                context.fill(far, with: .color(pigment.opacity(palette.isDark ? 0.34 : 0.28)))
+            }
+            .allowsHitTesting(false)
+
+            // Main Mountain Note Body: Mineral-ink summit dissolving into Xuan cloud belly
+            ZStack {
+                paperTop
+                LinearGradient(
+                    stops: [
+                        .init(color: pigment.opacity(palette.isDark ? 0.50 : 0.40), location: 0.0),
+                        .init(color: paperTop, location: 0.30),
+                        .init(color: paperBottom, location: 1.0)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+
+                Canvas { context, size in
+                    let sx = size.width / 352.0
+                    let sy = size.height / 182.0
+                    func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+                        CGPoint(x: x * sx, y: y * sy)
+                    }
+
+                    // Internal mountain ridge wrinkle strokes (山脊皴法折线)
+                    var r1 = Path()
+                    r1.move(to: pt(182, 10))
+                    r1.addCurve(to: pt(134, 62), control1: pt(174, 32), control2: pt(158, 48))
+                    context.stroke(r1, with: .color(pigment.opacity(0.28)), lineWidth: 1.15)
+
+                    var r2 = Path()
+                    r2.move(to: pt(68, 48))
+                    r2.addCurve(to: pt(116, 74), control1: pt(78, 62), control2: pt(94, 70))
+                    context.stroke(r2, with: .color(pigment.opacity(0.18)), lineWidth: 0.95)
+
+                    // Calm river mist ripples at the mountain foot
+                    var w1 = Path()
+                    w1.move(to: pt(56, 154))
+                    w1.addLine(to: pt(138, 154))
+                    context.stroke(w1, with: .color(pigment.opacity(0.20)), style: StrokeStyle(lineWidth: 1.0, lineCap: .round))
+
+                    var w2 = Path()
+                    w2.move(to: pt(112, 158))
+                    w2.addLine(to: pt(214, 158))
+                    context.stroke(w2, with: .color(pigment.opacity(0.14)), style: StrokeStyle(lineWidth: 0.85, lineCap: .round))
+                }
+                .allowsHitTesting(false)
+            }
+            .clipShape(mtShape)
+            .overlay(
+                mtShape.stroke(pigment.opacity(0.45), lineWidth: 1.35)
+            )
+
+            // Typography nestled in the open mountain cloud-belly
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(alignment: .top, spacing: 8) {
                     Button(action: onOpenEditor) {
-                        VStack(spacing: 4) {
-                            Text("〔 \(group.sealCharacter) · \(group.name) 〕")
-                                .font(FuJianTypography.titleFont(10.8, mode: fontMode, weight: .semibold))
-                                .foregroundStyle(pigment)
-
-                            Text(note.displayTitle)
-                                .font(FuJianTypography.titleFont(fontSize.cardTitleSize + 0.8, mode: fontMode, weight: .bold))
-                                .foregroundStyle(palette.inkJiao)
-                                .strikethrough(note.isCompleted, color: palette.inkDan)
-                                .opacity(note.isCompleted ? 0.5 : 1)
-                                .multilineTextAlignment(.center)
-                                .lineLimit(bodyCopy.isEmpty ? 2 : 1)
-
-                            if !bodyCopy.isEmpty {
-                                Text(bodyCopy)
-                                    .font(FuJianTypography.bodyFont(fontSize.cardBodySize - 0.2, mode: fontMode))
-                                    .foregroundStyle(palette.inkNong)
-                                    .multilineTextAlignment(.center)
-                                    .lineSpacing(2.0)
-                                    .lineLimit(3)
-                                    .opacity(note.isCompleted ? 0.5 : 1)
-                                    .padding(.top, 2)
-                            }
+                        VStack(alignment: .leading, spacing: 2) {
+                            rubricWithTimestamp
+                            titleText(maxLines: bodyCopy.isEmpty ? 2 : 1)
                         }
-                        .frame(maxWidth: .infinity)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
 
-                    HStack(spacing: 8) {
-                        Text(DateText.relative(note.updatedAt))
-                            .font(FuJianTypography.titleFont(10, mode: fontMode))
-                            .foregroundStyle(palette.inkQing)
-                        CarvedCompleteSealButton(
-                            isCompleted: note.isCompleted,
-                            sealRed: palette.sealRed,
-                            action: onToggleComplete
-                        )
-                    }
-                    .padding(.top, 2)
-                }
-                .padding(.horizontal, 34)
-                .padding(.vertical, 24)
-            }
-            .frame(width: 254, height: 218)
-
-            // Short Spotted-Bamboo Palace Fan Handle & Cinnabar Knot (湘妃短竹柄与朱砂流苏结)
-            VStack(spacing: 0) {
-                RoundedRectangle(cornerRadius: 2)
-                    .fill(
-                        LinearGradient(
-                            colors: [Color(hex: 0x4A3B31), Color(hex: 0x261E18)],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        )
+                    CarvedCompleteSealButton(
+                        isCompleted: note.isCompleted,
+                        sealRed: palette.sealRed,
+                        action: onToggleComplete
                     )
-                    .frame(width: 7.5, height: 15)
-                Circle()
-                    .fill(palette.sealRed)
-                    .frame(width: 6.5, height: 6.5)
+                }
+
+                Button(action: onOpenEditor) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        if !bodyCopy.isEmpty {
+                            bodyText(bodyCopy, maxLines: 2)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
-            .offset(y: -3)
+            .padding(.horizontal, 42)
+            .padding(.top, 56)
+            .padding(.bottom, 26)
         }
-        .padding(.top, 6)
+        .padding(3)
     }
 
-    // MARK: - Form 4: 乌木手卷 (Classical Horizontal Handscroll with Ebony Roller & Song Brocade)
+    // MARK: - 4. 一叶浮竹 ("一叶浮笺" — Sweeping Bamboo Leaf + Water Ripples)
 
-    private var ebonyHandscrollForm: some View {
-        let rollerOnRight = (edge == .left)
+    private var bambooLeafForm: some View {
+        let stemOnLeft = (edge == .left)
+        let leafShape = FloatingBambooLeafShape(stemOnLeft: stemOnLeft)
         let bodyCopy = note.cardBodyText
 
-        return HStack(spacing: 0) {
-            if !rollerOnRight {
-                ebonyRollerRod
-            }
-
-            HStack(spacing: 0) {
-                if rollerOnRight {
-                    songBrocadeMountingBand(onLeading: true)
+        return ZStack {
+            // Water ripples & short bamboo petiole stem
+            Canvas { context, size in
+                let sx = size.width / 358.0
+                let sy = size.height / 178.0
+                func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+                    let rx = stemOnLeft ? (358.0 - x) : x
+                    return CGPoint(x: rx * sx, y: y * sy)
                 }
 
-                // Unfurled Xuan Handscroll Painting Core
-                ZStack(alignment: .topLeading) {
-                    LinearGradient(colors: [paperTop, paperBottom], startPoint: .topLeading, endPoint: .bottomTrailing)
+                // Concentric water ripples beneath floating leaf (水面微澜涟漪)
+                let r1 = CGRect(x: size.width * 0.5 - 112 * sx, y: 151 * sy, width: 224 * sx, height: 18 * sy)
+                context.stroke(
+                    Path(ellipseIn: r1),
+                    with: .color(pigment.opacity(0.26)),
+                    style: StrokeStyle(lineWidth: 1.0, dash: [18, 8])
+                )
 
-                    // Top & bottom silk mounting trims (上下牙头锦边)
-                    VStack {
-                        Rectangle().fill(pigment.opacity(0.18)).frame(height: 2.5)
-                        Spacer()
-                        Rectangle().fill(pigment.opacity(0.18)).frame(height: 2.5)
+                let r2 = CGRect(x: size.width * 0.5 - 74 * sx, y: 158 * sy, width: 148 * sx, height: 10 * sy)
+                context.stroke(
+                    Path(ellipseIn: r2),
+                    with: .color(pigment.opacity(0.18)),
+                    style: StrokeStyle(lineWidth: 0.8)
+                )
+
+                // Short bamboo leaf petiole stem pointing toward the edge brushstroke
+                var stem = Path()
+                stem.move(to: pt(338, 79))
+                stem.addQuadCurve(to: pt(356, 81), control: pt(348, 83))
+                context.stroke(stem, with: .color(pigment.opacity(0.68)), style: StrokeStyle(lineWidth: 2.0, lineCap: .round))
+            }
+            .allowsHitTesting(false)
+
+            // Main Sweeping Bamboo Leaf Body
+            ZStack {
+                paperTop
+                LinearGradient(
+                    stops: [
+                        .init(color: paperTop, location: 0.0),
+                        .init(color: paperBottom, location: 0.72),
+                        .init(color: pigment.opacity(palette.isDark ? 0.34 : 0.22), location: 1.0)
+                    ],
+                    startPoint: stemOnLeft ? .topTrailing : .topLeading,
+                    endPoint: stemOnLeft ? .bottomLeading : .bottomTrailing
+                )
+
+                // Bamboo leaf midrib & side vein hairlines (竹叶主副叶脉)
+                Canvas { context, size in
+                    let sx = size.width / 358.0
+                    let sy = size.height / 178.0
+                    func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+                        let rx = stemOnLeft ? (358.0 - x) : x
+                        return CGPoint(x: rx * sx, y: y * sy)
+                    }
+
+                    var midrib = Path()
+                    midrib.move(to: pt(10, 55))
+                    midrib.addCurve(to: pt(346, 85), control1: pt(98, 74), control2: pt(222, 94))
+                    context.stroke(midrib, with: .color(pigment.opacity(0.13)), lineWidth: 1.15)
+
+                    var sideVein = Path()
+                    sideVein.move(to: pt(56, 36))
+                    sideVein.addCurve(to: pt(320, 76), control1: pt(134, 50), control2: pt(220, 66))
+                    context.stroke(sideVein, with: .color(pigment.opacity(0.075)), lineWidth: 0.8)
+                }
+                .allowsHitTesting(false)
+            }
+            .clipShape(leafShape)
+            .overlay(
+                leafShape.stroke(pigment.opacity(0.46), lineWidth: 1.35)
+            )
+
+            // Typography balanced inside the wide leaf belly
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(alignment: .top, spacing: 8) {
+                    Button(action: onOpenEditor) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            rubricWithTimestamp
+                            titleText(maxLines: bodyCopy.isEmpty ? 2 : 1)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+
+                    CarvedCompleteSealButton(
+                        isCompleted: note.isCompleted,
+                        sealRed: palette.sealRed,
+                        action: onToggleComplete
+                    )
+                }
+
+                if !bodyCopy.isEmpty {
+                    Button(action: onOpenEditor) {
+                        bodyText(bodyCopy, maxLines: 2)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.leading, stemOnLeft ? 54 : 62)
+            .padding(.trailing, stemOnLeft ? 62 : 54)
+            .padding(.vertical, 28)
+        }
+        .padding(3)
+    }
+
+    // MARK: - 5. 云破满月 (Moonlight Garden Mirror + Frame-Breaking Ink Bamboo Twig & Wispy Cloud)
+
+    private var moonBambooForm: some View {
+        let bodyCopy = note.cardBodyText
+        let moonDiameter: CGFloat = 216
+        let moonCenter = CGPoint(x: 135, y: 125)
+
+        return ZStack {
+            // Soft lunar halo
+            Circle()
+                .fill(paperTop.opacity(0.10))
+                .frame(width: moonDiameter + 10, height: moonDiameter + 10)
+                .position(moonCenter)
+                .allowsHitTesting(false)
+
+            // Main Full-Moon Mirror Paper
+            ZStack {
+                RadialGradient(
+                    stops: [
+                        .init(color: paperTop, location: 0.0),
+                        .init(color: paperBottom, location: 0.82),
+                        .init(color: pigment.opacity(palette.isDark ? 0.26 : 0.16), location: 1.0)
+                    ],
+                    center: .topLeading,
+                    startRadius: 12,
+                    endRadius: moonDiameter
+                )
+
+                if mountainDensity != .plain {
+                    Canvas { context, size in
+                        let w = size.width
+                        let h = size.height
+                        var mt = Path()
+                        mt.move(to: CGPoint(x: 0, y: h))
+                        mt.addLine(to: CGPoint(x: 0, y: h * 0.76))
+                        mt.addQuadCurve(to: CGPoint(x: w * 0.56, y: h * 0.74), control: CGPoint(x: w * 0.28, y: h * 0.60))
+                        mt.addQuadCurve(to: CGPoint(x: w, y: h * 0.66), control: CGPoint(x: w * 0.80, y: h * 0.84))
+                        mt.addLine(to: CGPoint(x: w, y: h))
+                        mt.closeSubpath()
+                        context.fill(mt, with: .color(pigment.opacity(0.16)))
                     }
                     .allowsHitTesting(false)
-
-                    if mountainDensity != .plain {
-                        Canvas { context, size in
-                            let w = size.width
-                            let h = size.height
-                            var far = Path()
-                            far.move(to: CGPoint(x: 0, y: h))
-                            far.addLine(to: CGPoint(x: 0, y: h * 0.68))
-                            far.addQuadCurve(
-                                to: CGPoint(x: w * 0.56, y: h * 0.62),
-                                control: CGPoint(x: w * 0.28, y: h * 0.38)
-                            )
-                            far.addQuadCurve(
-                                to: CGPoint(x: w, y: h * 0.50),
-                                control: CGPoint(x: w * 0.78, y: h * 0.80)
-                            )
-                            far.addLine(to: CGPoint(x: w, y: h))
-                            far.closeSubpath()
-                            context.fill(
-                                far,
-                                with: .linearGradient(
-                                    Gradient(colors: [pigment.opacity(0.22), pigment.opacity(0.01)]),
-                                    startPoint: CGPoint(x: w * 0.5, y: h * 0.42),
-                                    endPoint: CGPoint(x: w * 0.5, y: h)
-                                )
-                            )
-                        }
-                        .allowsHitTesting(false)
-                    }
-
-                    VStack(alignment: .leading, spacing: 5) {
-                        HStack(alignment: .top, spacing: 8) {
-                            Button(action: onOpenEditor) {
-                                titleText(maxLines: bodyCopy.isEmpty ? 2 : 1)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-
-                            CarvedCompleteSealButton(
-                                isCompleted: note.isCompleted,
-                                sealRed: palette.sealRed,
-                                action: onToggleComplete
-                            )
-                        }
-
-                        Button(action: onOpenEditor) {
-                            VStack(alignment: .leading, spacing: 4) {
-                                if !bodyCopy.isEmpty {
-                                    bodyText(bodyCopy, maxLines: 2)
-                                }
-                                Spacer(minLength: 0)
-                                HStack(spacing: 6) {
-                                    Text(DateText.relative(note.updatedAt))
-                                        .font(FuJianTypography.titleFont(10, mode: fontMode))
-                                        .foregroundStyle(palette.inkQing)
-                                    if let dueAt = note.dueAt {
-                                        Text("· \(DateText.dueShort(dueAt, isCompleted: note.isCompleted))")
-                                            .font(FuJianTypography.bodyFont(10, mode: fontMode, weight: note.isOverdue ? .semibold : .regular))
-                                            .foregroundStyle(note.isOverdue ? palette.sealRed : palette.inkDan)
-                                    }
-                                    Spacer()
-                                }
-                            }
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 12)
-                }
-
-                if !rollerOnRight {
-                    songBrocadeMountingBand(onLeading: false)
                 }
             }
-            .frame(height: 126)
-            .clipShape(
-                UnevenRoundedRectangle(
-                    topLeadingRadius: rollerOnRight ? 7 : 0,
-                    bottomLeadingRadius: rollerOnRight ? 7 : 0,
-                    bottomTrailingRadius: rollerOnRight ? 0 : 7,
-                    topTrailingRadius: rollerOnRight ? 0 : 7,
-                    style: .continuous
-                )
+            .frame(width: moonDiameter, height: moonDiameter)
+            .clipShape(Circle())
+            .overlay(
+                Circle().strokeBorder(pigment.opacity(0.36), lineWidth: 1.25)
             )
             .overlay(
-                UnevenRoundedRectangle(
-                    topLeadingRadius: rollerOnRight ? 7 : 0,
-                    bottomLeadingRadius: rollerOnRight ? 7 : 0,
-                    bottomTrailingRadius: rollerOnRight ? 0 : 7,
-                    topTrailingRadius: rollerOnRight ? 0 : 7,
-                    style: .continuous
-                )
-                .strokeBorder(palette.boardBorder, lineWidth: 0.9)
-            )
-
-            if rollerOnRight {
-                ebonyRollerRod
-            }
-        }
-        .padding(.horizontal, 5)
-    }
-
-    private var ebonyRollerRod: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 4, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [Color(hex: 0x1A1D1F), Color(hex: 0x454C50), Color(hex: 0x16191B)],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
-                )
-            VStack {
-                RoundedRectangle(cornerRadius: 1)
-                    .fill(palette.sealRed)
-                    .frame(width: 5.5, height: 3.2)
-                Spacer()
-                RoundedRectangle(cornerRadius: 1)
-                    .fill(palette.sealRed)
-                    .frame(width: 5.5, height: 3.2)
-            }
-            .padding(.vertical, 3.5)
-        }
-        .frame(width: 9.5, height: 140)
-    }
-
-    private func songBrocadeMountingBand(onLeading: Bool) -> some View {
-        HStack(spacing: 0) {
-            if !onLeading {
-                Rectangle().fill(palette.wusilanLine).frame(width: 0.8)
-            }
-            VStack(spacing: 4) {
                 Circle()
-                    .fill(pigment)
-                    .frame(width: 4.5, height: 4.5)
-                ForEach(Array(group.name), id: \.self) { ch in
-                    Text(String(ch))
-                        .font(FuJianTypography.titleFont(10.5, mode: fontMode, weight: .semibold))
-                        .foregroundStyle(pigment)
-                }
-            }
-            .frame(width: 26)
-            .frame(maxHeight: .infinity)
-            .background(pigment.opacity(palette.isDark ? 0.14 : 0.11))
+                    .inset(by: 5)
+                    .strokeBorder(pigment.opacity(0.12), lineWidth: 0.7)
+                    .allowsHitTesting(false)
+            )
+            .position(moonCenter)
 
-            if onLeading {
-                Rectangle().fill(palette.wusilanLine).frame(width: 0.8)
+            // Frame-breaking top-left ink bamboo twig & lower-right wispy cloud ("云破月来花弄影")
+            Canvas { context, _ in
+                // Slanted bamboo branch breaking beyond upper-left moon rim
+                var twig = Path()
+                twig.move(to: CGPoint(x: 12, y: 67))
+                twig.addQuadCurve(to: CGPoint(x: 89, y: 35), control: CGPoint(x: 46, y: 44))
+                context.stroke(twig, with: .color(pigment.opacity(0.74)), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
+
+                // Exterior bamboo leaf 1
+                var leaf1 = Path()
+                leaf1.move(to: CGPoint(x: 48, y: 45))
+                leaf1.addCurve(to: CGPoint(x: 6, y: 24), control1: CGPoint(x: 36, y: 30), control2: CGPoint(x: 20, y: 24))
+                leaf1.addCurve(to: CGPoint(x: 48, y: 45), control1: CGPoint(x: 20, y: 34), control2: CGPoint(x: 34, y: 42))
+                leaf1.closeSubpath()
+                context.fill(leaf1, with: .color(pigment.opacity(0.80)))
+
+                // Exterior bamboo leaf 2
+                var leaf2 = Path()
+                leaf2.move(to: CGPoint(x: 64, y: 39))
+                leaf2.addCurve(to: CGPoint(x: 42, y: 6), control1: CGPoint(x: 60, y: 24), control2: CGPoint(x: 52, y: 13))
+                leaf2.addCurve(to: CGPoint(x: 64, y: 39), control1: CGPoint(x: 48, y: 20), control2: CGPoint(x: 55, y: 31))
+                leaf2.closeSubpath()
+                context.fill(leaf2, with: .color(pigment.opacity(0.64)))
+
+                // Interior bamboo leaf 3
+                var leaf3 = Path()
+                leaf3.move(to: CGPoint(x: 76, y: 36))
+                leaf3.addCurve(to: CGPoint(x: 108, y: 58), control1: CGPoint(x: 88, y: 46), control2: CGPoint(x: 98, y: 54))
+                leaf3.addCurve(to: CGPoint(x: 76, y: 36), control1: CGPoint(x: 94, y: 46), control2: CGPoint(x: 86, y: 38))
+                leaf3.closeSubpath()
+                context.fill(leaf3, with: .color(pigment.opacity(0.46)))
+
+                // Wispy drifting cloud overlapping the lower-right moon rim
+                var cloud = Path()
+                cloud.move(to: CGPoint(x: 155, y: 218))
+                cloud.addCurve(to: CGPoint(x: 231, y: 196), control1: CGPoint(x: 175, y: 204), control2: CGPoint(x: 207, y: 204))
+                cloud.addCurve(to: CGPoint(x: 256, y: 201), control1: CGPoint(x: 245, y: 192), control2: CGPoint(x: 252, y: 196))
+                cloud.addCurve(to: CGPoint(x: 181, y: 226), control1: CGPoint(x: 241, y: 216), control2: CGPoint(x: 213, y: 227))
+                cloud.addCurve(to: CGPoint(x: 155, y: 218), control1: CGPoint(x: 165, y: 225), control2: CGPoint(x: 159, y: 222))
+                cloud.closeSubpath()
+                context.fill(cloud, with: .color(paperTop))
+                context.stroke(cloud, with: .color(pigment.opacity(0.30)), lineWidth: 1.0)
             }
+            .allowsHitTesting(false)
+
+            // Left-Aligned Literary Typography Inside the Moon Mirror
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .center) {
+                    rubricOnly
+                    Spacer()
+                    CarvedCompleteSealButton(
+                        isCompleted: note.isCompleted,
+                        sealRed: palette.sealRed,
+                        action: onToggleComplete
+                    )
+                }
+
+                Button(action: onOpenEditor) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        titleText(maxLines: 2)
+                        if !bodyCopy.isEmpty {
+                            bodyText(bodyCopy, maxLines: 3)
+                        }
+                        Spacer(minLength: 0)
+                        Text(DateText.relative(note.updatedAt))
+                            .font(FuJianTypography.titleFont(10.0, mode: fontMode))
+                            .foregroundStyle(palette.inkQing)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.leading, 54)
+            .padding(.trailing, 42)
+            .padding(.top, 56)
+            .padding(.bottom, 50)
         }
     }
 
     // MARK: - Shared Typography Helpers
 
-    private var rubricLine: some View {
+    private var rubricOnly: some View {
         HStack(spacing: 4.5) {
             Text("\(group.sealCharacter) · \(group.name)")
                 .font(FuJianTypography.titleFont(10.8, mode: fontMode, weight: .semibold))
@@ -793,7 +853,14 @@ struct SingleNotePeekView: View {
                 Text("· \(DateText.dueShort(dueAt, isCompleted: note.isCompleted))")
                     .font(FuJianTypography.bodyFont(10.0, mode: fontMode, weight: note.isOverdue ? .semibold : .regular))
                     .foregroundStyle(note.isOverdue ? palette.sealRed : palette.inkDan)
-            } else if peekStyle == .driftingCloud {
+            }
+        }
+    }
+
+    private var rubricWithTimestamp: some View {
+        HStack(spacing: 4.5) {
+            rubricOnly
+            if note.dueAt == nil {
                 Text("· \(DateText.relative(note.updatedAt))")
                     .font(FuJianTypography.titleFont(10.0, mode: fontMode))
                     .foregroundStyle(palette.inkQing)
@@ -819,21 +886,5 @@ struct SingleNotePeekView: View {
             .lineLimit(maxLines)
             .opacity(note.isCompleted ? 0.48 : 1.0)
             .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-private extension Shape {
-    func insetBy(dx: CGFloat, dy: CGFloat) -> some Shape {
-        InsetShapeWrapper(base: self, dx: dx, dy: dy)
-    }
-}
-
-private struct InsetShapeWrapper<Base: Shape>: Shape {
-    let base: Base
-    let dx: CGFloat
-    let dy: CGFloat
-
-    func path(in rect: CGRect) -> Path {
-        base.path(in: rect.insetBy(dx: dx, dy: dy))
     }
 }
