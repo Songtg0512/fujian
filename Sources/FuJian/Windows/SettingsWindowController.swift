@@ -1,10 +1,12 @@
 import AppKit
+import Combine
 import FuJianCore
 import SwiftUI
 
 @MainActor
 final class SettingsWindowController: NSObject, NSWindowDelegate {
     private var window: NSWindow?
+    private var themeSub: AnyCancellable?
 
     var isOpen: Bool { window?.isVisible == true }
 
@@ -12,10 +14,10 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         store: NoteStore,
         preferences: AppPreferences,
         onResetPosition: @escaping () -> Void,
-        onRevealStorage: @escaping () -> Void,
-        onShowSkillPrompt: @escaping () -> Void
+        onRevealStorage: @escaping () -> Void
     ) {
         if let existing = window {
+            syncWindowAppearance(existing, themeMode: preferences.themeMode)
             NSApp.activate(ignoringOtherApps: true)
             existing.makeKeyAndOrderFront(nil)
             return
@@ -45,13 +47,20 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         win.backgroundColor = .clear
         win.isReleasedWhenClosed = false
         win.delegate = self
+        syncWindowAppearance(win, themeMode: preferences.themeMode)
+
+        themeSub = preferences.$themeMode
+            .receive(on: RunLoop.main)
+            .sink { [weak self, weak win] newMode in
+                guard let self, let win else { return }
+                self.syncWindowAppearance(win, themeMode: newMode)
+            }
 
         let view = SettingsView(
             store: store,
             preferences: preferences,
             onResetPosition: onResetPosition,
-            onRevealStorage: onRevealStorage,
-            onShowSkillPrompt: onShowSkillPrompt
+            onRevealStorage: onRevealStorage
         )
         win.contentView = NSHostingView(rootView: view)
         self.window = win
@@ -60,11 +69,20 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         win.makeKeyAndOrderFront(nil)
     }
 
+    private func syncWindowAppearance(_ win: NSWindow, themeMode: ShanshuiThemeMode) {
+        let palette = ShanshuiPalette.current(for: themeMode)
+        win.appearance = NSAppearance(named: palette.isDark ? .darkAqua : .aqua)
+    }
+
     func close() {
+        themeSub?.cancel()
+        themeSub = nil
         window?.close()
     }
 
     func windowWillClose(_ notification: Notification) {
+        themeSub?.cancel()
+        themeSub = nil
         window = nil
     }
 }

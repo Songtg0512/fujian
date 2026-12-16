@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Comprehensive integration & smoke tests for FuJian (浮笺) CLI, data store, Skill installer, and .app bundle."""
+"""Comprehensive integration & smoke tests for FuJian (浮笺) CLI, data store, and .app bundle."""
 import json
 import os
 from pathlib import Path
@@ -40,7 +40,7 @@ class FuJianIntegrationTests(unittest.TestCase):
         self.assertTrue(self.cli.is_file())
         self.assertTrue(self.app_bin.is_file())
         self.assertTrue((self.app_bundle / "Contents/Resources/AppIcon.icns").is_file())
-        self.assertTrue((self.app_bundle / "Contents/Resources/Skills/fujian/SKILL.md").is_file())
+        self.assertFalse((self.app_bundle / "Contents/Resources/Skills").exists())
 
         info = plistlib.loads((self.app_bundle / "Contents/Info.plist").read_bytes())
         self.assertEqual(info["CFBundleDisplayName"], "浮笺")
@@ -132,25 +132,30 @@ class FuJianIntegrationTests(unittest.TestCase):
             self.assertEqual(notes[0]["groupID"], "todo")
             self.assertFalse(notes[0]["isCompleted"])
 
-    def test_04_skill_installation_with_special_paths(self):
-        with tempfile.TemporaryDirectory(prefix="fujian skill '测试'-") as tmp:
-            skill_dest = Path(tmp) / "skills/fujian"
-            proc = subprocess.run(
-                [str(self.cli), "install-skill", str(skill_dest)],
+    def test_04_settings_window_smoke_launch_with_isolated_store(self):
+        with tempfile.TemporaryDirectory(prefix="fujian-settings-smoke-") as tmp:
+            notes_path = Path(tmp) / "notes.json"
+            env = os.environ.copy()
+            env["FUJIAN_DATA_FILE"] = str(notes_path)
+            env["FUJIAN_SETTINGS"] = "1"
+            env["FUJIAN_HOLD"] = "1"
+
+            proc = subprocess.Popen(
+                [str(self.app_bin)],
+                env=env,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
-                text=True,
-                check=True,
             )
-            res = json.loads(proc.stdout)
-            self.assertEqual(Path(res["skill"]), skill_dest)
-            launcher = skill_dest / "scripts/fujian"
-            self.assertTrue(launcher.is_file())
-            self.assertTrue((skill_dest / "SKILL.md").is_file())
-
-            help_out = subprocess.check_output([str(launcher), "--help"], text=True)
-            self.assertIn("FuJian (浮笺) local notes CLI", help_out)
-            self.assertIn("complete_note", help_out)
+            try:
+                time.sleep(1.3)
+                self.assertIsNone(proc.poll(), "FuJian Settings window crashed during startup")
+            finally:
+                proc.send_signal(signal.SIGTERM)
+                proc.wait(timeout=5)
+                if proc.stdout:
+                    proc.stdout.close()
+                if proc.stderr:
+                    proc.stderr.close()
 
     def test_05_gui_app_smoke_launch_with_isolated_store(self):
         with tempfile.TemporaryDirectory(prefix="fujian-gui-smoke-") as tmp:

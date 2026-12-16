@@ -2,7 +2,7 @@
 
 > 浮生半日，一笺山水。藏于屏侧，触之即展。
 
-一个运行在 macOS 上的**宣纸水墨山水风**贴边便笺工具（SwiftUI + AppKit 原生构建，零第三方依赖，附带本地 Agent Skill 与 CLI）。
+一个运行在 macOS 上的**宣纸水墨山水风**贴边便笺工具（SwiftUI + AppKit 原生构建，零第三方依赖）。
 
 ## 核心特性
 
@@ -29,7 +29,7 @@ swift test
 # 运行 CLI 集成测试
 python3 -m unittest discover -s scripts -p 'test_*.py'
 
-# 构建并签名完整应用包 dist/浮笺.app（含 fujian-cli 与 Skill）
+# 构建并签名完整应用包 dist/浮笺.app
 ./scripts/build-app.sh release
 
 # 启动应用
@@ -48,4 +48,4 @@ FUJIAN_DEMO=1 \
 
 - 便笺与卷宗：`~/Library/Application Support/FuJian/notes.json`、`groups.json`
 - 偏好规制：`UserDefaults` (`com.songtg.fujian` / `FuJian.*.v1`)
-- CLI 与 Skill：`浮笺.app/Contents/MacOS/fujian-cli`、`浮笺.app/Contents/Resources/Skills/fujian/SKILL.md`
+- 本地命令行工具：`浮笺.app/Contents/MacOS/fujian-cli`

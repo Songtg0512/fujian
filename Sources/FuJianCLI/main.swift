@@ -177,20 +177,6 @@ struct NotesCLI {
     }
 }
 
-func installSkill(at directory: URL) throws -> [String: String] {
-    let executable = URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL.resolvingSymlinksInPath()
-    let source = executable.deletingLastPathComponent().deletingLastPathComponent()
-        .appendingPathComponent("Resources/Skills/fujian/SKILL.md")
-    let skill = try Data(contentsOf: source)
-    let script = directory.appendingPathComponent("scripts/fujian")
-    try FileManager.default.createDirectory(at: script.deletingLastPathComponent(), withIntermediateDirectories: true)
-    let quotedPath = "'" + executable.path.replacingOccurrences(of: "'", with: "'\\''") + "'"
-    try Data("#!/bin/sh\nexec \(quotedPath) \"$@\"\n".utf8).write(to: script, options: .atomic)
-    try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
-    try skill.write(to: directory.appendingPathComponent("SKILL.md"), options: .atomic)
-    return ["skill": directory.path, "executable": executable.path]
-}
-
 func emit(_ object: Any, to output: FileHandle = .standardOutput) throws {
     let data = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes])
     output.write(data + Data("\n".utf8))
@@ -204,11 +190,8 @@ do {
         Usage: fujian-cli COMMAND < input.json
         Commands: \(Command.allCases.map(\.rawValue).joined(separator: ", "))
         list_notes and list_groups require no input; other commands accept one JSON object on stdin.
-        Install the bundled skill: fujian-cli install-skill /path/to/skills/fujian
         FUJIAN_DATA_FILE overrides the shared note file for isolated tests.
         """)
-    } else if arguments.count == 2, arguments[0] == "install-skill" {
-        try emit(installSkill(at: URL(fileURLWithPath: arguments[1])))
     } else {
         guard arguments.count == 1, let command = Command(rawValue: arguments[0]) else {
             throw ServiceError.invalidArguments("Unknown command. Run fujian-cli --help.")

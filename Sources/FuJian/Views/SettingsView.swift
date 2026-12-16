@@ -4,18 +4,28 @@ import ServiceManagement
 import SwiftUI
 
 enum SettingsSection: String, CaseIterable, Identifiable {
-    case position = "方位与多屏"
-    case seam = "题签与触发"
-    case shanshui = "水墨与字体"
-    case groupsAndKeys = "卷宗与热键"
+    case position = "屏风方位"
+    case seam = "贴边唤出"
+    case shanshui = "画境字格"
+    case groupsAndKeys = "卷宗热键"
 
     var id: String { rawValue }
+
     var seal: String {
         switch self {
         case .position: return "位"
         case .seam: return "签"
         case .shanshui: return "墨"
         case .groupsAndKeys: return "卷"
+        }
+    }
+
+    var caption: String {
+        switch self {
+        case .position: return "四缘栖止 · 多屏归属"
+        case .seam: return "微签形态 · 单笺抽展"
+        case .shanshui: return "五色水墨 · 宋楷苹文"
+        case .groupsAndKeys: return "分卷名录 · 快捷呼召"
         }
     }
 }
@@ -25,7 +35,6 @@ struct SettingsView: View {
     @ObservedObject var preferences: AppPreferences
     let onResetPosition: () -> Void
     let onRevealStorage: () -> Void
-    let onShowSkillPrompt: () -> Void
 
     @State private var selectedSection: SettingsSection = .position
     @State private var recordingTarget: RecordingTarget?
@@ -52,548 +61,857 @@ struct SettingsView: View {
             showCorners: true
         ) {
             HStack(spacing: 0) {
-                sidebar
-                Rectangle()
-                    .fill(palette.wusilanLine)
-                    .frame(width: 1)
-                detailPane
+                folioSidebar
+                wusilanDoubleSpine
+                detailFolio
             }
         }
         .frame(width: Layout.settingsSize.width, height: Layout.settingsSize.height)
+        .onAppear {
+            launchAtLoginEnabled = LaunchAtLogin.isRegistered
+        }
         .onDisappear {
             stopRecording()
         }
     }
 
-    // MARK: - Sidebar
+    // MARK: - Song-Dynasty Wusilan Double Vertical Spine (乌丝栏双竖界格)
 
-    private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                XilingSealStamp(text: "浮笺", variant: .whiteCut, fontSize: 12, sealColor: palette.sealRed)
-                VStack(alignment: .leading, spacing: 1) {
+    private var wusilanDoubleSpine: some View {
+        HStack(spacing: 2.5) {
+            Rectangle()
+                .fill(palette.boardBorder)
+                .frame(width: 0.9)
+            Rectangle()
+                .fill(palette.wusilanLine)
+                .frame(width: 0.65)
+        }
+        .padding(.vertical, 14)
+    }
+
+    // MARK: - Left Folio Index Sidebar
+
+    private var folioSidebar: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                XilingSealStamp(
+                    text: "浮笺",
+                    variant: .whiteCut,
+                    fontSize: 12.5,
+                    sealColor: palette.sealRed
+                )
+                VStack(alignment: .leading, spacing: 2) {
                     Text("偏好规制")
-                        .font(FuJianTypography.titleFont(15, mode: fontMode))
+                        .font(FuJianTypography.titleFont(16, mode: fontMode, weight: .bold))
                         .foregroundStyle(palette.inkJiao)
                     Text("一笺山水 · 顺手合度")
                         .font(FuJianTypography.bodyFont(10.5, mode: fontMode))
                         .foregroundStyle(palette.inkDan)
                 }
             }
-            .padding(.bottom, 10)
+            .padding(.bottom, 18)
 
-            ForEach(SettingsSection.allCases) { section in
-                let active = selectedSection == section
-                Button {
-                    stopRecording()
-                    selectedSection = section
-                } label: {
-                    HStack(spacing: 9) {
-                        Text(section.seal)
-                            .font(FuJianTypography.sealFont(11.5))
-                            .frame(width: 22, height: 22)
-                            .background(
-                                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                    .fill(active ? palette.sealRed : palette.inkWash)
-                            )
-                            .foregroundStyle(active ? Color(hex: 0xF7F6F1) : palette.inkNong)
+            WusilanRule(palette: palette, verticalPadding: 0)
+                .padding(.bottom, 12)
 
-                        Text(section.rawValue)
-                            .font(FuJianTypography.titleFont(13, mode: fontMode, weight: active ? .bold : .medium))
-                            .foregroundStyle(active ? palette.pillActiveText : palette.inkJiao)
-                        Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(SettingsSection.allCases) { section in
+                    sidebarChapterRow(section)
+                }
+            }
+
+            Spacer(minLength: 12)
+
+            WusilanRule(palette: palette, verticalPadding: 0)
+                .padding(.bottom, 10)
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("案头在办 \(store.activeNotes.count) 笺 · 共 \(store.orderedGroups.count) 卷")
+                    .font(FuJianTypography.bodyFont(10.5, mode: fontMode))
+                    .foregroundStyle(palette.inkQing)
+
+                Button(action: onRevealStorage) {
+                    HStack(spacing: 5) {
+                        Text("打开本地数据目录")
+                            .font(FuJianTypography.bodyFont(11.2, mode: fontMode, weight: .medium))
+                        Text("▸")
+                            .font(FuJianTypography.bodyFont(11, mode: fontMode))
                     }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 7)
-                    .background(
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .fill(active ? palette.pillActiveBg : Color.clear)
-                    )
+                    .foregroundStyle(palette.inkNong)
                 }
                 .buttonStyle(.plain)
             }
-
-            Spacer()
-
-            Button(action: onRevealStorage) {
-                HStack(spacing: 5) {
-                    Image(systemName: "folder")
-                        .font(.system(size: 10.5))
-                    Text("打开数据卷宗目录")
-                        .font(FuJianTypography.bodyFont(11, mode: fontMode))
-                }
-                .foregroundStyle(palette.inkDan)
-            }
-            .buttonStyle(.plain)
         }
-        .padding(18)
-        .frame(width: 186)
+        .padding(.top, 42) // Clear macOS window traffic lights cleanly
+        .padding(.horizontal, 18)
+        .padding(.bottom, 18)
+        .frame(width: 206)
     }
 
-    // MARK: - Detail Content
+    private func sidebarChapterRow(_ section: SettingsSection) -> some View {
+        let active = selectedSection == section
+        return Button {
+            stopRecording()
+            withAnimation(Theme.quickSpring) {
+                selectedSection = section
+            }
+        } label: {
+            HStack(spacing: 10) {
+                RoundedRectangle(cornerRadius: 1, style: .continuous)
+                    .fill(active ? palette.sealRed : Color.clear)
+                    .frame(width: 2.2, height: 26)
 
-    private var detailPane: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+                Text(section.seal)
+                    .font(FuJianTypography.sealFont(12))
+                    .frame(width: 24, height: 24)
+                    .background(
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .fill(active ? palette.sealRed : palette.seamBg)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .strokeBorder(active ? palette.sealRed : palette.boardBorder, lineWidth: 0.8)
+                    )
+                    .foregroundStyle(active ? Color(hex: 0xF7F6F1) : palette.inkNong)
+
+                VStack(alignment: .leading, spacing: 1.5) {
+                    Text(section.rawValue)
+                        .font(FuJianTypography.titleFont(13.2, mode: fontMode, weight: active ? .bold : .semibold))
+                        .foregroundStyle(palette.inkJiao)
+                    Text(section.caption)
+                        .font(FuJianTypography.bodyFont(10, mode: fontMode))
+                        .foregroundStyle(palette.inkDan)
+                }
+
+                Spacer(minLength: 0)
+            }
+            .padding(.vertical, 7)
+            .padding(.trailing, 8)
+            .background(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(active ? palette.inkWash : Color.clear)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: - Right Editorial Folio Pane
+
+    private var detailFolio: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 0) {
                 switch selectedSection {
                 case .position:
-                    positionSection
+                    positionFolio
                 case .seam:
-                    seamSection
+                    seamFolio
                 case .shanshui:
-                    shanshuiSection
+                    shanshuiFolio
                 case .groupsAndKeys:
-                    groupsAndKeysSection
+                    groupsAndKeysFolio
                 }
             }
-            .padding(22)
+            .padding(.horizontal, 28)
+            .padding(.top, 26)
+            .padding(.bottom, 26)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    // MARK: - 1. 方位与多屏
+    // MARK: - 1. 屏风方位
 
-    private var positionSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            sectionHeader("贴边方位与多屏协同", subtitle: "精确指定浮笺在屏幕四边的栖身位置，无需盲拖细线")
+    private var positionFolio: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            chapterHeading(
+                "屏风贴靠方位与多屏归属",
+                subtitle: "点选屏风四缘或拨动墨尺，精准安顿微签栖止之处"
+            )
 
-            settingCard {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack {
-                        Text("贴靠屏幕边缘")
+            VStack(alignment: .leading, spacing: 12) {
+                ScreenAnchorPreview(
+                    edge: preferences.anchor.edge,
+                    fraction: preferences.anchor.fraction,
+                    palette: palette,
+                    fontMode: fontMode,
+                    onSelectEdge: { side in
+                        preferences.setEdgeSide(side)
+                    }
+                )
+
+                HStack(spacing: 8) {
+                    ForEach(EdgeSide.allCases, id: \.self) { side in
+                        xuanSegmentChip(
+                            title: side.displayName,
+                            selected: preferences.anchor.edge == side,
+                            expand: true
+                        ) {
+                            preferences.setEdgeSide(side)
+                        }
+                    }
+                }
+            }
+
+            WusilanRule(palette: palette)
+
+            VStack(alignment: .leading, spacing: 9) {
+                HStack {
+                    Text(preferences.anchor.edge.isVertical ? "边缘垂直位置（靠下 ↔ 靠上）" : "边缘水平位置（靠左 ↔ 靠右）")
+                        .font(FuJianTypography.titleFont(13, mode: fontMode))
+                        .foregroundStyle(palette.inkJiao)
+                    Spacer()
+                    Text("\(Int((preferences.anchor.fraction * 100).rounded()))%")
+                        .font(FuJianTypography.monoFont(12))
+                        .foregroundStyle(palette.sealRed)
+                }
+
+                ShanshuiBrushSlider(
+                    value: Binding(
+                        get: { Double(preferences.anchor.fraction) },
+                        set: { preferences.setEdgeFraction(CGFloat($0)) }
+                    ),
+                    range: 0.10...0.90,
+                    step: 0.01,
+                    palette: palette
+                )
+
+                HStack(spacing: 8) {
+                    ForEach([(0.22, "22% 偏前"), (0.50, "50% 正中"), (0.78, "78% 偏后")], id: \.0) { val, label in
+                        let near = abs(Double(preferences.anchor.fraction) - val) < 0.02
+                        Button(label) {
+                            preferences.setEdgeFraction(CGFloat(val))
+                        }
+                        .buttonStyle(.plain)
+                        .font(FuJianTypography.bodyFont(11, mode: fontMode, weight: near ? .semibold : .regular))
+                        .foregroundStyle(near ? palette.inkJiao : palette.inkDan)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 3.5)
+                        .background(
+                            RoundedRectangle(cornerRadius: 4.5, style: .continuous)
+                                .fill(near ? palette.seamBg : palette.inkWash)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 4.5, style: .continuous)
+                                .strokeBorder(near ? palette.boardBorder : Color.clear, lineWidth: 0.8)
+                        )
+                    }
+                    Spacer()
+                    Button("重置回左缘正中", action: onResetPosition)
+                        .buttonStyle(.plain)
+                        .font(FuJianTypography.bodyFont(11.2, mode: fontMode, weight: .medium))
+                        .foregroundStyle(palette.sealRed)
+                }
+            }
+
+            WusilanRule(palette: palette)
+
+            folioSwitchRow(
+                title: "锁定贴边位置",
+                subtitle: "开启后滑过或误按微签不再触发拖拽换边，方位仅由此页调控",
+                isOn: $preferences.isPositionLocked
+            )
+
+            WusilanRule(palette: palette)
+
+            VStack(alignment: .leading, spacing: 9) {
+                Text("多显示器归属策略")
+                    .font(FuJianTypography.titleFont(13, mode: fontMode))
+                    .foregroundStyle(palette.inkJiao)
+
+                HStack(spacing: 8) {
+                    ForEach(ScreenStrategy.allCases, id: \.self) { item in
+                        xuanSegmentChip(
+                            title: item.title,
+                            selected: preferences.screenStrategy == item,
+                            expand: true
+                        ) {
+                            preferences.screenStrategy = item
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - 2. 贴边唤出
+
+    private var seamFolio: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            chapterHeading(
+                "贴边微签形态与单笺抽展",
+                subtitle: "静默齐整贴靠屏缘；悬停哪一枚，仅单独抽出该张水墨便笺"
+            )
+
+            VStack(alignment: .leading, spacing: 10) {
+                Text("贴边收起形态")
+                    .font(FuJianTypography.titleFont(13, mode: fontMode))
+                    .foregroundStyle(palette.inkJiao)
+
+                HStack(spacing: 10) {
+                    edgeFormCard(
+                        mode: .capsuleToTabs,
+                        shortTitle: "宣纸微签",
+                        desc: "22pt 等宽二字微签\n悬停单签独展便笺"
+                    )
+                    edgeFormCard(
+                        mode: .bookmarkTabs,
+                        shortTitle: "极简墨节",
+                        desc: "10pt 矿物设色窄条\n极致隐形悬停单展"
+                    )
+                    edgeFormCard(
+                        mode: .inkBadges,
+                        shortTitle: "分类墨章",
+                        desc: "按卷宗露单字方印\n点击即开对应分卷"
+                    )
+                }
+            }
+
+            if preferences.seamDisplayMode != .inkBadges {
+                WusilanRule(palette: palette)
+
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("边缘显露微签上限")
                             .font(FuJianTypography.titleFont(13, mode: fontMode))
                             .foregroundStyle(palette.inkJiao)
-                        Spacer()
-                        HStack(spacing: 6) {
-                            ForEach(EdgeSide.allCases, id: \.self) { side in
-                                choiceChip(
-                                    title: side.displayName,
-                                    selected: preferences.anchor.edge == side
-                                ) {
-                                    preferences.setEdgeSide(side)
-                                }
+                        Text("超出此数量的活跃便笺自动折叠为底部 +N 微章")
+                            .font(FuJianTypography.bodyFont(11, mode: fontMode))
+                            .foregroundStyle(palette.inkDan)
+                    }
+                    Spacer()
+                    ShanshuiCounterStepper(
+                        value: $preferences.slipMaxCount,
+                        range: SeamSizing.slipCountRange,
+                        unit: "枚",
+                        palette: palette,
+                        fontMode: fontMode
+                    )
+                }
+            }
+
+            WusilanRule(palette: palette)
+
+            VStack(alignment: .leading, spacing: 10) {
+                Text("悬停与唤出规制")
+                    .font(FuJianTypography.titleFont(13, mode: fontMode))
+                    .foregroundStyle(palette.inkJiao)
+
+                HStack(spacing: 8) {
+                    ForEach(EdgeTriggerMode.allCases, id: \.self) { mode in
+                        let concise: String = {
+                            switch mode {
+                            case .peekTabsClickBoard: return "悬停即展单笺"
+                            case .hoverAndClick: return "驻留延迟单展"
+                            case .hotkeyOnly: return "仅快捷键唤出"
                             }
+                        }()
+                        xuanSegmentChip(
+                            title: concise,
+                            selected: preferences.triggerMode == mode,
+                            expand: true
+                        ) {
+                            preferences.triggerMode = mode
                         }
                     }
+                }
 
-                    Divider().overlay(palette.wusilanLine)
-
+                if preferences.triggerMode == .hoverAndClick {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack {
-                            Text(preferences.anchor.edge.isVertical ? "垂直偏移位置（靠下 ↔ 靠上）" : "水平偏移位置（靠左 ↔ 靠右）")
-                                .font(FuJianTypography.bodyFont(12, mode: fontMode))
-                                .foregroundStyle(palette.inkNong)
+                            Text("单笺悬停驻留延迟（防止光标划过边缘误弹）")
+                                .font(FuJianTypography.bodyFont(11.5, mode: fontMode))
+                                .foregroundStyle(palette.inkDan)
                             Spacer()
-                            Text("\(Int((preferences.anchor.fraction * 100).rounded()))%")
+                            Text("\(preferences.hoverOpenDelayMs) ms")
                                 .font(FuJianTypography.monoFont(11.5))
-                                .foregroundStyle(palette.inkDan)
-                        }
-                        Slider(
-                            value: Binding(
-                                get: { Double(preferences.anchor.fraction) },
-                                set: { preferences.setEdgeFraction(CGFloat($0)) }
-                            ),
-                            in: 0.10...0.90
-                        )
-                        .tint(palette.sealRed)
-
-                        HStack(spacing: 8) {
-                            ForEach([(0.22, "靠前 22%"), (0.50, "正中 50%"), (0.78, "靠后 78%")], id: \.0) { val, label in
-                                Button(label) {
-                                    preferences.setEdgeFraction(CGFloat(val))
-                                }
-                                .buttonStyle(.plain)
-                                .font(FuJianTypography.bodyFont(11, mode: fontMode))
-                                .foregroundStyle(palette.inkDan)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 3)
-                                .background(RoundedRectangle(cornerRadius: 4).fill(palette.inkWash))
-                            }
-                            Spacer()
-                            Button("重置回左缘正中", action: onResetPosition)
-                                .buttonStyle(.plain)
-                                .font(FuJianTypography.bodyFont(11, mode: fontMode))
                                 .foregroundStyle(palette.sealRed)
                         }
+                        ShanshuiBrushSlider(
+                            value: Binding(
+                                get: { Double(preferences.hoverOpenDelayMs) },
+                                set: { preferences.hoverOpenDelayMs = Int($0.rounded()) }
+                            ),
+                            range: 60...800,
+                            step: 20,
+                            palette: palette
+                        )
                     }
+                    .padding(.top, 4)
                 }
             }
 
-            settingCard {
-                VStack(alignment: .leading, spacing: 12) {
-                    Toggle(isOn: $preferences.isPositionLocked) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("锁定贴边位置（防止鼠标误拖拽换边）")
-                                .font(FuJianTypography.titleFont(12.8, mode: fontMode))
-                                .foregroundStyle(palette.inkJiao)
-                            Text("开启后点击或划过题签不再触发拖拽位移，位置仅由上方规制控制")
-                                .font(FuJianTypography.bodyFont(11, mode: fontMode))
-                                .foregroundStyle(palette.inkDan)
-                        }
-                    }
-                    .toggleStyle(.switch)
+            WusilanRule(palette: palette)
 
-                    Divider().overlay(palette.wusilanLine)
-
-                    HStack {
-                        Text("多显示器归属策略")
-                            .font(FuJianTypography.titleFont(12.8, mode: fontMode))
-                            .foregroundStyle(palette.inkJiao)
-                        Spacer()
-                        Picker("", selection: $preferences.screenStrategy) {
-                            ForEach(ScreenStrategy.allCases, id: \.self) { item in
-                                Text(item.title).tag(item)
-                            }
-                        }
-                        .labelsHidden()
-                        .frame(width: 190)
-                    }
-                }
-            }
+            folioSwitchRow(
+                title: "全屏应用激活时自动隐匿",
+                subtitle: "观影、演示或进入 macOS 全屏空间时暂隐边缘微签，退出全屏自动复现",
+                isOn: $preferences.hideInFullscreenApps
+            )
         }
     }
 
-    // MARK: - 2. 题签与触发
+    private func edgeFormCard(mode: SeamDisplayMode, shortTitle: String, desc: String) -> some View {
+        let selected = preferences.seamDisplayMode == mode
+        return Button {
+            preferences.seamDisplayMode = mode
+        } label: {
+            VStack(alignment: .leading, spacing: 9) {
+                HStack {
+                    EdgeFormDiagramIcon(mode: mode, palette: palette, isSelected: selected)
+                    Spacer()
+                    if selected {
+                        RoundedRectangle(cornerRadius: 2, style: .continuous)
+                            .fill(palette.sealRed)
+                            .frame(width: 7, height: 7)
+                    }
+                }
 
-    private var seamSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            sectionHeader("贴边题签形态与防误触", subtitle: "收在屏幕边缘亦可速览重点待办，告别单调光条造成的信息盲区")
-
-            settingCard {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("贴边收起时形态")
-                        .font(FuJianTypography.titleFont(13, mode: fontMode))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(shortTitle)
+                        .font(FuJianTypography.titleFont(13, mode: fontMode, weight: .bold))
                         .foregroundStyle(palette.inkJiao)
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        ForEach(SeamDisplayMode.allCases, id: \.self) { mode in
-                            choiceChip(
-                                title: mode.title,
-                                selected: preferences.seamDisplayMode == mode
-                            ) {
-                                preferences.seamDisplayMode = mode
-                            }
-                        }
-                    }
-
-                    if preferences.seamDisplayMode != .inkBadges {
-                        Divider().overlay(palette.wusilanLine)
-                        HStack {
-                            Text("边缘最多显露微签数量（超出折叠为 +N）")
-                                .font(FuJianTypography.bodyFont(12, mode: fontMode))
-                                .foregroundStyle(palette.inkNong)
-                            Spacer()
-                            Stepper(
-                                "\(preferences.slipMaxCount) 枚",
-                                value: $preferences.slipMaxCount,
-                                in: SeamSizing.slipCountRange
-                            )
-                            .font(FuJianTypography.monoFont(12))
-                        }
-                    }
+                    Text(desc)
+                        .font(FuJianTypography.bodyFont(10.5, mode: fontMode))
+                        .foregroundStyle(palette.inkDan)
+                        .lineSpacing(1.5)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
-
-            settingCard {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack {
-                        Text("笺匣唤出方式")
-                            .font(FuJianTypography.titleFont(12.8, mode: fontMode))
-                            .foregroundStyle(palette.inkJiao)
-                        Spacer()
-                        Picker("", selection: $preferences.triggerMode) {
-                            ForEach(EdgeTriggerMode.allCases, id: \.self) { mode in
-                                Text(mode.title).tag(mode)
-                            }
-                        }
-                        .labelsHidden()
-                        .frame(width: 228)
-                    }
-
-                    if preferences.triggerMode == .hoverAndClick {
-                        Divider().overlay(palette.wusilanLine)
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack {
-                                Text("单笺悬停展开防误触延迟")
-                                    .font(FuJianTypography.bodyFont(12, mode: fontMode))
-                                    .foregroundStyle(palette.inkNong)
-                                Spacer()
-                                Text("\(preferences.hoverOpenDelayMs) ms")
-                                    .font(FuJianTypography.monoFont(11.5))
-                                    .foregroundStyle(palette.inkDan)
-                            }
-                            Slider(
-                                value: Binding(
-                                    get: { Double(preferences.hoverOpenDelayMs) },
-                                    set: { preferences.hoverOpenDelayMs = Int($0.rounded()) }
-                                ),
-                                in: 60...800,
-                                step: 20
-                            )
-                            .tint(palette.sealRed)
-                        }
-                    }
-
-                    Divider().overlay(palette.wusilanLine)
-
-                    Toggle(isOn: $preferences.hideInFullscreenApps) {
-                        Text("全屏观影或演示应用激活时自动隐匿贴边")
-                            .font(FuJianTypography.bodyFont(12, mode: fontMode))
-                            .foregroundStyle(palette.inkJiao)
-                    }
-                    .toggleStyle(.switch)
-                }
-            }
+            .padding(11)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 8.5, style: .continuous)
+                    .fill(selected ? palette.seamBg : palette.inkWash.opacity(0.65))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 8.5, style: .continuous)
+                    .strokeBorder(
+                        selected ? palette.sealRed : palette.boardBorder,
+                        lineWidth: selected ? 1.25 : 0.8
+                    )
+            )
         }
+        .buttonStyle(.plain)
     }
 
-    // MARK: - 3. 水墨与字体
+    // MARK: - 3. 画境字格
 
-    private var shanshuiSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            sectionHeader("水墨山水画境与排版", subtitle: "生宣为底，墨分五色，西泠一点朱砂；原生高清字库绝不残破抽风")
+    private var shanshuiFolio: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            chapterHeading(
+                "水墨山水画境与字格",
+                subtitle: "生宣为底，墨分五色，西泠一点朱砂；原生高清字库清朗如刻"
+            )
 
-            settingCard {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("山水画境主题")
-                        .font(FuJianTypography.titleFont(13, mode: fontMode))
-                        .foregroundStyle(palette.inkJiao)
-                    HStack(spacing: 6) {
-                        ForEach(ShanshuiThemeMode.allCases, id: \.self) { item in
-                            choiceChip(title: item.title, selected: preferences.themeMode == item) {
-                                preferences.themeMode = item
-                            }
-                        }
-                    }
+            VStack(alignment: .leading, spacing: 10) {
+                Text("山水画境设色")
+                    .font(FuJianTypography.titleFont(13, mode: fontMode))
+                    .foregroundStyle(palette.inkJiao)
 
-                    Divider().overlay(palette.wusilanLine)
-
-                    Text("笺匣远山水墨浓淡")
-                        .font(FuJianTypography.titleFont(13, mode: fontMode))
-                        .foregroundStyle(palette.inkJiao)
-                    HStack(spacing: 6) {
-                        ForEach(ShanshuiMountainDensity.allCases, id: \.self) { item in
-                            choiceChip(title: item.title, selected: preferences.mountainDensity == item) {
-                                preferences.mountainDensity = item
-                            }
+                LazyVGrid(
+                    columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
+                    spacing: 10
+                ) {
+                    ForEach(ShanshuiThemeMode.allCases, id: \.self) { item in
+                        ThemeSwatchCard(
+                            mode: item,
+                            selected: preferences.themeMode == item,
+                            activePalette: palette,
+                            fontMode: fontMode
+                        ) {
+                            preferences.themeMode = item
                         }
                     }
                 }
             }
 
-            settingCard {
-                VStack(alignment: .leading, spacing: 12) {
+            WusilanRule(palette: palette)
+
+            HStack {
+                Text("背景远山水墨浓淡")
+                    .font(FuJianTypography.titleFont(13, mode: fontMode))
+                    .foregroundStyle(palette.inkJiao)
+                Spacer()
+                HStack(spacing: 6) {
+                    ForEach(ShanshuiMountainDensity.allCases, id: \.self) { item in
+                        xuanSegmentChip(
+                            title: item.title,
+                            selected: preferences.mountainDensity == item
+                        ) {
+                            preferences.mountainDensity = item
+                        }
+                    }
+                }
+            }
+
+            WusilanRule(palette: palette)
+
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
                     Text("字体排版风骨")
                         .font(FuJianTypography.titleFont(13, mode: fontMode))
                         .foregroundStyle(palette.inkJiao)
-                    HStack(spacing: 6) {
-                        ForEach(TypographyMode.allCases, id: \.self) { item in
-                            choiceChip(title: item.title, selected: preferences.typographyMode == item) {
-                                preferences.typographyMode = item
+                    Spacer()
+                    HStack(spacing: 5) {
+                        ForEach(NoteFontSize.allCases, id: \.self) { sizeItem in
+                            xuanSegmentChip(
+                                title: sizeItem.title,
+                                selected: preferences.noteFontSize == sizeItem
+                            ) {
+                                preferences.noteFontSize = sizeItem
                             }
                         }
                     }
+                }
 
-                    Divider().overlay(palette.wusilanLine)
-
-                    HStack {
-                        Text("卡片与预览字号")
-                            .font(FuJianTypography.bodyFont(12.5, mode: fontMode))
-                            .foregroundStyle(palette.inkNong)
-                        Spacer()
-                        HStack(spacing: 6) {
-                            ForEach(NoteFontSize.allCases, id: \.self) { item in
-                                choiceChip(title: item.title, selected: preferences.noteFontSize == item) {
-                                    preferences.noteFontSize = item
-                                }
+                HStack(spacing: 8) {
+                    ForEach(TypographyMode.allCases, id: \.self) { modeItem in
+                        let selected = preferences.typographyMode == modeItem
+                        Button {
+                            preferences.typographyMode = modeItem
+                        } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("溪山行旅")
+                                    .font(FuJianTypography.titleFont(14.5, mode: modeItem, weight: .bold))
+                                    .foregroundStyle(palette.inkJiao)
+                                Text(modeItem.title)
+                                    .font(FuJianTypography.bodyFont(10.5, mode: modeItem))
+                                    .foregroundStyle(selected ? palette.sealRed : palette.inkDan)
                             }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 8)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(
+                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                    .fill(selected ? palette.seamBg : palette.inkWash.opacity(0.65))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                    .strokeBorder(
+                                        selected ? palette.sealRed : palette.boardBorder,
+                                        lineWidth: selected ? 1.2 : 0.8
+                                    )
+                            )
                         }
+                        .buttonStyle(.plain)
                     }
-
-                    Divider().overlay(palette.wusilanLine)
-
-                    Toggle(isOn: $preferences.hideCompletedOnBoard) {
-                        Text("在「全卷」与各分类视图中默认隐去已毕便笺")
-                            .font(FuJianTypography.bodyFont(12, mode: fontMode))
-                            .foregroundStyle(palette.inkJiao)
-                    }
-                    .toggleStyle(.switch)
                 }
             }
+
+            WusilanRule(palette: palette)
+
+            folioSwitchRow(
+                title: "总览视图默认隐去「已毕」便笺",
+                subtitle: "在「全卷」与各分卷中仅聚焦在办事项，已完结便笺归入「已毕」专卷",
+                isOn: $preferences.hideCompletedOnBoard
+            )
         }
     }
 
-    // MARK: - 4. 卷宗与热键
+    // MARK: - 4. 卷宗热键（无任何 Agent Skill 冗余项）
 
-    private var groupsAndKeysSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            sectionHeader("分类卷宗、全局热键与 Agent Skill", subtitle: "自定分类卷宗排序与全局唤出热键")
+    private var groupsAndKeysFolio: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            chapterHeading(
+                "分类卷宗与全局热键",
+                subtitle: "整饬分类卷宗名录与矿物设色，定制随手呼召的全局快捷键"
+            )
 
-            settingCard {
-                VStack(alignment: .leading, spacing: 9) {
-                    Text("分类卷宗管理（无标签便笺自动归入「拾遗」）")
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text("分类卷宗名录")
                         .font(FuJianTypography.titleFont(13, mode: fontMode))
                         .foregroundStyle(palette.inkJiao)
+                    Spacer()
+                    Text("未指定分类的随手记自动归入「拾遗」")
+                        .font(FuJianTypography.bodyFont(10.8, mode: fontMode))
+                        .foregroundStyle(palette.inkDan)
+                }
 
-                    ForEach(store.orderedGroups) { grp in
-                        HStack(spacing: 8) {
-                            Text(grp.sealCharacter)
-                                .font(FuJianTypography.sealFont(11.5))
-                                .frame(width: 22, height: 22)
-                                .background(RoundedRectangle(cornerRadius: 4).fill(palette.inkWash))
-                                .foregroundStyle(palette.inkJiao)
-
-                            Text(grp.name)
-                                .font(FuJianTypography.bodyFont(12.5, mode: fontMode, weight: .medium))
-                                .foregroundStyle(palette.inkJiao)
-
-                            Text(grp.defaultColor.displayName)
-                                .font(FuJianTypography.bodyFont(10.5, mode: fontMode))
-                                .foregroundStyle(palette.inkDan)
-
-                            Spacer()
-
-                            Button {
-                                store.moveGroup(id: grp.id, offset: -1)
-                            } label: {
-                                Image(systemName: "arrow.up").font(.system(size: 10))
-                            }
-                            .buttonStyle(.plain)
-
-                            Button {
-                                store.moveGroup(id: grp.id, offset: 1)
-                            } label: {
-                                Image(systemName: "arrow.down").font(.system(size: 10))
-                            }
-                            .buttonStyle(.plain)
-
-                            if !grp.isSystemInbox && grp.id != TagGroup.inboxID {
-                                Button {
-                                    store.deleteGroup(id: grp.id)
-                                } label: {
-                                    Image(systemName: "trash")
-                                        .font(.system(size: 10.5))
-                                        .foregroundStyle(palette.sealRed)
-                                }
-                                .buttonStyle(.plain)
-                            } else {
-                                Text("默认卷")
-                                    .font(FuJianTypography.bodyFont(10, mode: fontMode))
-                                    .foregroundStyle(palette.inkQing)
-                            }
+                VStack(spacing: 0) {
+                    ForEach(Array(store.orderedGroups.enumerated()), id: \.element.id) { index, grp in
+                        groupLedgerRow(grp, isFirst: index == 0, isLast: index == store.orderedGroups.count - 1)
+                        if index < store.orderedGroups.count - 1 {
+                            Rectangle()
+                                .fill(palette.wusilanLine)
+                                .frame(height: 0.7)
                         }
-                        .padding(.vertical, 3)
-                    }
-
-                    Divider().overlay(palette.wusilanLine)
-
-                    HStack(spacing: 8) {
-                        TextField("新卷宗名", text: $newGroupName)
-                            .textFieldStyle(.roundedBorder)
-                            .frame(width: 120)
-                        TextField("单字印", text: $newGroupSeal)
-                            .textFieldStyle(.roundedBorder)
-                            .frame(width: 60)
-                        Picker("", selection: $newGroupColor) {
-                            ForEach(NoteColor.allCases, id: \.self) { c in
-                                Text(c.displayName).tag(c)
-                            }
-                        }
-                        .labelsHidden()
-                        .frame(width: 100)
-
-                        Button("新增卷宗") {
-                            store.addGroup(name: newGroupName, sealCharacter: newGroupSeal, defaultColor: newGroupColor)
-                            newGroupName = ""
-                            newGroupSeal = ""
-                        }
-                        .disabled(newGroupName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
                 }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 4)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(palette.seamBg.opacity(0.72))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(palette.boardBorder, lineWidth: 0.85)
+                )
+
+                newGroupComposerBar
             }
 
-            settingCard {
-                VStack(alignment: .leading, spacing: 10) {
-                    hotKeyRow(
-                        title: "研墨题新笺快捷键",
-                        binding: preferences.newNoteHotKey,
-                        isRecording: recordingTarget == .newNote,
-                        onRecord: { startRecording(.newNote) },
-                        onReset: { preferences.newNoteHotKey = .defaultNewNote }
-                    )
+            WusilanRule(palette: palette)
 
-                    Divider().overlay(palette.wusilanLine)
+            VStack(alignment: .leading, spacing: 11) {
+                Text("全局呼召热键")
+                    .font(FuJianTypography.titleFont(13, mode: fontMode))
+                    .foregroundStyle(palette.inkJiao)
 
-                    hotKeyRow(
-                        title: "展卷 / 收卷快捷键",
-                        binding: preferences.toggleBoardHotKey,
-                        isRecording: recordingTarget == .toggleBoard,
-                        onRecord: { startRecording(.toggleBoard) },
-                        onReset: { preferences.toggleBoardHotKey = .defaultToggleBoard }
-                    )
+                hotKeyRow(
+                    title: "研墨题新笺",
+                    subtitle: "在任意应用中即刻唤出宣纸题笺窗",
+                    binding: preferences.newNoteHotKey,
+                    isRecording: recordingTarget == .newNote,
+                    onRecord: { startRecording(.newNote) },
+                    onReset: { preferences.newNoteHotKey = .defaultNewNote }
+                )
 
-                    Divider().overlay(palette.wusilanLine)
+                hotKeyRow(
+                    title: "展卷 / 收卷",
+                    subtitle: "一键铺开或收拢全局山水笺匣",
+                    binding: preferences.toggleBoardHotKey,
+                    isRecording: recordingTarget == .toggleBoard,
+                    onRecord: { startRecording(.toggleBoard) },
+                    onReset: { preferences.toggleBoardHotKey = .defaultToggleBoard }
+                )
+            }
 
-                    HStack {
-                        Toggle(isOn: Binding(
-                            get: { launchAtLoginEnabled },
-                            set: { newVal in
-                                try? LaunchAtLogin.setEnabled(newVal)
-                                launchAtLoginEnabled = LaunchAtLogin.isRegistered
-                            }
-                        )) {
-                            Text("登录 macOS 时自动启动浮笺")
-                                .font(FuJianTypography.bodyFont(12, mode: fontMode))
-                                .foregroundStyle(palette.inkJiao)
-                        }
-                        .toggleStyle(.switch)
+            WusilanRule(palette: palette)
 
-                        Spacer()
-
-                        Button("安装 Agent Skill…", action: onShowSkillPrompt)
-                            .buttonStyle(.plain)
-                            .font(FuJianTypography.titleFont(11.5, mode: fontMode))
-                            .foregroundStyle(palette.sealRed)
+            folioSwitchRow(
+                title: "登录 macOS 时自动启动浮笺",
+                subtitle: "开机后静默栖于屏幕边缘与顶部菜单栏，随时待命",
+                isOn: Binding(
+                    get: { launchAtLoginEnabled },
+                    set: { newVal in
+                        try? LaunchAtLogin.setEnabled(newVal)
+                        launchAtLoginEnabled = LaunchAtLogin.isRegistered
                     }
-                }
-            }
+                )
+            )
         }
     }
 
-    // MARK: - Reusable Building Blocks
+    private func groupLedgerRow(_ grp: TagGroup, isFirst: Bool, isLast: Bool) -> some View {
+        let wash = palette.cardStyle(for: grp.defaultColor)
+        let activeNotesInGroup = store.activeNotes.filter { store.resolvedGroup(for: $0).id == grp.id }.count
 
-    private func sectionHeader(_ title: String, subtitle: String) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
+        return HStack(spacing: 10) {
+            Text(grp.sealCharacter)
+                .font(FuJianTypography.sealFont(11.5))
+                .frame(width: 23, height: 23)
+                .background(
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .fill(wash.tabFill)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .strokeBorder(wash.border, lineWidth: 0.85)
+                )
+                .foregroundStyle(palette.inkJiao)
+
+            Text(grp.name)
+                .font(FuJianTypography.titleFont(12.8, mode: fontMode, weight: .semibold))
+                .foregroundStyle(palette.inkJiao)
+
+            HStack(spacing: 4) {
+                Circle()
+                    .fill(wash.capsuleColor)
+                    .frame(width: 6.5, height: 6.5)
+                Text(grp.defaultColor.displayName)
+                    .font(FuJianTypography.bodyFont(10.8, mode: fontMode))
+                    .foregroundStyle(palette.inkDan)
+            }
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .fill(palette.inkWash)
+            )
+
+            if activeNotesInGroup > 0 {
+                Text("\(activeNotesInGroup) 笺")
+                    .font(FuJianTypography.monoFont(10.2))
+                    .foregroundStyle(palette.inkQing)
+            }
+
+            Spacer()
+
+            HStack(spacing: 4) {
+                Button {
+                    store.moveGroup(id: grp.id, offset: -1)
+                } label: {
+                    Image(systemName: "chevron.up")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(isFirst ? palette.inkQing.opacity(0.35) : palette.inkDan)
+                        .frame(width: 22, height: 22)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(isFirst)
+
+                Button {
+                    store.moveGroup(id: grp.id, offset: 1)
+                } label: {
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(isLast ? palette.inkQing.opacity(0.35) : palette.inkDan)
+                        .frame(width: 22, height: 22)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(isLast)
+
+                if !grp.isSystemInbox && grp.id != TagGroup.inboxID {
+                    Button {
+                        store.deleteGroup(id: grp.id)
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 9.5, weight: .bold))
+                            .foregroundStyle(palette.sealRed)
+                            .frame(width: 22, height: 22)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("移除此卷（卷内便笺将自动归入拾遗）")
+                } else {
+                    Text("收容卷")
+                        .font(FuJianTypography.bodyFont(10, mode: fontMode))
+                        .foregroundStyle(palette.inkQing)
+                        .frame(width: 36, alignment: .trailing)
+                }
+            }
+        }
+        .padding(.vertical, 7)
+    }
+
+    private var newGroupComposerBar: some View {
+        let canCreate = !newGroupName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+
+        return HStack(spacing: 8) {
+            TextField("新卷宗名（如：读书）", text: $newGroupName)
+                .textFieldStyle(.plain)
+                .font(FuJianTypography.bodyFont(12, mode: fontMode))
+                .foregroundStyle(palette.inkJiao)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5.5)
+                .frame(width: 146)
+                .background(
+                    RoundedRectangle(cornerRadius: 5.5, style: .continuous)
+                        .fill(palette.seamBg)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 5.5, style: .continuous)
+                        .strokeBorder(palette.boardBorder, lineWidth: 0.85)
+                )
+
+            TextField("印字", text: $newGroupSeal)
+                .textFieldStyle(.plain)
+                .font(FuJianTypography.sealFont(12))
+                .foregroundStyle(palette.inkJiao)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 5.5)
+                .frame(width: 50)
+                .background(
+                    RoundedRectangle(cornerRadius: 5.5, style: .continuous)
+                        .fill(palette.seamBg)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 5.5, style: .continuous)
+                        .strokeBorder(palette.boardBorder, lineWidth: 0.85)
+                )
+
+            HStack(spacing: 6) {
+                ForEach(NoteColor.allCases, id: \.self) { colorItem in
+                    let wash = palette.cardStyle(for: colorItem)
+                    let active = newGroupColor == colorItem
+                    Button {
+                        newGroupColor = colorItem
+                    } label: {
+                        Circle()
+                            .fill(wash.capsuleColor)
+                            .frame(width: 15, height: 15)
+                            .overlay(
+                                Circle()
+                                    .strokeBorder(
+                                        active ? palette.sealRed : palette.boardBorder,
+                                        lineWidth: active ? 2 : 0.8
+                                    )
+                                    .padding(-2)
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .help(colorItem.displayName)
+                }
+            }
+            .padding(.horizontal, 6)
+
+            Spacer(minLength: 4)
+
+            Button {
+                store.addGroup(name: newGroupName, sealCharacter: newGroupSeal, defaultColor: newGroupColor)
+                newGroupName = ""
+                newGroupSeal = ""
+            } label: {
+                Text("＋ 添设新卷")
+                    .font(FuJianTypography.titleFont(11.8, mode: fontMode, weight: .bold))
+                    .foregroundStyle(canCreate ? Color(hex: 0xF7F6F1) : palette.inkQing)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(
+                        RoundedRectangle(cornerRadius: 5.5, style: .continuous)
+                            .fill(canCreate ? palette.sealRed : palette.inkWash)
+                    )
+            }
+            .buttonStyle(.plain)
+            .disabled(!canCreate)
+        }
+    }
+
+    // MARK: - Editorial Primitives
+
+    private func chapterHeading(_ title: String, subtitle: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
             Text(title)
-                .font(FuJianTypography.titleFont(17, mode: fontMode))
+                .font(FuJianTypography.titleFont(18, mode: fontMode, weight: .bold))
                 .foregroundStyle(palette.inkJiao)
             Text(subtitle)
-                .font(FuJianTypography.bodyFont(11.5, mode: fontMode))
+                .font(FuJianTypography.bodyFont(11.8, mode: fontMode))
                 .foregroundStyle(palette.inkDan)
         }
     }
 
-    private func settingCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        content()
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(palette.inkWash)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .strokeBorder(palette.boardBorder, lineWidth: 0.85)
-            )
+    private func folioSwitchRow(title: String, subtitle: String, isOn: Binding<Bool>) -> some View {
+        HStack(alignment: .center, spacing: 14) {
+            VStack(alignment: .leading, spacing: 2.5) {
+                Text(title)
+                    .font(FuJianTypography.titleFont(13, mode: fontMode))
+                    .foregroundStyle(palette.inkJiao)
+                Text(subtitle)
+                    .font(FuJianTypography.bodyFont(11.2, mode: fontMode))
+                    .foregroundStyle(palette.inkDan)
+            }
+            Spacer()
+            ShanshuiInkSwitch(isOn: isOn, palette: palette)
+        }
     }
 
-    private func choiceChip(title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+    private func xuanSegmentChip(
+        title: String,
+        selected: Bool,
+        expand: Bool = false,
+        action: @escaping () -> Void
+    ) -> some View {
         Button(action: action) {
             Text(title)
-                .font(FuJianTypography.bodyFont(11.5, mode: fontMode, weight: selected ? .semibold : .regular))
+                .font(FuJianTypography.bodyFont(11.6, mode: fontMode, weight: selected ? .semibold : .regular))
                 .foregroundStyle(selected ? palette.pillActiveText : palette.inkJiao)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 5.5)
+                .frame(maxWidth: expand ? .infinity : nil)
                 .background(
                     RoundedRectangle(cornerRadius: 5.5, style: .continuous)
                         .fill(selected ? palette.pillActiveBg : palette.seamBg)
@@ -608,28 +926,39 @@ struct SettingsView: View {
 
     private func hotKeyRow(
         title: String,
+        subtitle: String,
         binding: HotKeyBinding,
         isRecording: Bool,
         onRecord: @escaping () -> Void,
         onReset: @escaping () -> Void
     ) -> some View {
-        HStack {
-            Text(title)
-                .font(FuJianTypography.bodyFont(12.2, mode: fontMode))
-                .foregroundStyle(palette.inkNong)
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(FuJianTypography.titleFont(12.6, mode: fontMode, weight: .semibold))
+                    .foregroundStyle(palette.inkJiao)
+                Text(subtitle)
+                    .font(FuJianTypography.bodyFont(10.8, mode: fontMode))
+                    .foregroundStyle(palette.inkDan)
+            }
+
             Spacer()
+
             Button(action: onRecord) {
-                Text(isRecording ? "请按下组合键…" : binding.label)
+                Text(isRecording ? "请按下新组合键…" : binding.label)
                     .font(FuJianTypography.monoFont(11.5))
                     .foregroundStyle(isRecording ? palette.sealRed : palette.inkJiao)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 5)
                     .background(
-                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                        RoundedRectangle(cornerRadius: 5.5, style: .continuous)
                             .fill(palette.seamBg)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                    .strokeBorder(isRecording ? palette.sealRed : palette.boardBorder, lineWidth: 0.9)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 5.5, style: .continuous)
+                            .strokeBorder(
+                                isRecording ? palette.sealRed : palette.boardBorder,
+                                lineWidth: isRecording ? 1.2 : 0.9
                             )
                     )
             }

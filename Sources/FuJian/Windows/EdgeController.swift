@@ -11,7 +11,6 @@ final class EdgeController: NSObject {
     let editor = NoteEditorController()
     let settings = SettingsWindowController()
     let boardViewState = BoardViewState()
-    var onShowSkillPrompt: () -> Void = {}
 
     private var currentScreen: NSScreen
     private var seamPanel: NSPanel!
@@ -129,8 +128,7 @@ final class EdgeController: NSObject {
             store: store,
             preferences: preferences,
             onResetPosition: { [weak self] in self?.resetPosition() },
-            onRevealStorage: { [weak self] in self?.revealNotesFile() },
-            onShowSkillPrompt: { [weak self] in self?.onShowSkillPrompt() }
+            onRevealStorage: { [weak self] in self?.revealNotesFile() }
         )
     }
 

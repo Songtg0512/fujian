@@ -72,20 +72,10 @@ final class FuJianTests: XCTestCase {
         XCTAssertGreaterThan(firstFont!.pointSize, bodyFont!.pointSize)
     }
 
-    func testStatusMenuExposesPreferencesThemesAndSkillPrompt() throws {
-        _ = NSApplication.shared
-        let delegate = AppDelegate()
-        let menu = delegate.buildStatusMenu()
-        let titles = menu.items.filter { !$0.isSeparatorItem }.map(\.title)
-        XCTAssertTrue(titles.contains("研墨题新笺"))
-        XCTAssertTrue(titles.contains("偏好规制…"))
-        XCTAssertTrue(titles.contains("山水画境"))
-        XCTAssertTrue(titles.contains("贴边形态"))
-        XCTAssertTrue(titles.contains("贴靠边缘"))
-
-        let config = SkillConfiguration(appURL: URL(fileURLWithPath: "/Applications/浮笺.app"))
-        let prompt = try config.installationPrompt()
-        XCTAssertTrue(prompt.contains("/Applications/浮笺.app/Contents/MacOS/fujian-cli"))
-        XCTAssertTrue(prompt.contains("/Applications/浮笺.app/Contents/Resources/Skills/fujian/SKILL.md"))
+    func testSettingsFolioAndStatusPopoverExcludeSkillClutter() {
+        let sections = SettingsSection.allCases.map(\.rawValue)
+        XCTAssertEqual(sections, ["屏风方位", "贴边唤出", "画境字格", "卷宗热键"])
+        XCTAssertEqual(Layout.settingsSize, CGSize(width: 760, height: 548))
+        XCTAssertEqual(Layout.statusPopoverSize.width, 340)
     }
 }

@@ -41,9 +41,6 @@ def populate_bundle(app, binaries, resources, commit, dirty):
     icon_file = resources / "AppIcon.icns"
     if icon_file.exists():
         shutil.copy2(icon_file, target_resources / "AppIcon.icns")
-    skill = target_resources / "Skills/fujian"
-    skill.mkdir(parents=True)
-    shutil.copy2(resources / "Skills/fujian/SKILL.md", skill / "SKILL.md")
     info = plistlib.loads((resources / "Info.plist").read_bytes())
     info["FuJianSourceCommit"] = commit
     info["FuJianSourceDirty"] = dirty
