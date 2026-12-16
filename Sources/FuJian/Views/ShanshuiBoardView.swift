@@ -11,6 +11,7 @@ struct BoardActions {
     var deleteNote: (UUID) -> Void = { _ in }
     var newNoteInGroup: (String?) -> Void = { _ in }
     var openSettings: () -> Void = {}
+    var closeBoard: () -> Void = {}
     var clearCompleted: () -> Void = {}
     var cardDragBegan: (UUID) -> Void = { _ in }
     var cardDragMoved: (UUID, CGPoint) -> CardDropTarget = { _, _ in .none }
@@ -116,7 +117,7 @@ struct ShanshuiBoardView: View {
                 sealColor: palette.sealRed
             )
 
-            Text("山水笺匣")
+            Text("山水笺匣 · 全局总览")
                 .font(FuJianTypography.titleFont(15.5, mode: fontMode))
                 .foregroundStyle(palette.inkJiao)
 
@@ -212,6 +213,24 @@ struct ShanshuiBoardView: View {
             }
             .buttonStyle(.plain)
             .help("打开浮笺偏好规制")
+
+            Button(action: actions.closeBoard) {
+                HStack(spacing: 3) {
+                    Text("收卷")
+                        .font(FuJianTypography.titleFont(11.5, mode: fontMode))
+                    Image(systemName: "xmark")
+                        .font(.system(size: 9.5, weight: .bold))
+                }
+                .foregroundStyle(palette.inkDan)
+                .padding(.horizontal, 8.5)
+                .padding(.vertical, 4.5)
+                .background(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(palette.inkWash)
+                )
+            }
+            .buttonStyle(.plain)
+            .help("收起全局笺匣（Esc）")
         }
         .frame(height: BoardMetrics.headerHeight - 6)
     }
@@ -225,7 +244,7 @@ struct ShanshuiBoardView: View {
                     id: TagGroup.allFilterID,
                     seal: "卷",
                     title: "全卷",
-                    count: store.activeNotes.count,
+                    count: preferences.hideCompletedOnBoard ? store.activeNotes.count : store.notes.count,
                     isDropTargetGroup: false
                 )
 
@@ -443,7 +462,7 @@ struct ShanshuiBoardView: View {
                 .buttonStyle(.plain)
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 168)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     // MARK: - Pager

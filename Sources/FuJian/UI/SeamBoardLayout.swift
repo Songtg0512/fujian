@@ -181,23 +181,22 @@ struct ShanshuiBoardSizing {
     let boardSize: CGSize
 
     static func calculate(noteCount: Int, screenSize: CGSize, edge: EdgeSide) -> ShanshuiBoardSizing {
-        let maxUsableW = max(560, screenSize.width * (edge.isVertical ? 0.78 : 0.84))
+        let maxUsableW = max(560, screenSize.width * 0.82)
         let maxCols = max(2, min(3, Int(floor((maxUsableW - BoardMetrics.outerPadding * 2 + BoardMetrics.cardGap) / (BoardMetrics.cardWidth + BoardMetrics.cardGap)))))
-        let columns = noteCount <= 2 ? 2 : maxCols
+        let columns = maxCols
 
-        let maxUsableH = max(360, screenSize.height * (edge.isVertical ? 0.80 : 0.72))
+        let maxUsableH = max(420, screenSize.height * 0.78)
         let chromeH = BoardMetrics.outerPadding * 2 + BoardMetrics.headerHeight + BoardMetrics.tabsHeight + 16
-        let maxRows = max(1, min(3, Int(floor((maxUsableH - chromeH + BoardMetrics.cardGap) / (BoardMetrics.cardHeight + BoardMetrics.cardGap)))))
+        let maxRows = max(2, min(3, Int(floor((maxUsableH - chromeH + BoardMetrics.cardGap) / (BoardMetrics.cardHeight + BoardMetrics.cardGap)))))
 
-        let cardsPerPage = max(2, columns * maxRows)
+        let cardsPerPage = max(4, columns * maxRows)
         let pageCount = max(1, Int(ceil(Double(max(1, noteCount)) / Double(cardsPerPage))))
         let visibleCountOnFirstPage = min(max(1, noteCount), cardsPerPage)
-        let visibleRows = max(1, Int(ceil(Double(visibleCountOnFirstPage) / Double(columns))))
+        let naturalRows = Int(ceil(Double(visibleCountOnFirstPage) / Double(columns)))
+        let visibleRows = max(2, min(maxRows, naturalRows))
 
         let gridWidth = CGFloat(columns) * BoardMetrics.cardWidth + CGFloat(columns - 1) * BoardMetrics.cardGap
-        let gridHeight = noteCount == 0
-            ? 176
-            : (CGFloat(visibleRows) * BoardMetrics.cardHeight + CGFloat(visibleRows - 1) * BoardMetrics.cardGap)
+        let gridHeight = CGFloat(visibleRows) * BoardMetrics.cardHeight + CGFloat(visibleRows - 1) * BoardMetrics.cardGap
 
         let pagerH: CGFloat = pageCount > 1 ? (BoardMetrics.pagerHeight + 8) : 0
         let totalWidth = max(556, ceil(gridWidth + BoardMetrics.outerPadding * 2))

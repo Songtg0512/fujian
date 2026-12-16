@@ -38,6 +38,7 @@ final class EdgeController: NSObject {
     private var globalMouseMonitor: Any?
     private var localMouseMonitor: Any?
     private var globalClickMonitor: Any?
+    private var localClickMonitor: Any?
     private let mouseLocation: () -> CGPoint
     private var dueTimer: Timer?
     private var keyMonitor: Any?
@@ -103,6 +104,10 @@ final class EdgeController: NSObject {
                 self?.handleGlobalOutsideClick()
             }
         }
+        localClickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
+            self?.handleLocalClick(event)
+            return event
+        }
         startTimers()
         applyDebugLaunchOptions()
     }
@@ -143,12 +148,16 @@ final class EdgeController: NSObject {
             ignoreHoverUntilExit = true
             return
         }
+        if let activeScreen = screen(containing: currentMouseLocation()) {
+            currentScreen = activeScreen
+        }
         seamState.hoveredTabIndex = nil
         hideSingleNotePeek(animated: false)
         editor.close(restoreFocus: false)
         cancelClose()
+        boardViewState.selectedFilterID = TagGroup.allFilterID
+        boardViewState.page = 0
         showBoard()
-        boardHeldOpen = boardVisible
     }
 
     func openBoard(selectingFilterID filterID: String) {
@@ -210,6 +219,10 @@ final class EdgeController: NSObject {
         if let globalClickMonitor {
             NSEvent.removeMonitor(globalClickMonitor)
             self.globalClickMonitor = nil
+        }
+        if let localClickMonitor {
+            NSEvent.removeMonitor(localClickMonitor)
+            self.localClickMonitor = nil
         }
         dueTimer?.invalidate()
         dueTimer = nil
@@ -912,6 +925,7 @@ final class EdgeController: NSObject {
             } else {
                 hideSingleNotePeek(animated: false)
                 boardViewState.selectedFilterID = TagGroup.allFilterID
+                boardViewState.page = 0
                 showBoard()
             }
 
@@ -1112,6 +1126,23 @@ final class EdgeController: NSObject {
         }
     }
 
+    private func handleLocalClick(_ event: NSEvent) {
+        guard !shuttingDown, boardVisible, let boardPanel else { return }
+        if let targetWindow = event.window {
+            if targetWindow === boardPanel
+                || targetWindow === seamPanel
+                || targetWindow.parent === boardPanel
+                || (boardPanel.childWindows?.contains(where: { $0 === targetWindow }) == true) {
+                return
+            }
+        }
+        let mouse = currentMouseLocation()
+        if !boardPanel.frame.insetBy(dx: -4, dy: -4).contains(mouse),
+           !seamPanel.frame.insetBy(dx: -4, dy: -4).contains(mouse) {
+            closeBoard(animated: true)
+        }
+    }
+
     private func seamHoverChanged(_ inside: Bool) {
         guard !shuttingDown, !demoMode, !seamState.isDragging else { return }
         seamState.isHovered = inside
@@ -1264,7 +1295,7 @@ final class EdgeController: NSObject {
         let destination = boardFrame(size: size, screen: currentScreen)
         let start = boardStartFrame(destination: destination)
 
-        let panel = PanelFactory.make(frame: start, keyable: false)
+        let panel = PanelFactory.make(frame: start, keyable: true)
         panel.hasShadow = true
         panel.level = .screenSaver
 
@@ -1283,11 +1314,13 @@ final class EdgeController: NSObject {
         panel.contentView = host
         panel.alphaValue = 0
         panel.ignoresMouseEvents = false
+        panel.makeKeyAndOrderFront(nil)
         panel.orderFrontRegardless()
 
         boardPanel = panel
         boardHost = host
         boardVisible = true
+        boardHeldOpen = true
         seamState.isBoardOpen = true
 
         NSAnimationContext.runAnimationGroup { context in
@@ -1381,6 +1414,9 @@ final class EdgeController: NSObject {
             openSettings: { [weak self] in
                 self?.openSettings()
             },
+            closeBoard: { [weak self] in
+                self?.closeBoard(animated: true)
+            },
             clearCompleted: { [weak self] in
                 _ = self?.store.clearCompleted()
             },
@@ -1452,39 +1488,22 @@ final class EdgeController: NSObject {
 
     private func boardFrame(size: CGSize, screen: NSScreen) -> CGRect {
         let usable = screen.visibleFrame
-        let seam = seamPanel.frame
-        let gap: CGFloat = 8
-        var x: CGFloat
-        var y: CGFloat
-
-        switch preferences.anchor.edge {
-        case .left:
-            x = seam.maxX + gap
-            y = seam.midY - size.height / 2
-        case .right:
-            x = seam.minX - gap - size.width
-            y = seam.midY - size.height / 2
-        case .top:
-            x = seam.midX - size.width / 2
-            y = seam.minY - gap - size.height
-        case .bottom:
-            x = seam.midX - size.width / 2
-            y = seam.maxY + gap
-        }
-
-        x = EdgeGeometry.clamp(x, lower: usable.minX + 8, upper: usable.maxX - size.width - 8)
-        y = EdgeGeometry.clamp(y, lower: usable.minY + 8, upper: usable.maxY - size.height - 8)
+        let x = EdgeGeometry.clamp(
+            usable.midX - size.width * 0.5,
+            lower: usable.minX + 12,
+            upper: usable.maxX - size.width - 12
+        )
+        let y = EdgeGeometry.clamp(
+            usable.midY - size.height * 0.5 + 10,
+            lower: usable.minY + 12,
+            upper: usable.maxY - size.height - 12
+        )
         return CGRect(x: x, y: y, width: size.width, height: size.height).integral
     }
 
     private func boardStartFrame(destination: CGRect) -> CGRect {
         var start = destination
-        switch preferences.anchor.edge {
-        case .left: start.origin.x -= 16
-        case .right: start.origin.x += 16
-        case .top: start.origin.y += 14
-        case .bottom: start.origin.y -= 14
-        }
+        start.origin.y -= 12
         return start
     }
 
