@@ -204,24 +204,39 @@ struct EdgeFormDiagramIcon: View {
 
             switch mode {
             case .capsuleToTabs:
+                // Calligraphic tapered vertical brushstrokes + feibai hair-line
                 for idx in 0..<2 {
                     let top = 4 + CGFloat(idx) * 14
-                    let rect = CGRect(x: bezelX - 13, y: top, width: 12.5, height: 11)
-                    let path = Path(roundedRect: rect, cornerSize: CGSize(width: 2.5, height: 2.5))
-                    context.fill(path, with: .color(palette.seamBg))
-                    context.stroke(path, with: .color(idx == 0 ? accent : subInk.opacity(0.75)), lineWidth: 1)
+                    var brush = Path()
+                    brush.move(to: CGPoint(x: bezelX - 5.5, y: top))
+                    brush.addQuadCurve(
+                        to: CGPoint(x: bezelX - 5.5, y: top + 11),
+                        control: CGPoint(x: bezelX - 3.6, y: top + 5.5)
+                    )
+                    brush.addQuadCurve(
+                        to: CGPoint(x: bezelX - 5.5, y: top),
+                        control: CGPoint(x: bezelX - 7.4, y: top + 5.5)
+                    )
+                    context.fill(brush, with: .color(idx == 0 ? accent : subInk))
 
-                    let bar = CGRect(x: bezelX - 3, y: top + 1, width: 2.2, height: 9)
-                    context.fill(Path(bar), with: .color(idx == 0 ? accent : subInk))
+                    var feibai = Path()
+                    feibai.move(to: CGPoint(x: bezelX - 2.6, y: top + 2))
+                    feibai.addLine(to: CGPoint(x: bezelX - 2.6, y: top + 9.5))
+                    context.stroke(
+                        feibai,
+                        with: .color((idx == 0 ? accent : subInk).opacity(0.45)),
+                        style: StrokeStyle(lineWidth: 0.85, dash: [3, 2])
+                    )
                 }
 
             case .bookmarkTabs:
-                for idx in 0..<3 {
-                    let top = 4 + CGFloat(idx) * 9
-                    let rect = CGRect(x: bezelX - 5.5, y: top, width: 5, height: 6.8)
-                    let path = Path(roundedRect: rect, cornerSize: CGSize(width: 1.8, height: 1.8))
-                    context.fill(path, with: .color(idx == 0 ? accent : subInk.opacity(0.75)))
-                }
+                // Upright calligraphic mountain ridge line
+                var ridge = Path()
+                ridge.move(to: CGPoint(x: bezelX - 0.5, y: 4))
+                ridge.addQuadCurve(to: CGPoint(x: bezelX - 9, y: 12), control: CGPoint(x: bezelX - 5, y: 8))
+                ridge.addQuadCurve(to: CGPoint(x: bezelX - 15, y: 21), control: CGPoint(x: bezelX - 10, y: 17))
+                ridge.addQuadCurve(to: CGPoint(x: bezelX - 0.5, y: 28), control: CGPoint(x: bezelX - 8, y: 25))
+                context.stroke(ridge, with: .color(accent), style: StrokeStyle(lineWidth: 1.35, lineCap: .round))
 
             case .inkBadges:
                 for idx in 0..<2 {

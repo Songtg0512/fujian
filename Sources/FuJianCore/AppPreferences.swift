@@ -91,14 +91,14 @@ public enum NoteFontSize: String, Codable, CaseIterable, Sendable {
 }
 
 public enum SeamDisplayMode: String, Codable, CaseIterable, Sendable {
-    case capsuleToTabs // 竹节微签（20pt 二字微签 · 悬停单签独展 · 默认推荐）
-    case bookmarkTabs  // 极简墨节（10pt 设色细条 · 悬停单签独展）
-    case inkBadges     // 分类墨章扣（按卷宗露单字方印）
+    case capsuleToTabs // 枯笔飞白墨锋（16pt 手绘书法浓淡竖墨线 · 悬停单展留白折枝笺 · 默认推荐）
+    case bookmarkTabs  // 立轴层峦墨线（山水勾皴峰峦线条 · 悬停单展）
+    case inkBadges     // 分类墨章（按卷宗露单字方印）
 
     public var title: String {
         switch self {
-        case .capsuleToTabs: return "宣纸微签（二字微签 · 悬停单展）"
-        case .bookmarkTabs: return "极简墨节（窄色条 · 悬停单展）"
+        case .capsuleToTabs: return "枯笔墨锋（书法飞白 · 悬停单展）"
+        case .bookmarkTabs: return "层峦墨线（山水勾皴 · 悬停单展）"
         case .inkBadges: return "分类墨章（按卷宗露单字印）"
         }
     }

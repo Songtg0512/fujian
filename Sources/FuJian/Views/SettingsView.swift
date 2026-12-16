@@ -350,13 +350,13 @@ struct SettingsView: View {
                 HStack(spacing: 10) {
                     edgeFormCard(
                         mode: .capsuleToTabs,
-                        shortTitle: "宣纸微签",
-                        desc: "22pt 等宽二字微签\n悬停单签独展便笺"
+                        shortTitle: "枯笔墨锋",
+                        desc: "18pt 书法飞白竖墨线\n零遮挡悬停展留白诗笺"
                     )
                     edgeFormCard(
                         mode: .bookmarkTabs,
-                        shortTitle: "极简墨节",
-                        desc: "10pt 矿物设色窄条\n极致隐形悬停单展"
+                        shortTitle: "层峦墨线",
+                        desc: "毛笔勾皴正立山峰线\n峰间微刻单字雅宋印"
                     )
                     edgeFormCard(
                         mode: .inkBadges,

@@ -509,54 +509,29 @@ final class EdgeController: NSObject {
         let coord = isVert ? point.y : point.x
 
         switch preferences.seamDisplayMode {
-        case .capsuleToTabs:
+        case .capsuleToTabs, .bookmarkTabs:
+            let mode = preferences.seamDisplayMode
             let count = max(1, seamState.slips.count)
-            let stride = SeamMetrics.itemStride(mode: .capsuleToTabs, isVertical: isVert)
+            let stride = SeamMetrics.itemStride(mode: mode, isVertical: isVert)
             let stackEnd = SeamMetrics.outerPad + SeamMetrics.itemsStackSpan(
-                mode: .capsuleToTabs,
+                mode: mode,
                 count: count,
                 isVertical: isVert
             )
-            if coord <= stackEnd + SeamMetrics.colophonGap * 0.5 {
+            if coord <= stackEnd + SeamMetrics.footerTopGap * 0.5 {
                 let idx = min(max(0, Int(floor((coord - SeamMetrics.outerPad) / stride))), count - 1)
                 return .slip(index: idx)
             }
-            var cursor = stackEnd + SeamMetrics.colophonGap
+            var cursor = stackEnd + SeamMetrics.footerTopGap
             if seamState.overflowCount > 0 {
-                let ovEnd = cursor + SeamMetrics.overflowButtonExtent
+                let ovEnd = cursor + SeamMetrics.sealButtonExtent + SeamMetrics.sealButtonGap * 0.5
                 if coord <= ovEnd {
                     return .overflow
                 }
-                cursor = ovEnd
+                cursor += SeamMetrics.sealButtonExtent + SeamMetrics.sealButtonGap
             }
-            let boardEnd = cursor + SeamMetrics.boardButtonExtent
+            let boardEnd = cursor + SeamMetrics.sealButtonExtent + SeamMetrics.sealButtonGap * 0.5
             if coord <= boardEnd {
-                return .boardToggle
-            }
-            return .newNote
-
-        case .bookmarkTabs:
-            let count = max(1, seamState.slips.count)
-            let stride = SeamMetrics.itemStride(mode: .bookmarkTabs, isVertical: isVert)
-            let stackEnd = SeamMetrics.outerPad + SeamMetrics.itemsStackSpan(
-                mode: .bookmarkTabs,
-                count: count,
-                isVertical: isVert
-            )
-            if coord <= stackEnd + SeamMetrics.slimTickGap * 0.5 {
-                let idx = min(max(0, Int(floor((coord - SeamMetrics.outerPad) / stride))), count - 1)
-                return .slip(index: idx)
-            }
-            var cursor = stackEnd
-            if seamState.overflowCount > 0 {
-                let ovEnd = cursor + SeamMetrics.slimTickGap + 16
-                if coord <= ovEnd + SeamMetrics.slimTickGap * 0.5 {
-                    return .overflow
-                }
-                cursor = ovEnd
-            }
-            let boardEnd = cursor + SeamMetrics.slimTickGap + 18
-            if coord <= boardEnd + SeamMetrics.slimTickGap * 0.5 {
                 return .boardToggle
             }
             return .newNote
@@ -565,7 +540,7 @@ final class EdgeController: NSObject {
             let count = max(1, seamState.badges.count)
             let stride: CGFloat = 30
             let stackEnd = SeamMetrics.outerPad + CGFloat(count) * 26 + CGFloat(count - 1) * 4
-            if coord <= stackEnd + 2 {
+            if coord <= stackEnd + 3 {
                 let idx = min(max(0, Int(floor((coord - SeamMetrics.outerPad) / stride))), count - 1)
                 return .badge(index: idx)
             }
@@ -679,7 +654,7 @@ final class EdgeController: NSObject {
             guard self.peekVisible else { return }
             if !force {
                 let mouse = self.currentMouseLocation()
-                let insidePeek = self.peekPanel?.frame.insetBy(dx: -10, dy: -10).contains(mouse) ?? false
+                let insidePeek = self.peekPanel?.frame.insetBy(dx: -12, dy: -10).contains(mouse) ?? false
                 if self.peekHovered || insidePeek {
                     return
                 }
@@ -779,7 +754,7 @@ final class EdgeController: NSObject {
         let start = peekStartFrame(destination: destination)
         let panel = PanelFactory.make(frame: start, keyable: false)
         panel.hasShadow = true
-        panel.level = .screenSaver
+        panel.level = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue + 1)
 
         let host = FirstMouseHostingView(rootView: makePeekRootView(for: note))
         host.frame = NSRect(origin: .zero, size: SeamMetrics.singlePeekSize)
@@ -843,6 +818,7 @@ final class EdgeController: NSObject {
         let size = SeamMetrics.singlePeekSize
         let usable = screen.visibleFrame
         let seam = seamPanel.frame
+        let gap = SeamMetrics.singlePeekGap
         let isVert = preferences.anchor.edge.isVertical
         let stride = SeamMetrics.itemStride(mode: preferences.seamDisplayMode, isVertical: isVert)
         let extent = SeamMetrics.itemExtent(mode: preferences.seamDisplayMode, isVertical: isVert)
@@ -850,26 +826,28 @@ final class EdgeController: NSObject {
         var x: CGFloat
         var y: CGFloat
 
-        // Flush 0px against the physical screen bezel so the hovered slip itself pulls out as one continuous card!
+        // Strictly separated by 8pt inward from seamPanel: 100% zero overlap!
         switch preferences.anchor.edge {
         case .left:
             let slipCenterY = seam.maxY - SeamMetrics.outerPad - CGFloat(index) * stride - extent / 2
-            x = seam.minX
-            y = EdgeGeometry.clamp(slipCenterY - size.height / 2, lower: usable.minY + 8, upper: usable.maxY - size.height - 8)
+            x = seam.maxX + gap
+            y = slipCenterY - size.height / 2
         case .right:
             let slipCenterY = seam.maxY - SeamMetrics.outerPad - CGFloat(index) * stride - extent / 2
-            x = seam.maxX - size.width
-            y = EdgeGeometry.clamp(slipCenterY - size.height / 2, lower: usable.minY + 8, upper: usable.maxY - size.height - 8)
+            x = seam.minX - gap - size.width
+            y = slipCenterY - size.height / 2
         case .top:
             let slipCenterX = seam.minX + SeamMetrics.outerPad + CGFloat(index) * stride + extent / 2
-            x = EdgeGeometry.clamp(slipCenterX - size.width / 2, lower: usable.minX + 8, upper: usable.maxX - size.width - 8)
-            y = seam.maxY - size.height
+            x = slipCenterX - size.width / 2
+            y = seam.minY - gap - size.height
         case .bottom:
             let slipCenterX = seam.minX + SeamMetrics.outerPad + CGFloat(index) * stride + extent / 2
-            x = EdgeGeometry.clamp(slipCenterX - size.width / 2, lower: usable.minX + 8, upper: usable.maxX - size.width - 8)
-            y = seam.minY
+            x = slipCenterX - size.width / 2
+            y = seam.maxY + gap
         }
 
+        x = EdgeGeometry.clamp(x, lower: usable.minX + 8, upper: usable.maxX - size.width - 8)
+        y = EdgeGeometry.clamp(y, lower: usable.minY + 8, upper: usable.maxY - size.height - 8)
         return CGRect(x: x, y: y, width: size.width, height: size.height).integral
     }
 
@@ -1170,7 +1148,7 @@ final class EdgeController: NSObject {
 
         let insideSeam = seamPanel.frame.insetBy(dx: -5, dy: -5).contains(mouse)
         let insideBoard = boardVisible && (boardPanel?.frame.insetBy(dx: -8, dy: -8).contains(mouse) ?? false)
-        let insidePeek = peekVisible && (peekPanel?.frame.insetBy(dx: -10, dy: -10).contains(mouse) ?? false)
+        let insidePeek = peekVisible && (peekPanel?.frame.insetBy(dx: -12, dy: -10).contains(mouse) ?? false)
 
         if seamState.isHovered != insideSeam {
             seamState.isHovered = insideSeam

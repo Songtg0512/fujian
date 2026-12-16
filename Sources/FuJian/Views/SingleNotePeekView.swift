@@ -1,8 +1,10 @@
 import FuJianCore
 import SwiftUI
 
-/// Single-note Shanshui Xuan-paper slip pulled seamlessly out from 0px of the screen bezel
-/// right over the hovered slip's slot, while all other slips stay quietly tucked at the edge.
+/// Scheme C「留白折枝诗笺」:
+/// Pure raw-Xuan blank-space poem slip floating 8pt inward from the hovered calligraphic brush stroke
+/// (100% zero overlap!), featuring a tapered top broken-ink wash, boxless Songti category rubric,
+/// tilted Xiling carved Cinnabar completion seal, and distant misty mountains with a solitary skiff.
 struct SingleNotePeekView: View {
     let note: StickyNote
     let group: TagGroup
@@ -15,138 +17,179 @@ struct SingleNotePeekView: View {
     let onOpenEditor: () -> Void
     let onToggleComplete: () -> Void
 
-    private var flushShape: UnevenRoundedRectangle {
-        let r: CGFloat = 11
-        switch edge {
-        case .left:
-            return UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: 0, bottomTrailingRadius: r, topTrailingRadius: r, style: .continuous)
-        case .right:
-            return UnevenRoundedRectangle(topLeadingRadius: r, bottomLeadingRadius: r, bottomTrailingRadius: 0, topTrailingRadius: 0, style: .continuous)
-        case .top:
-            return UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: r, bottomTrailingRadius: r, topTrailingRadius: 0, style: .continuous)
-        case .bottom:
-            return UnevenRoundedRectangle(topLeadingRadius: r, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: r, style: .continuous)
-        }
-    }
-
     var body: some View {
         let wash = palette.cardStyle(for: note.color)
+        let pigment = note.isOverdue ? palette.sealRed : wash.capsuleColor
         let bodyCopy = note.cardBodyText
+        let paperBg = palette.isDark ? Color(hex: 0x181E21) : Color(hex: 0xFCFBF8)
+        let cardShape = RoundedRectangle(cornerRadius: 11, style: .continuous)
 
         ZStack(alignment: .topLeading) {
-            LinearGradient(
-                colors: [wash.background, wash.tabFill.opacity(0.65)],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
+            paperBg
 
-            ShanshuiMountainBackdrop(
-                inkColor: palette.mountainInk,
-                density: mountainDensity == .plain ? .plain : .layered
-            )
+            // Bottom distant two-layer misty mountains + solitary skiff (远山寒江扁舟留白水墨底)
+            if mountainDensity != .plain {
+                poemSlipShanshuiFooter(pigment: pigment)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            }
 
             VStack(alignment: .leading, spacing: 0) {
-                InkBrushTopBar(
-                    startColor: note.isOverdue ? palette.sealRed : wash.brushStart,
-                    midColor: note.isOverdue ? palette.sealRed.opacity(0.45) : wash.brushMid,
-                    height: 3.2
+                // Top tapered broken-ink brushstroke (顶部一抹破墨渐变)
+                LinearGradient(
+                    stops: [
+                        .init(color: pigment, location: 0.0),
+                        .init(color: pigment.opacity(0.42), location: 0.52),
+                        .init(color: pigment.opacity(0.0), location: 0.90)
+                    ],
+                    startPoint: .leading,
+                    endPoint: .trailing
                 )
+                .frame(height: 3.4)
 
-                VStack(alignment: .leading, spacing: 5) {
-                    HStack(spacing: 5) {
-                        if note.isPinned {
-                            Text("镇纸")
-                                .font(FuJianTypography.titleFont(9.5, mode: fontMode))
-                                .foregroundStyle(palette.inkNong)
-                                .padding(.horizontal, 5)
-                                .padding(.vertical, 1.5)
-                                .background(RoundedRectangle(cornerRadius: 3).fill(palette.inkWash))
-                        }
+                VStack(alignment: .leading, spacing: 6) {
+                    // Header: Boxless Songti rubric + Title on left, Tilted Xiling Carved Cinnabar Seal on right
+                    HStack(alignment: .top, spacing: 8) {
+                        Button(action: onOpenEditor) {
+                            VStack(alignment: .leading, spacing: 2.5) {
+                                HStack(spacing: 5) {
+                                    Text("\(group.sealCharacter)·\(group.name)")
+                                        .font(FuJianTypography.titleFont(11.0, mode: fontMode, weight: .semibold))
+                                        .foregroundStyle(pigment)
 
-                        Text("\(group.sealCharacter)·\(group.name)")
-                            .font(FuJianTypography.titleFont(10.2, mode: fontMode))
-                            .foregroundStyle(palette.inkDan)
-                            .padding(.horizontal, 5.5)
-                            .padding(.vertical, 1.5)
-                            .background(RoundedRectangle(cornerRadius: 3).fill(palette.inkWash))
+                                    if note.isPinned {
+                                        Text("· 镇纸")
+                                            .font(FuJianTypography.titleFont(10.2, mode: fontMode))
+                                            .foregroundStyle(palette.inkDan)
+                                    }
 
-                        Spacer(minLength: 4)
+                                    if let dueAt = note.dueAt {
+                                        Text("· \(DateText.dueShort(dueAt, isCompleted: note.isCompleted))")
+                                            .font(FuJianTypography.bodyFont(10.2, mode: fontMode, weight: note.isOverdue ? .semibold : .regular))
+                                            .foregroundStyle(note.isOverdue ? palette.sealRed : palette.inkDan)
+                                    }
+                                }
 
-                        Button(action: onToggleComplete) {
-                            Text(note.isCompleted ? "已毕" : "完结")
-                                .font(FuJianTypography.sealFont(10))
-                                .tracking(1)
-                                .foregroundStyle(note.isCompleted ? Color(hex: 0xF7F6F1) : palette.sealRed)
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 2.2)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 3, style: .continuous)
-                                        .fill(note.isCompleted ? palette.sealRed : palette.sealRedWash)
-                                )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 3, style: .continuous)
-                                        .strokeBorder(palette.sealRed.opacity(0.75), lineWidth: 0.85)
-                                )
+                                Text(note.displayTitle)
+                                    .font(FuJianTypography.titleFont(fontSize.cardTitleSize + 1.0, mode: fontMode, weight: .bold))
+                                    .foregroundStyle(palette.inkJiao)
+                                    .strikethrough(note.isCompleted, color: palette.inkDan)
+                                    .opacity(note.isCompleted ? 0.55 : 1.0)
+                                    .lineLimit(bodyCopy.isEmpty ? 2 : 1)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+
+                        // Tilted -5° Xiling Cinnabar Completion Seal (斜盖朱砂篆刻完结章)
+                        Button(action: onToggleComplete) {
+                            Text(note.isCompleted ? "已毕" : "完结")
+                                .font(FuJianTypography.sealFont(10.8))
+                                .tracking(1.2)
+                                .foregroundStyle(note.isCompleted ? Color(hex: 0xFAF8F2) : palette.sealRed)
+                                .padding(.horizontal, 6.5)
+                                .padding(.vertical, 2.5)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 2.2, style: .continuous)
+                                        .fill(note.isCompleted ? palette.sealRed : palette.sealRed.opacity(0.07))
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 2.2, style: .continuous)
+                                        .strokeBorder(palette.sealRed.opacity(0.88), lineWidth: 1.25)
+                                )
+                                .rotationEffect(.degrees(-5))
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.top, 2)
                     }
 
+                    // Poem Slip Body Copy (大片宣纸留白，点击即研墨编辑)
                     Button(action: onOpenEditor) {
-                        VStack(alignment: .leading, spacing: 3.5) {
-                            Text(note.displayTitle)
-                                .font(FuJianTypography.titleFont(fontSize.cardTitleSize, mode: fontMode))
-                                .foregroundStyle(palette.inkJiao)
-                                .lineLimit(bodyCopy.isEmpty ? 2 : 1)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-
+                        VStack(alignment: .leading, spacing: 0) {
                             if !bodyCopy.isEmpty {
                                 Text(bodyCopy)
                                     .font(FuJianTypography.bodyFont(fontSize.cardBodySize, mode: fontMode))
                                     .foregroundStyle(palette.inkNong)
-                                    .lineSpacing(1.4)
+                                    .lineSpacing(2.2)
                                     .lineLimit(2)
+                                    .opacity(note.isCompleted ? 0.55 : 1.0)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                             }
-
                             Spacer(minLength: 0)
-
-                            HStack(spacing: 5) {
-                                Text(DateText.relative(note.updatedAt))
-                                    .font(FuJianTypography.bodyFont(9.8, mode: fontMode))
-                                    .foregroundStyle(palette.inkQing)
-                                Spacer()
-                                if let dueAt = note.dueAt {
-                                    Text(DateText.dueShort(dueAt, isCompleted: note.isCompleted))
-                                        .font(FuJianTypography.bodyFont(10, mode: fontMode, weight: note.isOverdue ? .semibold : .regular))
-                                        .foregroundStyle(note.isOverdue ? palette.sealRed : palette.inkDan)
-                                } else {
-                                    Text("点笺研墨 ▸")
-                                        .font(FuJianTypography.bodyFont(9.8, mode: fontMode))
-                                        .foregroundStyle(palette.inkDan)
-                                }
-                            }
                         }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
-                .padding(.horizontal, 12)
-                .padding(.top, 7)
-                .padding(.bottom, 8)
+                .padding(.horizontal, 15)
+                .padding(.top, 10)
+                .padding(.bottom, 11)
             }
         }
         .frame(width: SeamMetrics.singlePeekSize.width, height: SeamMetrics.singlePeekSize.height)
-        .clipShape(flushShape)
+        .clipShape(cardShape)
         .overlay(
-            flushShape
-                .strokeBorder(note.isOverdue ? palette.sealRed.opacity(0.65) : wash.border, lineWidth: 0.95)
-        )
-        .overlay(
-            flushShape
-                .strokeBorder(palette.wusilanLine, lineWidth: 0.6)
-                .padding(2.5)
-                .allowsHitTesting(false)
+            cardShape
+                .strokeBorder(
+                    note.isOverdue ? palette.sealRed.opacity(0.55) : palette.boardBorder,
+                    lineWidth: 0.95
+                )
         )
         .onHover(perform: onHover)
+    }
+
+    private func poemSlipShanshuiFooter(pigment: Color) -> some View {
+        let mult: Double = mountainDensity == .layered ? 1.35 : 1.0
+        return Canvas { context, size in
+            let w = size.width
+            let h = size.height
+
+            var far = Path()
+            far.move(to: CGPoint(x: 0, y: h))
+            far.addLine(to: CGPoint(x: 0, y: h * 0.56))
+            far.addQuadCurve(
+                to: CGPoint(x: w * 0.48, y: h * 0.52),
+                control: CGPoint(x: w * 0.23, y: h * 0.18)
+            )
+            far.addQuadCurve(
+                to: CGPoint(x: w, y: h * 0.30),
+                control: CGPoint(x: w * 0.74, y: h * 0.84)
+            )
+            far.addLine(to: CGPoint(x: w, y: h))
+            far.closeSubpath()
+            context.fill(far, with: .color(pigment.opacity(0.085 * mult)))
+
+            var near = Path()
+            near.move(to: CGPoint(x: 0, y: h))
+            near.addLine(to: CGPoint(x: 0, y: h * 0.74))
+            near.addQuadCurve(
+                to: CGPoint(x: w * 0.66, y: h * 0.72),
+                control: CGPoint(x: w * 0.34, y: h * 0.44)
+            )
+            near.addQuadCurve(
+                to: CGPoint(x: w, y: h * 0.56),
+                control: CGPoint(x: w * 0.84, y: h * 0.90)
+            )
+            near.addLine(to: CGPoint(x: w, y: h))
+            near.closeSubpath()
+            context.fill(near, with: .color(pigment.opacity(0.145 * mult)))
+
+            // Solitary skiff gliding in the lower-right river mist (寒江孤舟)
+            let bx = w * 0.74
+            let by = h * 0.76
+            var boat = Path()
+            boat.move(to: CGPoint(x: bx - 11, y: by))
+            boat.addQuadCurve(
+                to: CGPoint(x: bx + 11, y: by),
+                control: CGPoint(x: bx, y: by + 3.8)
+            )
+            context.stroke(boat, with: .color(pigment.opacity(0.42)), style: StrokeStyle(lineWidth: 1.35, lineCap: .round))
+
+            let canopy = CGRect(x: bx - 3, y: by - 2.8, width: 6.2, height: 2.8)
+            context.fill(Path(roundedRect: canopy, cornerSize: CGSize(width: 1.2, height: 1.2)), with: .color(pigment.opacity(0.38)))
+        }
+        .frame(height: 46)
+        .allowsHitTesting(false)
     }
 }

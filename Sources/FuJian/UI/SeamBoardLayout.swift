@@ -36,33 +36,33 @@ struct EdgeBadgeItem: Identifiable, Equatable {
 }
 
 enum SeamMetrics {
-    // 1. Default Cascading Shanshui Floral Paper Slips (错落叠压的山水花笺耳 · 悬停单笺从屏侧一体抽出)
-    static let microTabThickness: CGFloat = 33
-    static let microTabHeight: CGFloat = 72
-    static let microTabOverlap: CGFloat = 8
-    static let microTabStride: CGFloat = microTabHeight - microTabOverlap // 64pt
+    // 1. Default Scheme C: Calligraphic Dry-Brush Feibai Ink Strokes (枯笔飞白墨锋 · 18pt 极窄零遮挡)
+    static let microTabThickness: CGFloat = 18
+    static let microTabHeight: CGFloat = 52
+    static let microTabGap: CGFloat = 8
+    static let microTabStride: CGFloat = microTabHeight + microTabGap // 60pt
 
-    static let microHorizontalWidth: CGFloat = 68
-    static let microHorizontalStride: CGFloat = microHorizontalWidth - microTabOverlap
+    static let microHorizontalWidth: CGFloat = 52
+    static let microHorizontalStride: CGFloat = microHorizontalWidth + microTabGap
 
-    // 2. Ultra-Slim Ink-Segment Strip (10pt 极简竹节窄条)
-    static let slimTickThickness: CGFloat = 10
-    static let slimTickHeight: CGFloat = 30
-    static let slimTickGap: CGFloat = 4
-    static let slimTickStride: CGFloat = slimTickHeight + slimTickGap // 34pt
+    // 2. Upright Shanshui Ridge Brush Lines (立轴层峦勾山墨线 · 26pt)
+    static let ridgeThickness: CGFloat = 26
+    static let ridgeHeight: CGFloat = 58
+    static let ridgeGap: CGFloat = 6
+    static let ridgeStride: CGFloat = ridgeHeight + ridgeGap // 64pt
 
-    static let slimHorizontalWidth: CGFloat = 32
-    static let slimHorizontalStride: CGFloat = slimHorizontalWidth + slimTickGap
+    static let ridgeHorizontalWidth: CGFloat = 58
+    static let ridgeHorizontalStride: CGFloat = ridgeHorizontalWidth + ridgeGap
 
-    // Whisper-light hollow carved colophon seal at the foot (押角朱文小联章，绝不喧宾夺主)
-    static let colophonGap: CGFloat = 6
-    static let overflowButtonExtent: CGFloat = 18
-    static let boardButtonExtent: CGFloat = 20
-    static let plusButtonExtent: CGFloat = 20
+    // Minimalist hollow carved micro-seals at the foot (卷 / ＋, 16x16pt)
+    static let footerTopGap: CGFloat = 8
+    static let sealButtonExtent: CGFloat = 16
+    static let sealButtonGap: CGFloat = 4
     static let outerPad: CGFloat = 6
 
-    // Single-Note Flush Pull-Out Shanshui Card (悬停单枚花笺时从屏侧 0px 一体抽出的单张山水画笺)
-    static let singlePeekSize = CGSize(width: 268, height: 122)
+    // Scheme C Blank-Space Poem Slip dimensions (留白折枝诗笺 · 与贴边墨锋严格间隔 8pt 零重叠)
+    static let singlePeekSize = CGSize(width: 278, height: 126)
+    static let singlePeekGap: CGFloat = 8
 
     static let badgeSize: CGFloat = 22
 
@@ -71,7 +71,7 @@ enum SeamMetrics {
         case .capsuleToTabs:
             return isVertical ? microTabStride : microHorizontalStride
         case .bookmarkTabs:
-            return isVertical ? slimTickStride : slimHorizontalStride
+            return isVertical ? ridgeStride : ridgeHorizontalStride
         case .inkBadges:
             return 30
         }
@@ -82,7 +82,7 @@ enum SeamMetrics {
         case .capsuleToTabs:
             return isVertical ? microTabHeight : microHorizontalWidth
         case .bookmarkTabs:
-            return isVertical ? slimTickHeight : slimHorizontalWidth
+            return isVertical ? ridgeHeight : ridgeHorizontalWidth
         case .inkBadges:
             return 26
         }
@@ -93,11 +93,10 @@ enum SeamMetrics {
         switch mode {
         case .capsuleToTabs:
             let ext = itemExtent(mode: mode, isVertical: isVertical)
-            let stride = itemStride(mode: mode, isVertical: isVertical)
-            return ext + CGFloat(n - 1) * stride
+            return CGFloat(n) * ext + CGFloat(n - 1) * microTabGap
         case .bookmarkTabs:
             let ext = itemExtent(mode: mode, isVertical: isVertical)
-            return CGFloat(n) * ext + CGFloat(n - 1) * slimTickGap
+            return CGFloat(n) * ext + CGFloat(n - 1) * ridgeGap
         case .inkBadges:
             return CGFloat(n) * 26 + CGFloat(n - 1) * 4
         }
@@ -111,33 +110,31 @@ enum SeamMetrics {
         badgeCount: Int
     ) -> CGSize {
         let isVert = edge.isVertical
+        let ov: CGFloat = overflowCount > 0 ? (sealButtonExtent + sealButtonGap) : 0
+        let footer = footerTopGap + ov + sealButtonExtent + sealButtonGap + sealButtonExtent
+
         switch mode {
         case .capsuleToTabs:
             let stack = itemsStackSpan(mode: mode, count: slipCount, isVertical: isVert)
-            let ov: CGFloat = overflowCount > 0 ? overflowButtonExtent : 0
-            let colophon = colophonGap + ov + boardButtonExtent + plusButtonExtent
-            let total = outerPad * 2 + stack + colophon
+            let total = outerPad * 2 + stack + footer
             return isVert
                 ? CGSize(width: microTabThickness, height: total)
                 : CGSize(width: total, height: microTabThickness)
 
         case .bookmarkTabs:
             let stack = itemsStackSpan(mode: mode, count: slipCount, isVertical: isVert)
-            let ov: CGFloat = overflowCount > 0 ? (slimTickGap + 16) : 0
-            let footer = ov + slimTickGap + 18 + slimTickGap + 18
             let total = outerPad * 2 + stack + footer
             return isVert
-                ? CGSize(width: slimTickThickness + 2, height: total)
-                : CGSize(width: total, height: slimTickThickness + 2)
+                ? CGSize(width: ridgeThickness, height: total)
+                : CGSize(width: total, height: ridgeThickness)
 
         case .inkBadges:
             let n = max(1, badgeCount)
             let stack = CGFloat(n) * 26 + CGFloat(n - 1) * 4
-            let footer: CGFloat = 4 + 22
-            let total = outerPad * 2 + stack + footer
+            let total = outerPad * 2 + stack + 6 + sealButtonExtent
             return isVert
-                ? CGSize(width: microTabThickness, height: total)
-                : CGSize(width: total, height: microTabThickness)
+                ? CGSize(width: 24, height: total)
+                : CGSize(width: total, height: 24)
         }
     }
 }

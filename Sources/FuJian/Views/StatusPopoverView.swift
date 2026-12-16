@@ -326,8 +326,8 @@ struct StatusPopoverView: View {
                     let active = preferences.seamDisplayMode == mode
                     let label: String = {
                         switch mode {
-                        case .capsuleToTabs: return "宣纸微签"
-                        case .bookmarkTabs: return "极简墨节"
+                        case .capsuleToTabs: return "枯笔墨锋"
+                        case .bookmarkTabs: return "层峦墨线"
                         case .inkBadges: return "分类墨章"
                         }
                     }()
