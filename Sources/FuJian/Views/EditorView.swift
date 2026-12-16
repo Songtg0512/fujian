@@ -302,11 +302,27 @@ struct EditorView: View {
         .shadow(color: palette.shadow.opacity(0.22), radius: 24, y: 12)
     }
 
+    private static func alignedToMinute(_ date: Date) -> Date {
+        let cal = Calendar.current
+        var comps = cal.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+        comps.second = 0
+        return cal.date(from: comps) ?? date
+    }
+
+    private var minuteAlignedDueBinding: Binding<Date> {
+        Binding(
+            get: { dueDraft },
+            set: { picked in
+                dueDraft = Self.alignedToMinute(picked)
+            }
+        )
+    }
+
     private var dueButton: some View {
         let dueAt = note?.dueAt
         let overdue = note?.isOverdue == true
         return Button {
-            dueDraft = dueAt ?? Date().addingTimeInterval(3600)
+            dueDraft = dueAt ?? Self.alignedToMinute(Date().addingTimeInterval(3600))
             showDuePicker = true
         } label: {
             HStack(spacing: 4) {
@@ -345,11 +361,13 @@ struct EditorView: View {
                 }
             }
 
-            DatePicker("", selection: $dueDraft, displayedComponents: [.date, .hourAndMinute])
+            DatePicker("", selection: minuteAlignedDueBinding, displayedComponents: [.date, .hourAndMinute])
                 .datePickerStyle(.field)
                 .labelsHidden()
 
-            HStack(spacing: 6) {
+            HStack(spacing: 5) {
+                Button("1 分钟后") { dueDraft = Date().addingTimeInterval(60) }
+                Button("15 分钟后") { dueDraft = Date().addingTimeInterval(900) }
                 Button("1 小时后") { dueDraft = Date().addingTimeInterval(3600) }
                 Button("明日 9:00") {
                     let cal = Calendar.current
@@ -357,7 +375,7 @@ struct EditorView: View {
                     dueDraft = cal.date(bySettingHour: 9, minute: 0, second: 0, of: t) ?? t
                 }
             }
-            .font(.system(size: 11.5))
+            .font(.system(size: 11.2))
 
             HStack {
                 Spacer()
@@ -370,6 +388,6 @@ struct EditorView: View {
             }
         }
         .padding(14)
-        .frame(width: 260)
+        .frame(width: 288)
     }
 }

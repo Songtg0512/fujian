@@ -309,6 +309,8 @@ public final class AppPreferences: ObservableObject {
         static let triggerMode = "FuJian.triggerMode.v2"
         static let hoverOpenDelayMs = "FuJian.hoverOpenDelayMs.v1"
         static let hideInFullscreen = "FuJian.hideInFullscreen.v1"
+        static let enableDueAlertPopup = "FuJian.enableDueAlertPopup.v1"
+        static let enableDueSound = "FuJian.enableDueSound.v1"
         static let themeMode = "FuJian.themeMode.v1"
         static let mountainDensity = "FuJian.mountainDensity.v1"
         static let typographyMode = "FuJian.typographyMode.v1"
@@ -395,6 +397,14 @@ public final class AppPreferences: ObservableObject {
         didSet { if !isLoading { defaults.set(hideInFullscreenApps, forKey: Keys.hideInFullscreen) } }
     }
 
+    @Published public var enableDueAlertPopup: Bool {
+        didSet { if !isLoading { defaults.set(enableDueAlertPopup, forKey: Keys.enableDueAlertPopup) } }
+    }
+
+    @Published public var enableDueSound: Bool {
+        didSet { if !isLoading { defaults.set(enableDueSound, forKey: Keys.enableDueSound) } }
+    }
+
     @Published public var themeMode: ShanshuiThemeMode {
         didSet { if !isLoading { defaults.set(themeMode.rawValue, forKey: Keys.themeMode) } }
     }
@@ -469,6 +479,8 @@ public final class AppPreferences: ObservableObject {
         hoverOpenDelayMs = min(max(rawDelay, SeamSizing.hoverDelayRange.lowerBound), SeamSizing.hoverDelayRange.upperBound)
 
         hideInFullscreenApps = defaults.bool(forKey: Keys.hideInFullscreen)
+        enableDueAlertPopup = (defaults.object(forKey: Keys.enableDueAlertPopup) as? Bool) ?? true
+        enableDueSound = (defaults.object(forKey: Keys.enableDueSound) as? Bool) ?? true
         themeMode = defaults.string(forKey: Keys.themeMode)
             .flatMap(ShanshuiThemeMode.init(rawValue:)) ?? .xishan
         mountainDensity = defaults.string(forKey: Keys.mountainDensity)

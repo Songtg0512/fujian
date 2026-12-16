@@ -23,6 +23,7 @@ final class EdgeController: NSObject {
     private var draggedCardID: UUID?
     private var groupTabFrames: [String: CGRect] = [:]
     private let cardUndoToast = UndoToastController()
+    private let dueReminder = DueReminderController()
 
     private var peekPanel: NSPanel?
     private var peekHost: NSHostingView<AnyView>?
@@ -84,6 +85,7 @@ final class EdgeController: NSObject {
         }
 
         lastOverdueIDs = Set(store.overdueNotes.map(\.id))
+        configureDueReminderActions()
         syncSeamState()
         buildSeam()
         observeStoreAndPreferences()
@@ -110,6 +112,9 @@ final class EdgeController: NSObject {
         }
         startTimers()
         applyDebugLaunchOptions()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+            self?.evaluateDueReminders()
+        }
     }
 
     private static func resolveInitialScreen(for preferences: AppPreferences) -> NSScreen {
@@ -238,6 +243,7 @@ final class EdgeController: NSObject {
         editor.close(restoreFocus: false, callDismiss: false)
         settings.close()
         cardUndoToast.hide(immediately: true)
+        dueReminder.hide(immediately: true)
         store.saveNow()
         seamPanel?.orderOut(nil)
         notesFileWatcher?.stop()
@@ -377,6 +383,7 @@ final class EdgeController: NSObject {
         syncSeamState()
         updateFullscreenVisibility()
         refreshSeam(reposition: repositionSeam, animated: false)
+        evaluateDueReminders()
         if boardVisible {
             refreshBoardSize(animated: false)
         }
@@ -438,6 +445,7 @@ final class EdgeController: NSObject {
             if boardVisible {
                 boardPanel?.orderFrontRegardless()
             }
+            dueReminder.orderFrontIfVisible()
         }
     }
 
@@ -456,9 +464,11 @@ final class EdgeController: NSObject {
         if shouldHideForFullscreen() {
             if peekVisible { hideSingleNotePeek(animated: false) }
             if boardVisible { closeBoard(animated: false) }
+            dueReminder.hide(immediately: true)
             seamPanel.orderOut(nil)
         } else if !seamPanel.isVisible && !shuttingDown {
             seamPanel.orderFrontRegardless()
+            evaluateDueReminders()
         }
     }
 
@@ -507,7 +517,8 @@ final class EdgeController: NSObject {
         RunLoop.main.add(mouse, forMode: .common)
         mouseTimer = mouse
 
-        let due = Timer(timeInterval: 5.0, target: self, selector: #selector(dueTick), userInfo: nil, repeats: true)
+        let due = Timer(timeInterval: 1.0, target: self, selector: #selector(dueTick), userInfo: nil, repeats: true)
+        due.tolerance = 0.2
         RunLoop.main.add(due, forMode: .common)
         dueTimer = due
     }
@@ -1227,12 +1238,51 @@ final class EdgeController: NSObject {
         }
     }
 
+    private func configureDueReminderActions() {
+        dueReminder.onOpenNote = { [weak self] id in
+            guard let self else { return }
+            self.store.acknowledgeDue(id: id)
+            self.openEditor(noteID: id, isNew: false)
+        }
+        dueReminder.onCompleteNote = { [weak self] id in
+            self?.store.setCompleted(id: id, completed: true)
+        }
+        dueReminder.onSnoozeNote = { [weak self] id, interval in
+            self?.store.setDueDate(id: id, dueAt: Date().addingTimeInterval(interval))
+        }
+        dueReminder.onAcknowledgeNote = { [weak self] id in
+            self?.store.acknowledgeDue(id: id)
+        }
+    }
+
+    private func evaluateDueReminders() {
+        guard !shuttingDown, let seamPanel else { return }
+        if shouldHideForFullscreen() {
+            dueReminder.hide(immediately: true)
+            return
+        }
+        dueReminder.sync(
+            dueNotes: store.unacknowledgedOverdueNotes,
+            store: store,
+            palette: ShanshuiPalette.current(for: preferences.themeMode),
+            fontMode: preferences.typographyMode,
+            enablePopup: preferences.enableDueAlertPopup,
+            enableSound: preferences.enableDueSound,
+            silentMode: demoMode,
+            edge: preferences.anchor.edge,
+            seamFrame: seamPanel.frame,
+            screen: currentScreen
+        )
+    }
+
     @objc private func dueTick() {
         let overdueIDs = Set(store.overdueNotes.map(\.id))
         if overdueIDs != lastOverdueIDs {
             lastOverdueIDs = overdueIDs
             syncSeamState()
+            refreshSeam(reposition: false, animated: false)
         }
+        evaluateDueReminders()
     }
 
     @objc private func systemDidWake() {

@@ -19,7 +19,8 @@ let package = Package(
             path: "Sources/FuJian",
             linkerSettings: [
                 .linkedFramework("Carbon"),
-                .linkedFramework("ServiceManagement")
+                .linkedFramework("ServiceManagement"),
+                .linkedFramework("UserNotifications")
             ]
         ),
         .executableTarget(

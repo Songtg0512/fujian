@@ -49,6 +49,7 @@ public struct StickyNote: Identifiable, Codable, Equatable, Sendable {
     public var createdAt: Date
     public var updatedAt: Date
     public var dueAt: Date?
+    public var dueAcknowledgedAt: Date?
 
     public init(
         id: UUID = UUID(),
@@ -60,7 +61,8 @@ public struct StickyNote: Identifiable, Codable, Equatable, Sendable {
         completedAt: Date? = nil,
         createdAt: Date = Date(),
         updatedAt: Date = Date(),
-        dueAt: Date? = nil
+        dueAt: Date? = nil,
+        dueAcknowledgedAt: Date? = nil
     ) {
         self.id = id
         self.content = content
@@ -72,10 +74,11 @@ public struct StickyNote: Identifiable, Codable, Equatable, Sendable {
         self.createdAt = createdAt
         self.updatedAt = updatedAt
         self.dueAt = dueAt
+        self.dueAcknowledgedAt = dueAcknowledgedAt
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, content, color, groupID, isPinned, isCompleted, completedAt, createdAt, updatedAt, dueAt
+        case id, content, color, groupID, isPinned, isCompleted, completedAt, createdAt, updatedAt, dueAt, dueAcknowledgedAt
     }
 
     public init(from decoder: Decoder) throws {
@@ -91,6 +94,7 @@ public struct StickyNote: Identifiable, Codable, Equatable, Sendable {
         createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt) ?? now
         updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt) ?? createdAt
         dueAt = try container.decodeIfPresent(Date.self, forKey: .dueAt)
+        dueAcknowledgedAt = try container.decodeIfPresent(Date.self, forKey: .dueAcknowledgedAt)
     }
 
     public var title: String {
@@ -134,6 +138,15 @@ public struct StickyNote: Identifiable, Codable, Equatable, Sendable {
     public var isOverdue: Bool {
         guard !isCompleted, let dueAt else { return false }
         return dueAt <= Date()
+    }
+
+    /// True when the note has reached its due time and has not yet been acknowledged for the current `dueAt`.
+    public var needsDueAlert: Bool {
+        guard !isCompleted, let dueAt, dueAt <= Date() else { return false }
+        if let ack = dueAcknowledgedAt, ack >= dueAt {
+            return false
+        }
+        return true
     }
 
     public var isEmptyIgnoringTags: Bool {

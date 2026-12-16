@@ -20,7 +20,19 @@ final class FuJianCoreTests: XCTestCase {
         store.setDueDate(id: first.id, dueAt: Date().addingTimeInterval(-120))
 
         XCTAssertTrue(store.note(with: first.id)?.isOverdue == true)
+        XCTAssertTrue(store.note(with: first.id)?.needsDueAlert == true)
+        XCTAssertEqual(store.unacknowledgedOverdueNotes.map(\.id), [first.id])
         XCTAssertTrue(store.hasOverdueNotes)
+
+        // Acknowledging due silences repeat popup without marking the note completed
+        store.acknowledgeDue(id: first.id)
+        XCTAssertTrue(store.note(with: first.id)?.isOverdue == true)
+        XCTAssertFalse(store.note(with: first.id)?.needsDueAlert == true)
+        XCTAssertTrue(store.unacknowledgedOverdueNotes.isEmpty)
+
+        // Rescheduling dueAt re-arms needsDueAlert
+        store.setDueDate(id: first.id, dueAt: Date().addingTimeInterval(-30))
+        XCTAssertTrue(store.note(with: first.id)?.needsDueAlert == true)
 
         // Complete the overdue note (`已毕`)
         store.toggleComplete(id: first.id)

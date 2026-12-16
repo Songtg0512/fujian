@@ -494,6 +494,20 @@ struct SettingsView: View {
             WusilanRule(palette: palette)
 
             folioSwitchRow(
+                title: "到点主动弹出「司晨响笺」提醒",
+                subtitle: "便笺抵达提醒时辰时主动在屏角展开提醒笺，可一键记为已毕、延后 10 分钟或知悉",
+                isOn: $preferences.enableDueAlertPopup
+            )
+
+            folioSwitchRow(
+                title: "司晨清磬提示音",
+                subtitle: "便笺到点弹出提醒时伴随一声清越提示音，并同步推送 macOS 通知横幅",
+                isOn: $preferences.enableDueSound
+            )
+
+            WusilanRule(palette: palette)
+
+            folioSwitchRow(
                 title: "全屏应用激活时自动隐匿",
                 subtitle: "观影、演示或进入 macOS 全屏空间时暂隐边缘微签，退出全屏自动复现",
                 isOn: $preferences.hideInFullscreenApps

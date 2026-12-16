@@ -167,7 +167,10 @@ struct NoteService {
                 notes[index].isCompleted = completed
                 notes[index].completedAt = completed ? Date() : nil
             }
-            if due.isSet { notes[index].dueAt = due.value }
+            if due.isSet {
+                notes[index].dueAt = due.value
+                notes[index].dueAcknowledgedAt = nil
+            }
             notes[index].updatedAt = Date()
             return notes[index]
         }

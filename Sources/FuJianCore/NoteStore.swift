@@ -79,6 +79,10 @@ public final class NoteStore: ObservableObject {
         notes.filter(\.isOverdue)
     }
 
+    public var unacknowledgedOverdueNotes: [StickyNote] {
+        sortedNotes.filter(\.needsDueAlert)
+    }
+
     public var hasOverdueNotes: Bool {
         notes.contains(where: \.isOverdue)
     }
@@ -286,7 +290,14 @@ public final class NoteStore: ObservableObject {
     public func setDueDate(id: UUID, dueAt: Date?) {
         guard let index = notes.firstIndex(where: { $0.id == id }) else { return }
         notes[index].dueAt = dueAt
+        notes[index].dueAcknowledgedAt = nil
         notes[index].updatedAt = Date()
+        scheduleSave()
+    }
+
+    public func acknowledgeDue(id: UUID) {
+        guard let index = notes.firstIndex(where: { $0.id == id }) else { return }
+        notes[index].dueAcknowledgedAt = Date()
         scheduleSave()
     }
 
