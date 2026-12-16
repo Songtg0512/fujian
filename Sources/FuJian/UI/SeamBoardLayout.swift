@@ -8,18 +8,17 @@ struct EdgeSlipItem: Identifiable, Equatable {
     let groupName: String
     let sealCharacter: String
     let title: String
-    let verticalGlyphs: [String]
-    let hasEllipsis: Bool
+    let microGlyphs: [String]
     let color: NoteColor
     let isOverdue: Bool
     let isPinned: Bool
 
-    static func makeGlyphs(from rawTitle: String, maxCount: Int = 4) -> (glyphs: [String], truncated: Bool) {
+    static func makeGlyphs(from rawTitle: String, maxCount: Int = 2) -> (glyphs: [String], truncated: Bool) {
         let condensed = rawTitle
             .components(separatedBy: .whitespacesAndNewlines)
             .joined()
         guard !condensed.isEmpty else {
-            return (["空", "白", "宣", "笺"], false)
+            return (["空", "笺"], false)
         }
         let chars = Array(condensed)
         let slice = chars.prefix(maxCount).map { String($0) }
@@ -36,93 +35,100 @@ struct EdgeBadgeItem: Identifiable, Equatable {
     let hasOverdue: Bool
 }
 
-struct EdgeMountainPeak: Identifiable, Equatable {
-    let id: UUID
-    let color: NoteColor
-    let isOverdue: Bool
-    let isPinned: Bool
-}
-
 enum SeamMetrics {
-    // 1. Original Idle State: Shanshui Layered Mountain Ridge + Corner Seal (立轴远山脊 + 押角朱印)
-    static let ridgePanelThickness: CGFloat = 16
-    static let ridgePeakStride: CGFloat = 24
-    static let ridgeSealFootHeight: CGFloat = 22
+    // 1. Default Clean Xuan Micro-Tabs (22pt 等宽齐整宣纸二字微签，悬停哪枚只单独抽出哪张便笺)
+    static let microTabThickness: CGFloat = 24
+    static let microTabHeight: CGFloat = 48
+    static let microTabGap: CGFloat = 4
+    static let microTabStride: CGFloat = microTabHeight + microTabGap // 52pt
 
-    // 2. Original Unfurled State: Ebony Scroll Rod + Chamfered Song-Brocade Xuan Slips (墨轴悬牙签 + 乌丝栏八角古笺)
-    static let slipPanelThickness: CGFloat = 44    // 35pt resting slip + 6pt hover slide + shadow headroom
-    static let scrollRodThickness: CGFloat = 2.5
-    static let slipRestingWidth: CGFloat = 34
-    static let slipHoverOutset: CGFloat = 6
-    static let slipHeight: CGFloat = 88
-    static let slipGap: CGFloat = 4                // Clean breathing room along scroll rod
-    static let slipStride: CGFloat = slipHeight + slipGap // 92pt
+    static let microHorizontalWidth: CGFloat = 52
+    static let microHorizontalStride: CGFloat = microHorizontalWidth + microTabGap
 
-    static let horizontalSlipWidth: CGFloat = 88
-    static let horizontalSlipHeight: CGFloat = 31
-    static let horizontalSlipStride: CGFloat = horizontalSlipWidth + slipGap
+    // 2. Ultra-Slim Ink-Segment Strip (10pt 极简竹节窄条，悬停哪段只单独抽出哪张便笺)
+    static let slimTickThickness: CGFloat = 10
+    static let slimTickHeight: CGFloat = 30
+    static let slimTickGap: CGFloat = 4
+    static let slimTickStride: CGFloat = slimTickHeight + slimTickGap // 34pt
 
-    // Bottom Scholar Seals: 余N + 「卷」乌木方章 + 「题」西泠朱砂方印
-    static let overflowSealExtent: CGFloat = 22
-    static let boardSealExtent: CGFloat = 27
-    static let composeSealSize: CGFloat = 28
-    static let sealGap: CGFloat = 5
-    static let outerPad: CGFloat = 5
+    static let slimHorizontalWidth: CGFloat = 32
+    static let slimHorizontalStride: CGFloat = slimHorizontalWidth + slimTickGap
 
-    // 3. Category Seal Badges
-    static let badgeSize: CGFloat = 32
-    static let badgeSpacing: CGFloat = 5
+    // Bottom equal-width micro controls (严格与微签等宽齐整，绝不突兀外凸)
+    static let overflowButtonExtent: CGFloat = 20
+    static let boardButtonExtent: CGFloat = 22
+    static let plusButtonExtent: CGFloat = 22
+    static let outerPad: CGFloat = 4
 
-    static func slipsStackSpan(slipCount: Int, isVertical: Bool) -> CGFloat {
-        let n = max(1, slipCount)
-        if isVertical {
-            return CGFloat(n) * slipHeight + CGFloat(n - 1) * slipGap
-        } else {
-            return CGFloat(n) * horizontalSlipWidth + CGFloat(n - 1) * slipGap
+    // Single-Note Hover Peek Card dimensions (悬停单签时抽出的单张水墨便笺速览卡)
+    static let singlePeekSize = CGSize(width: 256, height: 132)
+
+    static let badgeSize: CGFloat = 22
+
+    static func itemStride(mode: SeamDisplayMode, isVertical: Bool) -> CGFloat {
+        switch mode {
+        case .capsuleToTabs:
+            return isVertical ? microTabStride : microHorizontalStride
+        case .bookmarkTabs:
+            return isVertical ? slimTickStride : slimHorizontalStride
+        case .inkBadges:
+            return 30
         }
+    }
+
+    static func itemExtent(mode: SeamDisplayMode, isVertical: Bool) -> CGFloat {
+        switch mode {
+        case .capsuleToTabs:
+            return isVertical ? microTabHeight : microHorizontalWidth
+        case .bookmarkTabs:
+            return isVertical ? slimTickHeight : slimHorizontalWidth
+        case .inkBadges:
+            return 26
+        }
+    }
+
+    static func itemsStackSpan(mode: SeamDisplayMode, count: Int, isVertical: Bool) -> CGFloat {
+        let n = max(1, count)
+        let ext = itemExtent(mode: mode, isVertical: isVertical)
+        let gap: CGFloat = (mode == .inkBadges) ? 4 : microTabGap
+        return CGFloat(n) * ext + CGFloat(n - 1) * gap
     }
 
     static func panelSize(
         mode: SeamDisplayMode,
         edge: EdgeSide,
-        expanded: Bool,
         slipCount: Int,
-        capsuleCount: Int,
         overflowCount: Int,
         badgeCount: Int
     ) -> CGSize {
+        let isVert = edge.isVertical
         switch mode {
-        case .capsuleToTabs where !expanded:
-            let peaks = max(3, min(12, capsuleCount))
-            let span = CGFloat(peaks) * ridgePeakStride + ridgeSealFootHeight + 10
-            return edge.isVertical
-                ? CGSize(width: ridgePanelThickness, height: span)
-                : CGSize(width: span, height: ridgePanelThickness)
+        case .capsuleToTabs:
+            let stack = itemsStackSpan(mode: mode, count: slipCount, isVertical: isVert)
+            let ov: CGFloat = overflowCount > 0 ? (microTabGap + overflowButtonExtent) : 0
+            let footer = ov + microTabGap + boardButtonExtent + microTabGap + plusButtonExtent
+            let total = outerPad * 2 + stack + footer
+            return isVert
+                ? CGSize(width: microTabThickness, height: total)
+                : CGSize(width: total, height: microTabThickness)
 
-        case .capsuleToTabs, .bookmarkTabs:
-            let stack = slipsStackSpan(slipCount: slipCount, isVertical: edge.isVertical)
-            let overflowExtra: CGFloat = overflowCount > 0 ? (overflowSealExtent + sealGap) : 0
-            let seals = overflowExtra
-                + (sealGap + boardSealExtent)
-                + (sealGap + composeSealSize)
-            let totalSpan = outerPad * 2 + stack + seals
-            return edge.isVertical
-                ? CGSize(width: slipPanelThickness, height: ceil(totalSpan))
-                : CGSize(width: ceil(totalSpan), height: slipPanelThickness)
+        case .bookmarkTabs:
+            let stack = itemsStackSpan(mode: mode, count: slipCount, isVertical: isVert)
+            let ov: CGFloat = overflowCount > 0 ? (slimTickGap + 16) : 0
+            let footer = ov + slimTickGap + 18 + slimTickGap + 18
+            let total = outerPad * 2 + stack + footer
+            return isVert
+                ? CGSize(width: slimTickThickness + 2, height: total)
+                : CGSize(width: total, height: slimTickThickness + 2)
 
         case .inkBadges:
-            let count = max(1, badgeCount)
-            if !expanded {
-                let span = CGFloat(count) * 28 + CGFloat(max(0, count - 1)) * 4 + outerPad * 2
-                return edge.isVertical
-                    ? CGSize(width: 22, height: span)
-                    : CGSize(width: span, height: 22)
-            } else {
-                let span = CGFloat(count) * badgeSize + CGFloat(max(0, count - 1)) * badgeSpacing + outerPad * 2 + 4
-                return edge.isVertical
-                    ? CGSize(width: 42, height: span)
-                    : CGSize(width: span, height: 42)
-            }
+            let n = max(1, badgeCount)
+            let stack = CGFloat(n) * 26 + CGFloat(n - 1) * 4
+            let footer: CGFloat = 4 + 22
+            let total = outerPad * 2 + stack + footer
+            return isVert
+                ? CGSize(width: microTabThickness, height: total)
+                : CGSize(width: total, height: microTabThickness)
         }
     }
 }

@@ -33,25 +33,25 @@ final class FuJianTests: XCTestCase {
     }
 
     func testSeamMetricsAdaptsAcrossCapsuleStripAndCascadingBookmarkTabs() {
-        let capsuleStrip = SeamMetrics.panelSize(
-            mode: .capsuleToTabs, edge: .right, expanded: false,
-            slipCount: 5, capsuleCount: 5, overflowCount: 0, badgeCount: 2
+        let microTabs = SeamMetrics.panelSize(
+            mode: .capsuleToTabs, edge: .right,
+            slipCount: 5, overflowCount: 0, badgeCount: 2
         )
-        let bookmarkTabs = SeamMetrics.panelSize(
-            mode: .capsuleToTabs, edge: .right, expanded: true,
-            slipCount: 5, capsuleCount: 5, overflowCount: 3, badgeCount: 2
+        let microTabsWithOverflow = SeamMetrics.panelSize(
+            mode: .capsuleToTabs, edge: .right,
+            slipCount: 5, overflowCount: 3, badgeCount: 2
         )
-        let horizontalTabs = SeamMetrics.panelSize(
-            mode: .bookmarkTabs, edge: .top, expanded: true,
-            slipCount: 4, capsuleCount: 4, overflowCount: 0, badgeCount: 2
+        let slimSegmentsHorizontal = SeamMetrics.panelSize(
+            mode: .bookmarkTabs, edge: .top,
+            slipCount: 4, overflowCount: 0, badgeCount: 2
         )
-        XCTAssertEqual(capsuleStrip.width, 16)
-        XCTAssertEqual(bookmarkTabs.width, 44)
-        XCTAssertGreaterThan(bookmarkTabs.height, capsuleStrip.height)
-        XCTAssertEqual(horizontalTabs.height, 44)
+        XCTAssertEqual(microTabs.width, 24)
+        XCTAssertEqual(microTabsWithOverflow.width, 24)
+        XCTAssertGreaterThan(microTabsWithOverflow.height, microTabs.height)
+        XCTAssertEqual(slimSegmentsHorizontal.height, 12)
 
-        let parsed = EdgeSlipItem.makeGlyphs(from: "周五版本发布核验", maxCount: 4)
-        XCTAssertEqual(parsed.glyphs, ["周", "五", "版", "本"])
+        let parsed = EdgeSlipItem.makeGlyphs(from: "周五版本发布核验", maxCount: 2)
+        XCTAssertEqual(parsed.glyphs, ["周", "五"])
         XCTAssertTrue(parsed.truncated)
     }
 

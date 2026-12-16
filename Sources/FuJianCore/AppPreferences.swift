@@ -91,22 +91,21 @@ public enum NoteFontSize: String, Codable, CaseIterable, Sendable {
 }
 
 public enum SeamDisplayMode: String, Codable, CaseIterable, Sendable {
-    case capsuleToTabs // 玉筹展书耳（平时图2细色筹，触边展开图3竖排书签耳 · 默认推荐）
-    case bookmarkTabs  // 常驻竖排书耳（始终在边缘露出图3竖排三字书签耳）
-    case inkBadges     // 分类墨章扣（按卷宗露出单字方印）
+    case capsuleToTabs // 竹节微签（20pt 二字微签 · 悬停单签独展 · 默认推荐）
+    case bookmarkTabs  // 极简墨节（10pt 设色细条 · 悬停单签独展）
+    case inkBadges     // 分类墨章扣（按卷宗露单字方印）
 
     public var title: String {
         switch self {
-        case .capsuleToTabs: return "远山化悬签（水墨山脊 ↔ 触边展古笺）"
-        case .bookmarkTabs: return "常驻古籍悬签（始终露乌丝栏竖笺）"
-        case .inkBadges: return "文房墨章扣（按卷宗露单字印）"
+        case .capsuleToTabs: return "宣纸微签（二字微签 · 悬停单展）"
+        case .bookmarkTabs: return "极简墨节（窄色条 · 悬停单展）"
+        case .inkBadges: return "分类墨章（按卷宗露单字印）"
         }
     }
 
     public static func migrate(_ raw: String?) -> SeamDisplayMode {
         guard let raw else { return .capsuleToTabs }
         if let exact = SeamDisplayMode(rawValue: raw) { return exact }
-        // Legacy modes automatically upgrade to the new capsule->bookmark-tabs mode
         return .capsuleToTabs
     }
 }
@@ -130,8 +129,8 @@ public enum EdgeTriggerMode: String, Codable, CaseIterable, Sendable {
 
     public var title: String {
         switch self {
-        case .peekTabsClickBoard: return "触边展书耳，点击开便笺"
-        case .hoverAndClick: return "触边停留自动展开大笺匣"
+        case .peekTabsClickBoard: return "悬停单展此笺 · 点「匣」展全卷"
+        case .hoverAndClick: return "悬停驻留单展（防误触延迟）"
         case .hotkeyOnly: return "仅快捷键唤出"
         }
     }

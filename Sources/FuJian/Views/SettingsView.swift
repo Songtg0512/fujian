@@ -265,7 +265,7 @@ struct SettingsView: View {
                         .font(FuJianTypography.titleFont(13, mode: fontMode))
                         .foregroundStyle(palette.inkJiao)
 
-                    HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 8) {
                         ForEach(SeamDisplayMode.allCases, id: \.self) { mode in
                             choiceChip(
                                 title: mode.title,
@@ -279,7 +279,7 @@ struct SettingsView: View {
                     if preferences.seamDisplayMode != .inkBadges {
                         Divider().overlay(palette.wusilanLine)
                         HStack {
-                            Text("边缘最多展开竖排书耳数量（超出折叠为 +N）")
+                            Text("边缘最多显露微签数量（超出折叠为 +N）")
                                 .font(FuJianTypography.bodyFont(12, mode: fontMode))
                                 .foregroundStyle(palette.inkNong)
                             Spacer()
@@ -307,14 +307,14 @@ struct SettingsView: View {
                             }
                         }
                         .labelsHidden()
-                        .frame(width: 180)
+                        .frame(width: 228)
                     }
 
                     if preferences.triggerMode == .hoverAndClick {
                         Divider().overlay(palette.wusilanLine)
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
-                                Text("悬停展开防误触延迟")
+                                Text("单笺悬停展开防误触延迟")
                                     .font(FuJianTypography.bodyFont(12, mode: fontMode))
                                     .foregroundStyle(palette.inkNong)
                                 Spacer()

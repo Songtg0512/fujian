@@ -25,17 +25,25 @@ final class EdgeController: NSObject {
     private var groupTabFrames: [String: CGRect] = [:]
     private let cardUndoToast = UndoToastController()
 
+    private var peekPanel: NSPanel?
+    private var peekHost: NSHostingView<AnyView>?
+    private var peekVisible = false
+    private var peekNoteID: UUID?
+    private var peekSlipIndex: Int?
+    private var peekHovered = false
+    private var peekOpenWork: DispatchWorkItem?
+    private var peekHideWork: DispatchWorkItem?
+
     private var cancellables = Set<AnyCancellable>()
     private var mouseTimer: Timer?
     private var globalMouseMonitor: Any?
+    private var globalClickMonitor: Any?
     private let mouseLocation: () -> CGPoint
     private var dueTimer: Timer?
     private var keyMonitor: Any?
     private var dragGlow: EdgeGlowWindow?
 
-    private var openWork: DispatchWorkItem?
     private var closeWork: DispatchWorkItem?
-    private var retractWork: DispatchWorkItem?
     private var suppressHoverUntil = Date.distantPast
     private var ignoreHoverUntilExit = false
     private var lastOverdueIDs = Set<UUID>()
@@ -86,6 +94,11 @@ final class EdgeController: NSObject {
         globalMouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { [weak self] _ in
             self?.mouseTick()
         }
+        globalClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.handleGlobalOutsideClick()
+            }
+        }
         startTimers()
         applyDebugLaunchOptions()
     }
@@ -109,6 +122,8 @@ final class EdgeController: NSObject {
     // MARK: - Public Actions
 
     func openSettings() {
+        seamState.hoveredTabIndex = nil
+        hideSingleNotePeek(animated: false)
         closeBoard(animated: false)
         settings.show(
             store: store,
@@ -120,24 +135,24 @@ final class EdgeController: NSObject {
     }
 
     func toggleAllNotes() {
-        if boardVisible, boardHeldOpen {
+        if boardVisible {
             closeBoard(animated: true)
-            setEdgeExpanded(false, animated: true)
             ignoreHoverUntilExit = true
             return
         }
+        seamState.hoveredTabIndex = nil
+        hideSingleNotePeek(animated: false)
         editor.close(restoreFocus: false)
         cancelClose()
-        cancelRetract()
-        setEdgeExpanded(true, animated: true)
         showBoard()
         boardHeldOpen = boardVisible
     }
 
     func openBoard(selectingFilterID filterID: String) {
+        seamState.hoveredTabIndex = nil
+        hideSingleNotePeek(animated: false)
         boardViewState.selectedFilterID = filterID
         boardViewState.page = 0
-        setEdgeExpanded(true, animated: true)
         if boardVisible {
             refreshBoardSize(animated: true)
         } else {
@@ -150,15 +165,17 @@ final class EdgeController: NSObject {
             editor.focus()
             return
         }
+        seamState.hoveredTabIndex = nil
+        hideSingleNotePeek(animated: false)
         closeBoard(animated: false)
-        setEdgeExpanded(false, animated: false)
         let note = store.addNote(groupID: groupID)
         openEditor(noteID: note.id, isNew: true)
     }
 
     func resetPosition() {
+        seamState.hoveredTabIndex = nil
+        hideSingleNotePeek(animated: false)
         closeBoard(animated: false)
-        seamState.isExpandedOnEdge = false
         let screen = NSScreen.main ?? currentScreen
         currentScreen = screen
         preferences.anchor = EdgeAnchor(
@@ -183,6 +200,10 @@ final class EdgeController: NSObject {
             NSEvent.removeMonitor(globalMouseMonitor)
             self.globalMouseMonitor = nil
         }
+        if let globalClickMonitor {
+            NSEvent.removeMonitor(globalClickMonitor)
+            self.globalClickMonitor = nil
+        }
         dueTimer?.invalidate()
         dueTimer = nil
         if let keyMonitor {
@@ -192,6 +213,7 @@ final class EdgeController: NSObject {
         NotificationCenter.default.removeObserver(self)
         NSWorkspace.shared.notificationCenter.removeObserver(self)
         dragGlow?.hide(immediately: true)
+        hideSingleNotePeek(animated: false)
         closeBoard(animated: false)
         editor.close(restoreFocus: false, callDismiss: false)
         settings.close()
@@ -219,28 +241,18 @@ final class EdgeController: NSObject {
         let active = store.activeNotes
         seamState.activeNoteCount = active.count
 
-        seamState.peaks = active.prefix(12).map { note in
-            EdgeMountainPeak(
-                id: note.id,
-                color: note.color,
-                isOverdue: note.isOverdue,
-                isPinned: note.isPinned
-            )
-        }
-
         let topNotes = store.edgeSlipNotes(limit: preferences.slipMaxCount)
         seamState.overflowCount = max(0, active.count - topNotes.count)
         seamState.slips = topNotes.map { note in
             let grp = store.resolvedGroup(for: note)
-            let parsed = EdgeSlipItem.makeGlyphs(from: note.displayTitle, maxCount: 4)
+            let parsed = EdgeSlipItem.makeGlyphs(from: note.displayTitle, maxCount: 2)
             return EdgeSlipItem(
                 id: note.id,
                 groupID: grp.id,
                 groupName: grp.name,
                 sealCharacter: grp.sealCharacter,
                 title: note.displayTitle,
-                verticalGlyphs: parsed.glyphs,
-                hasEllipsis: parsed.truncated,
+                microGlyphs: parsed.glyphs,
                 color: note.color,
                 isOverdue: note.isOverdue,
                 isPinned: note.isPinned
@@ -262,14 +274,10 @@ final class EdgeController: NSObject {
     }
 
     private func currentSeamSize(for screen: NSScreen) -> CGSize {
-        let expanded = (preferences.seamDisplayMode == .bookmarkTabs)
-            || (seamState.isExpandedOnEdge && !seamState.isDragging)
-        return SeamMetrics.panelSize(
+        SeamMetrics.panelSize(
             mode: preferences.seamDisplayMode,
             edge: preferences.anchor.edge,
-            expanded: expanded,
             slipCount: seamState.slips.count,
-            capsuleCount: seamState.peaks.count,
             overflowCount: seamState.overflowCount,
             badgeCount: seamState.badges.count
         )
@@ -352,6 +360,24 @@ final class EdgeController: NSObject {
         if boardVisible {
             refreshBoardSize(animated: false)
         }
+        if peekVisible, let currentPeekID = peekNoteID {
+            if preferences.seamDisplayMode == .inkBadges || boardVisible || editor.isOpen {
+                seamState.hoveredTabIndex = nil
+                hideSingleNotePeek(animated: false)
+            } else if let updatedIdx = seamState.slips.firstIndex(where: { $0.id == currentPeekID }),
+                      let updatedNote = store.note(with: currentPeekID) {
+                seamState.hoveredTabIndex = updatedIdx
+                refreshPeekContent(for: updatedNote)
+                presentSingleNotePeek(slipIndex: updatedIdx, animated: true)
+            } else if let completedNote = store.note(with: currentPeekID), completedNote.isCompleted {
+                seamState.hoveredTabIndex = nil
+                refreshPeekContent(for: completedNote)
+                schedulePeekHide(after: 0.24, force: true)
+            } else {
+                seamState.hoveredTabIndex = nil
+                hideSingleNotePeek(animated: false)
+            }
+        }
     }
 
     private func installScreenAndWorkspaceObservers() {
@@ -386,6 +412,9 @@ final class EdgeController: NSObject {
         updateFullscreenVisibility()
         if !shouldHideForFullscreen() {
             seamPanel.orderFrontRegardless()
+            if peekVisible {
+                peekPanel?.orderFrontRegardless()
+            }
             if boardVisible {
                 boardPanel?.orderFrontRegardless()
             }
@@ -405,6 +434,7 @@ final class EdgeController: NSObject {
     private func updateFullscreenVisibility() {
         guard let seamPanel else { return }
         if shouldHideForFullscreen() {
+            if peekVisible { hideSingleNotePeek(animated: false) }
             if boardVisible { closeBoard(animated: false) }
             seamPanel.orderOut(nil)
         } else if !seamPanel.isVisible && !shuttingDown {
@@ -419,9 +449,14 @@ final class EdgeController: NSObject {
                 self.editor.close()
                 return nil
             }
-            if event.keyCode == 53, self.boardVisible || self.seamState.isExpandedOnEdge {
+            if event.keyCode == 53, self.peekVisible {
+                self.seamState.hoveredTabIndex = nil
+                self.hideSingleNotePeek(animated: true)
+                self.ignoreHoverUntilExit = true
+                return nil
+            }
+            if event.keyCode == 53, self.boardVisible {
                 self.closeBoard(animated: true)
-                self.setEdgeExpanded(false, animated: true)
                 self.ignoreHoverUntilExit = true
                 return nil
             }
@@ -452,134 +487,415 @@ final class EdgeController: NSObject {
         dueTimer = due
     }
 
-    // MARK: - Seam Hit-Testing, Bookmark Tabs & Auto-Retract
+    // MARK: - Seam Hit-Testing & Single-Note Hover Peek
 
-    private enum BookmarkHitZone {
-        case tab(index: Int, quickComplete: Bool)
-        case overflowPill
+    private enum EdgeStripHitZone {
+        case slip(index: Int)
+        case badge(index: Int)
+        case overflow
         case boardToggle
         case newNote
     }
 
-    private func resolveBookmarkHit(at point: CGPoint, in size: CGSize) -> BookmarkHitZone {
+    private func resolveEdgeStripHit(at point: CGPoint, in size: CGSize) -> EdgeStripHitZone {
         let isVert = preferences.anchor.edge.isVertical
         let coord = isVert ? point.y : point.x
-        let tabCount = max(1, seamState.slips.count)
-        let tabExtent = isVert ? SeamMetrics.slipHeight : SeamMetrics.horizontalSlipWidth
-        let stride = isVert ? SeamMetrics.slipStride : SeamMetrics.horizontalSlipStride
-        let stackEnd = SeamMetrics.outerPad + SeamMetrics.slipsStackSpan(slipCount: tabCount, isVertical: isVert)
 
-        if coord <= stackEnd + 1 {
-            let index = min(max(0, Int(floor((coord - SeamMetrics.outerPad) / stride))), tabCount - 1)
-            let tabStart = SeamMetrics.outerPad + CGFloat(index) * stride
-            let localInTab = coord - tabStart
-            let hitQuickComplete = isVert
-                && !seamState.slips.isEmpty
-                && seamState.hoveredTabIndex == index
-                && localInTab >= (tabExtent - 20)
-            return .tab(index: index, quickComplete: hitQuickComplete)
+        switch preferences.seamDisplayMode {
+        case .capsuleToTabs:
+            let count = max(1, seamState.slips.count)
+            let stride = SeamMetrics.itemStride(mode: .capsuleToTabs, isVertical: isVert)
+            let stackEnd = SeamMetrics.outerPad + SeamMetrics.itemsStackSpan(
+                mode: .capsuleToTabs,
+                count: count,
+                isVertical: isVert
+            )
+            if coord <= stackEnd + SeamMetrics.microTabGap * 0.5 {
+                let idx = min(max(0, Int(floor((coord - SeamMetrics.outerPad) / stride))), count - 1)
+                return .slip(index: idx)
+            }
+            var cursor = stackEnd
+            if seamState.overflowCount > 0 {
+                let ovEnd = cursor + SeamMetrics.microTabGap + SeamMetrics.overflowButtonExtent
+                if coord <= ovEnd + SeamMetrics.microTabGap * 0.5 {
+                    return .overflow
+                }
+                cursor = ovEnd
+            }
+            let boardEnd = cursor + SeamMetrics.microTabGap + SeamMetrics.boardButtonExtent
+            if coord <= boardEnd + SeamMetrics.microTabGap * 0.5 {
+                return .boardToggle
+            }
+            return .newNote
+
+        case .bookmarkTabs:
+            let count = max(1, seamState.slips.count)
+            let stride = SeamMetrics.itemStride(mode: .bookmarkTabs, isVertical: isVert)
+            let stackEnd = SeamMetrics.outerPad + SeamMetrics.itemsStackSpan(
+                mode: .bookmarkTabs,
+                count: count,
+                isVertical: isVert
+            )
+            if coord <= stackEnd + SeamMetrics.slimTickGap * 0.5 {
+                let idx = min(max(0, Int(floor((coord - SeamMetrics.outerPad) / stride))), count - 1)
+                return .slip(index: idx)
+            }
+            var cursor = stackEnd
+            if seamState.overflowCount > 0 {
+                let ovEnd = cursor + SeamMetrics.slimTickGap + 16
+                if coord <= ovEnd + SeamMetrics.slimTickGap * 0.5 {
+                    return .overflow
+                }
+                cursor = ovEnd
+            }
+            let boardEnd = cursor + SeamMetrics.slimTickGap + 18
+            if coord <= boardEnd + SeamMetrics.slimTickGap * 0.5 {
+                return .boardToggle
+            }
+            return .newNote
+
+        case .inkBadges:
+            let count = max(1, seamState.badges.count)
+            let stride: CGFloat = 30
+            let stackEnd = SeamMetrics.outerPad + CGFloat(count) * 26 + CGFloat(count - 1) * 4
+            if coord <= stackEnd + 2 {
+                let idx = min(max(0, Int(floor((coord - SeamMetrics.outerPad) / stride))), count - 1)
+                return .badge(index: idx)
+            }
+            return .newNote
         }
-
-        var cursor = stackEnd
-        if seamState.overflowCount > 0 {
-            let ovEnd = cursor + SeamMetrics.sealGap + (isVert ? SeamMetrics.overflowSealExtent : 32)
-            if coord <= ovEnd { return .overflowPill }
-            cursor = ovEnd
-        }
-
-        let boardEnd = cursor + SeamMetrics.sealGap + (isVert ? SeamMetrics.boardSealExtent : 28)
-        if coord <= boardEnd { return .boardToggle }
-        return .newNote
     }
 
     private func handleSeamHoverPoint(_ point: CGPoint?, in size: CGSize) -> String? {
         guard let point else {
-            if seamState.hoveredTabIndex != nil { seamState.hoveredTabIndex = nil }
-            return nil
-        }
-
-        let showingTabs = preferences.seamDisplayMode == .bookmarkTabs
-            || (preferences.seamDisplayMode == .capsuleToTabs && seamState.isExpandedOnEdge)
-        guard showingTabs else {
-            if seamState.hoveredTabIndex != nil { seamState.hoveredTabIndex = nil }
-            return nil
-        }
-
-        switch resolveBookmarkHit(at: point, in: size) {
-        case .tab(let idx, let quickComplete):
-            if seamState.hoveredTabIndex != idx { seamState.hoveredTabIndex = idx }
-            guard seamState.slips.indices.contains(idx) else { return "点击研墨题新笺" }
-            let slip = seamState.slips[idx]
-            if quickComplete {
-                return "点击「完」印直接将《\(slip.title)》标记已毕"
+            cancelPeekOpen()
+            if peekVisible {
+                schedulePeekHide(after: 0.16)
+            } else if seamState.hoveredTabIndex != nil {
+                seamState.hoveredTabIndex = nil
             }
-            return "\(slip.sealCharacter)·\(slip.groupName)｜\(slip.title)\n点签身编辑 · 点底部「完」印秒勾已毕"
-        case .overflowPill:
+            return nil
+        }
+
+        switch resolveEdgeStripHit(at: point, in: size) {
+        case .slip(let idx):
+            guard preferences.triggerMode != .hotkeyOnly else {
+                if seamState.hoveredTabIndex != nil { seamState.hoveredTabIndex = nil }
+                return nil
+            }
+            if seamState.slips.isEmpty {
+                if seamState.hoveredTabIndex != 0 { seamState.hoveredTabIndex = 0 }
+                hideSingleNotePeek(animated: true)
+                return "暂无活跃便笺 · 点击研墨题新笺"
+            }
+            guard seamState.slips.indices.contains(idx) else { return nil }
+            if seamState.hoveredTabIndex != idx {
+                seamState.hoveredTabIndex = idx
+            }
+            if !boardVisible,
+               !editor.isOpen,
+               !seamState.isDragging,
+               !ignoreHoverUntilExit,
+               Date() >= suppressHoverUntil {
+                cancelPeekHide()
+                let immediate = (preferences.triggerMode == .peekTabsClickBoard) || peekVisible
+                requestSingleNotePeek(slipIndex: idx, immediate: immediate)
+            }
+            return nil
+
+        case .badge(let idx):
+            cancelPeekOpen()
             if seamState.hoveredTabIndex != nil { seamState.hoveredTabIndex = nil }
-            return "余 \(seamState.overflowCount) 笺未露，点击展卷全览"
+            hideSingleNotePeek(animated: true)
+            if seamState.badges.indices.contains(idx) {
+                let b = seamState.badges[idx]
+                return "\(b.sealCharacter)·\(b.name)（\(b.count) 笺）· 点击展开该卷"
+            }
+            return "点击展开山水笺匣"
+
+        case .overflow:
+            cancelPeekOpen()
+            if seamState.hoveredTabIndex != nil { seamState.hoveredTabIndex = nil }
+            hideSingleNotePeek(animated: true)
+            return "余 \(seamState.overflowCount) 笺未露 · 点击展卷全览"
+
         case .boardToggle:
+            cancelPeekOpen()
             if seamState.hoveredTabIndex != nil { seamState.hoveredTabIndex = nil }
-            return boardVisible ? "收卷" : "展卷 · 打开山水笺匣总览全部分类"
+            hideSingleNotePeek(animated: true)
+            return boardVisible ? "收起山水笺匣" : "展开山水笺匣总览全卷"
+
         case .newNote:
+            cancelPeekOpen()
             if seamState.hoveredTabIndex != nil { seamState.hoveredTabIndex = nil }
-            return "题新笺（\(preferences.newNoteHotKey.label)）"
+            hideSingleNotePeek(animated: true)
+            return "研墨题新笺（\(preferences.newNoteHotKey.label)）"
         }
     }
 
-    private func setEdgeExpanded(_ expanded: Bool, animated: Bool) {
-        if !expanded { seamState.hoveredTabIndex = nil }
-        guard seamState.isExpandedOnEdge != expanded else { return }
-        seamState.isExpandedOnEdge = expanded
-        refreshSeam(reposition: true, animated: animated)
-        if boardVisible {
-            refreshBoardSize(animated: animated)
+    private func requestSingleNotePeek(slipIndex: Int, immediate: Bool) {
+        if immediate {
+            cancelPeekOpen()
+            presentSingleNotePeek(slipIndex: slipIndex, animated: true)
+            return
         }
-    }
-
-    private func scheduleEdgeRetract(after delay: TimeInterval) {
-        guard seamState.isExpandedOnEdge, !boardHeldOpen, draggedCardID == nil, retractWork == nil else { return }
+        cancelPeekOpen()
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
-            self.retractWork = nil
-            guard self.seamState.isExpandedOnEdge,
-                  !self.boardVisible,
-                  !self.boardHeldOpen,
-                  self.draggedCardID == nil else { return }
-            let mouse = self.currentMouseLocation()
-            let insideSeam = self.seamPanel.frame.insetBy(dx: -6, dy: -6).contains(mouse)
-            guard !insideSeam else { return }
-            self.seamState.isHovered = false
-            self.setEdgeExpanded(false, animated: true)
+            self.peekOpenWork = nil
+            guard !self.boardVisible,
+                  !self.editor.isOpen,
+                  !self.ignoreHoverUntilExit,
+                  self.seamState.hoveredTabIndex == slipIndex,
+                  Date() >= self.suppressHoverUntil else { return }
+            self.presentSingleNotePeek(slipIndex: slipIndex, animated: true)
         }
-        retractWork = work
+        peekOpenWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + hoverDelaySeconds(), execute: work)
+    }
+
+    private func cancelPeekOpen() {
+        peekOpenWork?.cancel()
+        peekOpenWork = nil
+    }
+
+    private func schedulePeekHide(after delay: TimeInterval, force: Bool = false) {
+        if force {
+            peekHideWork?.cancel()
+            peekHideWork = nil
+        } else if peekHideWork != nil {
+            return
+        }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.peekHideWork = nil
+            guard self.peekVisible else { return }
+            if !force {
+                let mouse = self.currentMouseLocation()
+                let insidePeek = self.peekPanel?.frame.insetBy(dx: -10, dy: -10).contains(mouse) ?? false
+                if self.peekHovered || insidePeek {
+                    return
+                }
+                if self.seamPanel.frame.insetBy(dx: -4, dy: -4).contains(mouse) {
+                    let local = CGPoint(
+                        x: mouse.x - self.seamPanel.frame.minX,
+                        y: self.seamPanel.frame.maxY - mouse.y
+                    )
+                    if case .slip = self.resolveEdgeStripHit(at: local, in: self.seamPanel.frame.size) {
+                        return
+                    }
+                }
+            }
+            self.seamState.hoveredTabIndex = nil
+            self.hideSingleNotePeek(animated: true)
+        }
+        peekHideWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
-    private func cancelRetract() {
-        retractWork?.cancel()
-        retractWork = nil
+    private func cancelPeekHide() {
+        peekHideWork?.cancel()
+        peekHideWork = nil
+    }
+
+    private func makePeekRootView(for note: StickyNote) -> AnyView {
+        let group = store.resolvedGroup(for: note)
+        let palette = ShanshuiPalette.current(for: preferences.themeMode)
+        let noteID = note.id
+        return AnyView(
+            SingleNotePeekView(
+                note: note,
+                group: group,
+                palette: palette,
+                fontMode: preferences.typographyMode,
+                fontSize: preferences.noteFontSize,
+                mountainDensity: preferences.mountainDensity,
+                onHover: { [weak self] hovering in
+                    guard let self else { return }
+                    self.peekHovered = hovering
+                    if hovering {
+                        self.cancelPeekHide()
+                    } else {
+                        self.schedulePeekHide(after: 0.16)
+                    }
+                },
+                onOpenEditor: { [weak self] in
+                    guard let self else { return }
+                    self.hideSingleNotePeek(animated: false)
+                    self.openEditor(noteID: noteID, isNew: false)
+                },
+                onToggleComplete: { [weak self] in
+                    self?.store.toggleComplete(id: noteID)
+                }
+            )
+        )
+    }
+
+    private func refreshPeekContent(for note: StickyNote) {
+        guard let peekHost else { return }
+        peekHost.rootView = makePeekRootView(for: note)
+    }
+
+    private func presentSingleNotePeek(slipIndex: Int, animated: Bool) {
+        guard !boardVisible,
+              !editor.isOpen,
+              !seamState.isDragging,
+              seamState.slips.indices.contains(slipIndex) else { return }
+        let slip = seamState.slips[slipIndex]
+        guard let note = store.note(with: slip.id) else { return }
+
+        let destination = peekFrame(forSlipIndex: slipIndex, screen: currentScreen)
+
+        if peekVisible, let panel = peekPanel, let host = peekHost {
+            if peekNoteID == note.id && peekSlipIndex == slipIndex && panel.frame == destination {
+                return
+            }
+            peekNoteID = note.id
+            peekSlipIndex = slipIndex
+            host.rootView = makePeekRootView(for: note)
+            if animated {
+                NSAnimationContext.runAnimationGroup { context in
+                    context.duration = 0.14
+                    context.timingFunction = CAMediaTimingFunction(controlPoints: 0.18, 1.0, 0.3, 1.0)
+                    panel.animator().setFrame(destination, display: true)
+                    panel.animator().alphaValue = 1
+                }
+            } else {
+                panel.setFrame(destination, display: true)
+                panel.alphaValue = 1
+            }
+            return
+        }
+
+        peekPanel?.orderOut(nil)
+        let start = peekStartFrame(destination: destination)
+        let panel = PanelFactory.make(frame: start, keyable: false)
+        panel.hasShadow = true
+        panel.level = .screenSaver
+
+        let host = FirstMouseHostingView(rootView: makePeekRootView(for: note))
+        host.frame = NSRect(origin: .zero, size: SeamMetrics.singlePeekSize)
+        host.autoresizingMask = [.width, .height]
+        panel.contentView = host
+        panel.alphaValue = 0
+        panel.ignoresMouseEvents = false
+        panel.orderFrontRegardless()
+
+        peekPanel = panel
+        peekHost = host
+        peekVisible = true
+        peekNoteID = note.id
+        peekSlipIndex = slipIndex
+        peekHovered = false
+
+        if animated {
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.16
+                context.timingFunction = CAMediaTimingFunction(controlPoints: 0.18, 1.0, 0.3, 1.0)
+                panel.animator().setFrame(destination, display: true)
+                panel.animator().alphaValue = 1
+            }
+        } else {
+            panel.setFrame(destination, display: true)
+            panel.alphaValue = 1
+        }
+    }
+
+    private func hideSingleNotePeek(animated: Bool) {
+        cancelPeekOpen()
+        cancelPeekHide()
+        peekHovered = false
+        peekNoteID = nil
+        peekSlipIndex = nil
+
+        guard peekVisible || peekPanel != nil else { return }
+        peekVisible = false
+        guard let panel = peekPanel else { return }
+        peekPanel = nil
+        peekHost = nil
+        panel.ignoresMouseEvents = true
+
+        if animated, !shuttingDown {
+            let target = peekStartFrame(destination: panel.frame)
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.13
+                context.timingFunction = CAMediaTimingFunction(name: .easeIn)
+                panel.animator().setFrame(target, display: true)
+                panel.animator().alphaValue = 0
+            } completionHandler: {
+                panel.orderOut(nil)
+                panel.alphaValue = 1
+            }
+        } else {
+            panel.orderOut(nil)
+        }
+    }
+
+    private func peekFrame(forSlipIndex index: Int, screen: NSScreen) -> CGRect {
+        let size = SeamMetrics.singlePeekSize
+        let usable = screen.visibleFrame
+        let seam = seamPanel.frame
+        let gap: CGFloat = 5
+        let isVert = preferences.anchor.edge.isVertical
+        let stride = SeamMetrics.itemStride(mode: preferences.seamDisplayMode, isVertical: isVert)
+        let extent = SeamMetrics.itemExtent(mode: preferences.seamDisplayMode, isVertical: isVert)
+
+        var x: CGFloat
+        var y: CGFloat
+
+        switch preferences.anchor.edge {
+        case .left:
+            let slipCenterY = seam.maxY - SeamMetrics.outerPad - CGFloat(index) * stride - extent / 2
+            x = seam.maxX + gap
+            y = slipCenterY - size.height / 2
+        case .right:
+            let slipCenterY = seam.maxY - SeamMetrics.outerPad - CGFloat(index) * stride - extent / 2
+            x = seam.minX - gap - size.width
+            y = slipCenterY - size.height / 2
+        case .top:
+            let slipCenterX = seam.minX + SeamMetrics.outerPad + CGFloat(index) * stride + extent / 2
+            x = slipCenterX - size.width / 2
+            y = seam.minY - gap - size.height
+        case .bottom:
+            let slipCenterX = seam.minX + SeamMetrics.outerPad + CGFloat(index) * stride + extent / 2
+            x = slipCenterX - size.width / 2
+            y = seam.maxY + gap
+        }
+
+        x = EdgeGeometry.clamp(x, lower: usable.minX + 8, upper: usable.maxX - size.width - 8)
+        y = EdgeGeometry.clamp(y, lower: usable.minY + 8, upper: usable.maxY - size.height - 8)
+        return CGRect(x: x, y: y, width: size.width, height: size.height).integral
+    }
+
+    private func peekStartFrame(destination: CGRect) -> CGRect {
+        var start = destination
+        switch preferences.anchor.edge {
+        case .left: start.origin.x -= 12
+        case .right: start.origin.x += 12
+        case .top: start.origin.y += 10
+        case .bottom: start.origin.y -= 10
+        }
+        return start
     }
 
     private func collapseAllToEdge() {
+        seamState.hoveredTabIndex = nil
+        hideSingleNotePeek(animated: true)
         closeBoard(animated: true)
-        setEdgeExpanded(false, animated: true)
-        suppressHoverUntil = Date().addingTimeInterval(0.45)
+        suppressHoverUntil = Date().addingTimeInterval(0.4)
         ignoreHoverUntilExit = true
     }
 
     private func handleSeamTap(at point: CGPoint, in size: CGSize) {
         guard preferences.triggerMode != .hotkeyOnly else { return }
 
-        switch preferences.seamDisplayMode {
-        case .inkBadges:
+        switch resolveEdgeStripHit(at: point, in: size) {
+        case .badge(let index):
             let items = seamState.badges
-            guard !items.isEmpty else {
+            guard items.indices.contains(index) else {
                 if boardVisible { collapseAllToEdge() } else { showBoard() }
                 return
             }
-            let step: CGFloat = seamState.isExpandedOnEdge ? (SeamMetrics.badgeSize + SeamMetrics.badgeSpacing) : 32
-            let coord = preferences.anchor.edge.isVertical ? point.y : point.x
-            let index = min(max(0, Int(floor((coord - SeamMetrics.outerPad) / step))), items.count - 1)
             let targetID = items[index].id
             if boardVisible && boardViewState.selectedFilterID == targetID {
                 collapseAllToEdge()
@@ -587,45 +903,39 @@ final class EdgeController: NSObject {
                 openBoard(selectingFilterID: targetID)
             }
 
-        case .capsuleToTabs where !seamState.isExpandedOnEdge:
-            setEdgeExpanded(true, animated: true)
-
-        case .capsuleToTabs, .bookmarkTabs:
-            switch resolveBookmarkHit(at: point, in: size) {
-            case .tab(let idx, let quickComplete):
-                if seamState.slips.isEmpty {
-                    createNote()
-                    return
-                }
-                guard seamState.slips.indices.contains(idx) else { return }
-                let noteID = seamState.slips[idx].id
-                if quickComplete {
-                    store.toggleComplete(id: noteID)
-                } else if editor.editingNoteID == noteID {
-                    editor.close()
-                } else {
-                    openEditor(noteID: noteID, isNew: false)
-                }
-            case .overflowPill, .boardToggle:
-                if boardVisible {
-                    collapseAllToEdge()
-                } else {
-                    boardViewState.selectedFilterID = TagGroup.allFilterID
-                    showBoard()
-                }
-            case .newNote:
+        case .slip(let idx):
+            if seamState.slips.isEmpty {
                 createNote()
+                return
             }
+            guard seamState.slips.indices.contains(idx) else { return }
+            let noteID = seamState.slips[idx].id
+            hideSingleNotePeek(animated: false)
+            if editor.editingNoteID == noteID {
+                editor.close()
+            } else {
+                openEditor(noteID: noteID, isNew: false)
+            }
+
+        case .overflow, .boardToggle:
+            if boardVisible {
+                collapseAllToEdge()
+            } else {
+                hideSingleNotePeek(animated: false)
+                boardViewState.selectedFilterID = TagGroup.allFilterID
+                showBoard()
+            }
+
+        case .newNote:
+            createNote()
         }
     }
 
     private func handleSeamRightClick(at point: CGPoint, in size: CGSize, event: NSEvent, view: NSView) {
-        let showingTabs = preferences.seamDisplayMode == .bookmarkTabs
-            || (preferences.seamDisplayMode == .capsuleToTabs && seamState.isExpandedOnEdge)
+        hideSingleNotePeek(animated: false)
         let menu = NSMenu()
 
-        if showingTabs,
-           case .tab(let idx, _) = resolveBookmarkHit(at: point, in: size),
+        if case .slip(let idx) = resolveEdgeStripHit(at: point, in: size),
            seamState.slips.indices.contains(idx) {
             let slip = seamState.slips[idx]
             let completeItem = NSMenuItem(
@@ -738,11 +1048,10 @@ final class EdgeController: NSObject {
 
     private func beginDrag() {
         guard !preferences.isPositionLocked else { return }
-        cancelOpen()
         cancelClose()
-        cancelRetract()
+        seamState.hoveredTabIndex = nil
+        hideSingleNotePeek(animated: false)
         closeBoard(animated: false)
-        seamState.isExpandedOnEdge = false
         seamState.isHovered = true
         seamState.isDragging = true
         refreshSeam(reposition: false, animated: false)
@@ -799,31 +1108,39 @@ final class EdgeController: NSObject {
         Double(preferences.hoverOpenDelayMs) / 1000.0
     }
 
+    private func handleGlobalOutsideClick() {
+        guard !shuttingDown, !seamState.isDragging else { return }
+        let mouse = currentMouseLocation()
+        if seamPanel.frame.insetBy(dx: -4, dy: -4).contains(mouse) {
+            return
+        }
+        if peekVisible, !(peekPanel?.frame.insetBy(dx: -4, dy: -4).contains(mouse) ?? false) {
+            seamState.hoveredTabIndex = nil
+            hideSingleNotePeek(animated: true)
+        }
+        if boardVisible, !(boardPanel?.frame.insetBy(dx: -4, dy: -4).contains(mouse) ?? false) {
+            closeBoard(animated: true)
+        }
+    }
+
     private func seamHoverChanged(_ inside: Bool) {
         guard !shuttingDown, !demoMode, !seamState.isDragging else { return }
         seamState.isHovered = inside
         if inside {
-            cancelRetract()
+            cancelPeekHide()
             if boardVisible {
                 cancelClose()
-                return
-            }
-            guard !editor.isOpen,
-                  !ignoreHoverUntilExit,
-                  Date() >= suppressHoverUntil else { return }
-            if preferences.triggerMode != .hotkeyOnly {
-                setEdgeExpanded(true, animated: true)
-            }
-            if preferences.triggerMode == .hoverAndClick {
-                scheduleOpen(after: hoverDelaySeconds())
             }
         } else {
             ignoreHoverUntilExit = false
-            cancelOpen()
+            cancelPeekOpen()
+            if peekVisible {
+                schedulePeekHide(after: 0.16)
+            } else if seamState.hoveredTabIndex != nil {
+                seamState.hoveredTabIndex = nil
+            }
             if boardVisible, !isMouseInsideBoard() {
                 scheduleClose(after: 0.26)
-            } else if !boardVisible {
-                scheduleEdgeRetract(after: 0.22)
             }
         }
     }
@@ -835,9 +1152,9 @@ final class EdgeController: NSObject {
 
         let mouse = currentMouseLocation()
 
-        // Follow-mouse multi-monitor strategy when board is closed
+        // Follow-mouse multi-monitor strategy when board & peek are closed
         if !boardVisible,
-           !seamState.isExpandedOnEdge,
+           !peekVisible,
            preferences.screenStrategy == .followMouse,
            let hoveredScreen = screen(containing: mouse),
            Self.displayID(for: hoveredScreen) != Self.displayID(for: currentScreen) {
@@ -845,38 +1162,43 @@ final class EdgeController: NSObject {
             refreshSeam(reposition: true, animated: false)
         }
 
-        let insideSeam = seamPanel.frame.insetBy(dx: -6, dy: -6).contains(mouse)
+        let insideSeam = seamPanel.frame.insetBy(dx: -5, dy: -5).contains(mouse)
         let insideBoard = boardVisible && (boardPanel?.frame.insetBy(dx: -8, dy: -8).contains(mouse) ?? false)
+        let insidePeek = peekVisible && (peekPanel?.frame.insetBy(dx: -10, dy: -10).contains(mouse) ?? false)
 
         if seamState.isHovered != insideSeam {
             seamState.isHovered = insideSeam
         }
-        if !insideSeam {
+        if !insideSeam && !insidePeek {
             ignoreHoverUntilExit = false
         }
 
         if boardVisible {
             if insideSeam || insideBoard {
                 cancelClose()
-                cancelRetract()
             } else {
                 scheduleClose(after: 0.28)
             }
-        } else {
-            if insideSeam, !editor.isOpen, !ignoreHoverUntilExit, Date() >= suppressHoverUntil {
-                cancelRetract()
-                if preferences.triggerMode != .hotkeyOnly {
-                    setEdgeExpanded(true, animated: true)
-                }
-                if preferences.triggerMode == .hoverAndClick {
-                    scheduleOpen(after: hoverDelaySeconds())
-                }
-            } else if !insideSeam {
-                cancelOpen()
-                if seamState.isExpandedOnEdge {
-                    scheduleEdgeRetract(after: 0.22)
-                }
+            return
+        }
+
+        if seamPanel.frame.contains(mouse),
+           !editor.isOpen,
+           !ignoreHoverUntilExit,
+           Date() >= suppressHoverUntil {
+            let local = CGPoint(
+                x: mouse.x - seamPanel.frame.minX,
+                y: seamPanel.frame.maxY - mouse.y
+            )
+            _ = handleSeamHoverPoint(local, in: seamPanel.frame.size)
+        } else if peekVisible {
+            if insideSeam || insidePeek || peekHovered {
+                cancelPeekHide()
+            } else {
+                schedulePeekHide(after: 0.15)
             }
+        } else if !insideSeam, seamState.hoveredTabIndex != nil {
+            seamState.hoveredTabIndex = nil
         }
     }
 
@@ -892,28 +1214,6 @@ final class EdgeController: NSObject {
         dueTick()
     }
 
-    private func scheduleOpen(after delay: TimeInterval) {
-        guard openWork == nil, !boardVisible, !editor.isOpen else { return }
-        let work = DispatchWorkItem { [weak self] in
-            guard let self else { return }
-            self.openWork = nil
-            guard !self.boardVisible,
-                  !self.editor.isOpen,
-                  !self.ignoreHoverUntilExit,
-                  self.preferences.triggerMode == .hoverAndClick,
-                  self.seamPanel.frame.insetBy(dx: -6, dy: -6).contains(self.currentMouseLocation()),
-                  Date() >= self.suppressHoverUntil else { return }
-            self.showBoard()
-        }
-        openWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
-    }
-
-    private func cancelOpen() {
-        openWork?.cancel()
-        openWork = nil
-    }
-
     private func scheduleClose(after delay: TimeInterval) {
         guard boardVisible, !boardHeldOpen, draggedCardID == nil, closeWork == nil else { return }
         let work = DispatchWorkItem { [weak self] in
@@ -925,7 +1225,6 @@ final class EdgeController: NSObject {
             let insideBoard = self.boardPanel?.frame.insetBy(dx: -8, dy: -8).contains(mouse) ?? false
             guard !insideSeam, !insideBoard else { return }
             self.closeBoard(animated: true)
-            self.setEdgeExpanded(false, animated: true)
         }
         closeWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
@@ -961,7 +1260,8 @@ final class EdgeController: NSObject {
 
     func showBoard() {
         guard !boardVisible, !editor.isOpen else { return }
-        cancelOpen()
+        seamState.hoveredTabIndex = nil
+        hideSingleNotePeek(animated: false)
         cancelClose()
 
         // Ensure selected group still exists
@@ -1012,7 +1312,6 @@ final class EdgeController: NSObject {
     func closeBoard(animated: Bool) {
         boardHeldOpen = false
         draggedCardID = nil
-        cancelOpen()
         cancelClose()
 
         guard boardVisible || boardPanel != nil else {
@@ -1204,12 +1503,11 @@ final class EdgeController: NSObject {
 
     private func openEditor(noteID: UUID, isNew: Bool) {
         guard let note = store.note(with: noteID) else { return }
-        cancelOpen()
         cancelClose()
-        cancelRetract()
+        seamState.hoveredTabIndex = nil
+        hideSingleNotePeek(animated: false)
         closeBoard(animated: false)
         seamState.isHovered = false
-        setEdgeExpanded(false, animated: false)
         suppressHoverUntil = Date().addingTimeInterval(0.3)
 
         editor.open(
@@ -1225,7 +1523,6 @@ final class EdgeController: NSObject {
                     self.preferences.anchor = snappedAnchor
                 }
                 self.syncSeamState()
-                self.setEdgeExpanded(false, animated: true)
                 self.refreshSeam(reposition: true, animated: true)
                 self.suppressHoverUntil = Date().addingTimeInterval(0.5)
                 NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
@@ -1259,6 +1556,8 @@ final class EdgeController: NSObject {
 
     @objc private func screensChanged() {
         guard !seamState.isDragging else { return }
+        seamState.hoveredTabIndex = nil
+        hideSingleNotePeek(animated: false)
         closeBoard(animated: false)
         currentScreen = Self.resolveInitialScreen(for: preferences)
         refreshSeam(reposition: true, animated: false)
