@@ -488,10 +488,15 @@ final class EdgeController: NSObject {
                 return nil
             }
             if flags.contains(.command),
-               event.charactersIgnoringModifiers?.lowercased() == "w",
-               self.editor.isOpen {
-                self.editor.close()
-                return nil
+               event.charactersIgnoringModifiers?.lowercased() == "w" {
+                if self.editor.isOpen {
+                    self.editor.close()
+                    return nil
+                }
+                if self.settings.isOpen {
+                    self.settings.close()
+                    return nil
+                }
             }
             return event
         }

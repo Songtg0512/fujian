@@ -2,13 +2,17 @@ import AppKit
 import FuJianCore
 import SwiftUI
 
+private final class MovableVisualEffectView: NSVisualEffectView {
+    override var mouseDownCanMoveWindow: Bool { true }
+}
+
 struct VisualEffectView: NSViewRepresentable {
     var material: NSVisualEffectView.Material = .popover
     var blendingMode: NSVisualEffectView.BlendingMode = .behindWindow
     var isDark: Bool = false
 
     func makeNSView(context: Context) -> NSVisualEffectView {
-        let view = NSVisualEffectView()
+        let view = MovableVisualEffectView()
         apply(to: view)
         return view
     }
@@ -316,5 +320,95 @@ struct ShanshuiFrostedContainer<Content: View>: View {
                 .strokeBorder(palette.wusilanLine, lineWidth: 0.75)
                 .allowsHitTesting(false)
         )
+    }
+}
+
+/// AppKit-backed drag region that initiates smooth native OS window dragging (`performDrag(with:)`).
+struct NativeWindowDragArea: NSViewRepresentable {
+    func makeNSView(context: Context) -> NativeDragNSView {
+        NativeDragNSView()
+    }
+
+    func updateNSView(_ nsView: NativeDragNSView, context: Context) {}
+}
+
+final class NativeDragNSView: NSView {
+    override var mouseDownCanMoveWindow: Bool { true }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func mouseDown(with event: NSEvent) {
+        window?.performDrag(with: event)
+    }
+}
+
+/// Three mineral-toned macOS window control buttons (关闭 / 最小化 / 居中归位) embedded harmoniously inside Xuan-paper views.
+struct InPageWindowControls: View {
+    let onClose: () -> Void
+    let onMinimize: () -> Void
+    let onRecenter: () -> Void
+
+    @State private var isGroupHovered = false
+
+    var body: some View {
+        HStack(spacing: 8) {
+            circleButton(
+                fill: Color(hex: 0xD44C3A),
+                border: Color(hex: 0xAD3627),
+                symbol: "xmark",
+                symbolSize: 7.2,
+                help: "关闭偏好规制（⌘W）",
+                action: onClose
+            )
+
+            circleButton(
+                fill: Color(hex: 0xD99E36),
+                border: Color(hex: 0xB37E20),
+                symbol: "minus",
+                symbolSize: 7.5,
+                help: "最小化窗口（⌘M）",
+                action: onMinimize
+            )
+
+            circleButton(
+                fill: Color(hex: 0x4E946D),
+                border: Color(hex: 0x397553),
+                symbol: "arrow.up.left.and.arrow.down.right",
+                symbolSize: 6.6,
+                help: "窗口回归屏幕正中",
+                action: onRecenter
+            )
+        }
+        .padding(.vertical, 2)
+        .contentShape(Rectangle())
+        .onHover { isGroupHovered = $0 }
+    }
+
+    private func circleButton(
+        fill: Color,
+        border: Color,
+        symbol: String,
+        symbolSize: CGFloat,
+        help: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            ZStack {
+                Circle()
+                    .fill(fill)
+                    .overlay(
+                        Circle().strokeBorder(border.opacity(0.75), lineWidth: 0.7)
+                    )
+
+                if isGroupHovered {
+                    Image(systemName: symbol)
+                        .font(.system(size: symbolSize, weight: .black))
+                        .foregroundStyle(Color.black.opacity(0.68))
+                }
+            }
+            .frame(width: 12.5, height: 12.5)
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help(help)
     }
 }

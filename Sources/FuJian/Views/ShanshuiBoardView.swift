@@ -233,6 +233,7 @@ struct ShanshuiBoardView: View {
             .help("收起全局笺匣（Esc）")
         }
         .frame(height: BoardMetrics.headerHeight - 6)
+        .background(NativeWindowDragArea())
     }
 
     // MARK: - Explicit Category Scroll Tabs (需求 4)

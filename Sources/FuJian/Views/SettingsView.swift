@@ -35,6 +35,9 @@ struct SettingsView: View {
     @ObservedObject var preferences: AppPreferences
     let onResetPosition: () -> Void
     let onRevealStorage: () -> Void
+    var onCloseWindow: () -> Void = {}
+    var onMinimizeWindow: () -> Void = {}
+    var onRecenterWindow: () -> Void = {}
 
     @State private var selectedSection: SettingsSection = .position
     @State private var recordingTarget: RecordingTarget?
@@ -67,6 +70,7 @@ struct SettingsView: View {
             }
         }
         .frame(width: Layout.settingsSize.width, height: Layout.settingsSize.height)
+        .ignoresSafeArea()
         .onAppear {
             launchAtLoginEnabled = LaunchAtLogin.isRegistered
         }
@@ -92,59 +96,75 @@ struct SettingsView: View {
     // MARK: - Left Folio Index Sidebar
 
     private var folioSidebar: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 10) {
-                XilingSealStamp(
-                    text: "浮笺",
-                    variant: .whiteCut,
-                    fontSize: 12.5,
-                    sealColor: palette.sealRed
-                )
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("偏好规制")
-                        .font(FuJianTypography.titleFont(16, mode: fontMode, weight: .bold))
-                        .foregroundStyle(palette.inkJiao)
-                    Text("一笺山水 · 顺手合度")
-                        .font(FuJianTypography.bodyFont(10.5, mode: fontMode))
-                        .foregroundStyle(palette.inkDan)
+        ZStack {
+            NativeWindowDragArea()
+
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    InPageWindowControls(
+                        onClose: onCloseWindow,
+                        onMinimize: onMinimizeWindow,
+                        onRecenter: onRecenterWindow
+                    )
+                    Spacer()
                 }
-            }
-            .padding(.bottom, 18)
+                .padding(.bottom, 14)
 
-            WusilanRule(palette: palette, verticalPadding: 0)
-                .padding(.bottom, 12)
-
-            VStack(alignment: .leading, spacing: 6) {
-                ForEach(SettingsSection.allCases) { section in
-                    sidebarChapterRow(section)
-                }
-            }
-
-            Spacer(minLength: 12)
-
-            WusilanRule(palette: palette, verticalPadding: 0)
-                .padding(.bottom, 10)
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text("案头在办 \(store.activeNotes.count) 笺 · 共 \(store.orderedGroups.count) 卷")
-                    .font(FuJianTypography.bodyFont(10.5, mode: fontMode))
-                    .foregroundStyle(palette.inkQing)
-
-                Button(action: onRevealStorage) {
-                    HStack(spacing: 5) {
-                        Text("打开本地数据目录")
-                            .font(FuJianTypography.bodyFont(11.2, mode: fontMode, weight: .medium))
-                        Text("▸")
-                            .font(FuJianTypography.bodyFont(11, mode: fontMode))
+                HStack(spacing: 10) {
+                    XilingSealStamp(
+                        text: "浮笺",
+                        variant: .whiteCut,
+                        fontSize: 12.5,
+                        sealColor: palette.sealRed
+                    )
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("偏好规制")
+                            .font(FuJianTypography.titleFont(16, mode: fontMode, weight: .bold))
+                            .foregroundStyle(palette.inkJiao)
+                        Text("一笺山水 · 顺手合度")
+                            .font(FuJianTypography.bodyFont(10.5, mode: fontMode))
+                            .foregroundStyle(palette.inkDan)
                     }
-                    .foregroundStyle(palette.inkNong)
                 }
-                .buttonStyle(.plain)
+                .allowsHitTesting(false)
+                .padding(.bottom, 16)
+
+                WusilanRule(palette: palette, verticalPadding: 0)
+                    .padding(.bottom, 12)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(SettingsSection.allCases) { section in
+                        sidebarChapterRow(section)
+                    }
+                }
+
+                Spacer(minLength: 12)
+
+                WusilanRule(palette: palette, verticalPadding: 0)
+                    .padding(.bottom, 10)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("案头在办 \(store.activeNotes.count) 笺 · 共 \(store.orderedGroups.count) 卷")
+                        .font(FuJianTypography.bodyFont(10.5, mode: fontMode))
+                        .foregroundStyle(palette.inkQing)
+                        .allowsHitTesting(false)
+
+                    Button(action: onRevealStorage) {
+                        HStack(spacing: 5) {
+                            Text("打开本地数据目录")
+                                .font(FuJianTypography.bodyFont(11.2, mode: fontMode, weight: .medium))
+                            Text("▸")
+                                .font(FuJianTypography.bodyFont(11, mode: fontMode))
+                        }
+                        .foregroundStyle(palette.inkNong)
+                    }
+                    .buttonStyle(.plain)
+                }
             }
+            .padding(.top, 16)
+            .padding(.horizontal, 18)
+            .padding(.bottom, 18)
         }
-        .padding(.top, 42) // Clear macOS window traffic lights cleanly
-        .padding(.horizontal, 18)
-        .padding(.bottom, 18)
         .frame(width: 206)
     }
 
@@ -198,23 +218,52 @@ struct SettingsView: View {
 
     // MARK: - Right Editorial Folio Pane
 
+    private var activeChapterTitle: (title: String, subtitle: String) {
+        switch selectedSection {
+        case .position:
+            return ("屏风贴靠方位与多屏归属", "点选屏风四缘或拨动墨尺，精准安顿微签栖止之处")
+        case .seam:
+            return ("贴边微签形态与单笺抽展", "静默齐整贴靠屏缘；悬停哪一枚，仅单独抽出该张水墨便笺")
+        case .shanshui:
+            return ("水墨山水画境与字格", "生宣为底，墨分五色，西泠一点朱砂；原生高清字库清朗如刻")
+        case .groupsAndKeys:
+            return ("分类卷宗与全局热键", "整饬分类卷宗名录与矿物设色，定制随手呼召的全局快捷键")
+        }
+    }
+
     private var detailFolio: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 0) {
-                switch selectedSection {
-                case .position:
-                    positionFolio
-                case .seam:
-                    seamFolio
-                case .shanshui:
-                    shanshuiFolio
-                case .groupsAndKeys:
-                    groupsAndKeysFolio
+        VStack(alignment: .leading, spacing: 0) {
+            // Draggable sticky top chapter header banner
+            ZStack(alignment: .leading) {
+                NativeWindowDragArea()
+                VStack(alignment: .leading, spacing: 12) {
+                    chapterHeading(activeChapterTitle.title, subtitle: activeChapterTitle.subtitle)
+                    WusilanRule(palette: palette, verticalPadding: 0)
                 }
+                .allowsHitTesting(false)
+                .padding(.horizontal, 28)
+                .padding(.top, 20)
+                .padding(.bottom, 10)
             }
-            .padding(.horizontal, 28)
-            .padding(.top, 26)
-            .padding(.bottom, 26)
+            .fixedSize(horizontal: false, vertical: true)
+
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 0) {
+                    switch selectedSection {
+                    case .position:
+                        positionFolio
+                    case .seam:
+                        seamFolio
+                    case .shanshui:
+                        shanshuiFolio
+                    case .groupsAndKeys:
+                        groupsAndKeysFolio
+                    }
+                }
+                .padding(.horizontal, 28)
+                .padding(.top, 8)
+                .padding(.bottom, 26)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
@@ -223,11 +272,6 @@ struct SettingsView: View {
 
     private var positionFolio: some View {
         VStack(alignment: .leading, spacing: 18) {
-            chapterHeading(
-                "屏风贴靠方位与多屏归属",
-                subtitle: "点选屏风四缘或拨动墨尺，精准安顿微签栖止之处"
-            )
-
             VStack(alignment: .leading, spacing: 12) {
                 ScreenAnchorPreview(
                     edge: preferences.anchor.edge,
@@ -337,11 +381,6 @@ struct SettingsView: View {
 
     private var seamFolio: some View {
         VStack(alignment: .leading, spacing: 18) {
-            chapterHeading(
-                "贴边微签形态与单笺抽展",
-                subtitle: "静默齐整贴靠屏缘；悬停哪一枚，仅单独抽出该张水墨便笺"
-            )
-
             VStack(alignment: .leading, spacing: 10) {
                 Text("贴边收起形态")
                     .font(FuJianTypography.titleFont(13, mode: fontMode))
@@ -559,11 +598,6 @@ struct SettingsView: View {
 
     private var shanshuiFolio: some View {
         VStack(alignment: .leading, spacing: 18) {
-            chapterHeading(
-                "水墨山水画境与字格",
-                subtitle: "生宣为底，墨分五色，西泠一点朱砂；原生高清字库清朗如刻"
-            )
-
             VStack(alignment: .leading, spacing: 10) {
                 Text("山水画境设色")
                     .font(FuJianTypography.titleFont(13, mode: fontMode))
@@ -673,11 +707,6 @@ struct SettingsView: View {
 
     private var groupsAndKeysFolio: some View {
         VStack(alignment: .leading, spacing: 18) {
-            chapterHeading(
-                "分类卷宗与全局热键",
-                subtitle: "整饬分类卷宗名录与矿物设色，定制随手呼召的全局快捷键"
-            )
-
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Text("分类卷宗名录")
