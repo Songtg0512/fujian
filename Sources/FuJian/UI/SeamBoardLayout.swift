@@ -24,15 +24,27 @@ struct EdgeBadgeItem: Identifiable, Equatable {
 }
 
 enum SeamMetrics {
-    static let slipCardWidth: CGFloat = 148
+    // Retracted flush-edge micro-tab dimensions (平时贴边缩回态：极窄不挡侧边栏)
+    static let retractedThickness: CGFloat = 22
+    static let retractedSlipSpan: CGFloat = 34
+    static let retractedHorizontalSpan: CGFloat = 68
+    static let retractedGap: CGFloat = 4
+    static let outerPad: CGFloat = 4
+
+    // Expanded peek-drawer dimensions (鼠标触边滑出预览态)
+    static let slipCardWidth: CGFloat = 152
     static let slipCardHeight: CGFloat = 44
+    static let slipHorizontalWidth: CGFloat = 142
     static let slipSpacing: CGFloat = 6
-    static let badgeSize: CGFloat = 36
-    static let badgeSpacing: CGFloat = 6
+    static let footerHeight: CGFloat = 24
+
+    static let badgeSize: CGFloat = 34
+    static let badgeSpacing: CGFloat = 5
 
     static func panelSize(
         mode: SeamDisplayMode,
         edge: EdgeSide,
+        expanded: Bool = false,
         slipCount: Int,
         badgeCount: Int,
         strokeLength: CGFloat,
@@ -41,31 +53,54 @@ enum SeamMetrics {
     ) -> CGSize {
         switch mode {
         case .titleSlips:
-            let visibleSlips = max(1, slipCount)
-            if edge.isVertical {
-                let height = CGFloat(visibleSlips) * slipCardHeight
-                    + CGFloat(max(0, visibleSlips - 1)) * slipSpacing
-                    + 36
-                return CGSize(width: slipCardWidth + 8, height: height)
+            let count = max(1, slipCount)
+            if !expanded {
+                if edge.isVertical {
+                    let h = CGFloat(count) * retractedSlipSpan
+                        + CGFloat(max(0, count - 1)) * retractedGap
+                        + outerPad * 2
+                    return CGSize(width: retractedThickness, height: h)
+                } else {
+                    let w = CGFloat(count) * retractedHorizontalSpan
+                        + CGFloat(max(0, count - 1)) * retractedGap
+                        + outerPad * 2
+                    return CGSize(width: w, height: retractedThickness)
+                }
             } else {
-                let width = CGFloat(visibleSlips) * 144
-                    + CGFloat(max(0, visibleSlips - 1)) * slipSpacing
-                    + 54
-                return CGSize(width: width, height: 42)
+                if edge.isVertical {
+                    let h = CGFloat(count) * slipCardHeight
+                        + CGFloat(max(0, count - 1)) * slipSpacing
+                        + slipSpacing + footerHeight + outerPad * 2
+                    return CGSize(width: slipCardWidth, height: h)
+                } else {
+                    let w = CGFloat(count) * slipHorizontalWidth
+                        + CGFloat(max(0, count - 1)) * slipSpacing
+                        + 68 + outerPad * 2
+                    return CGSize(width: w, height: 38)
+                }
             }
 
         case .inkBadges:
-            let visibleBadges = max(1, badgeCount)
-            let span = CGFloat(visibleBadges) * badgeSize
-                + CGFloat(max(0, visibleBadges - 1)) * badgeSpacing
-                + 16
-            return edge.isVertical
-                ? CGSize(width: 48, height: span)
-                : CGSize(width: span, height: 48)
+            let count = max(1, badgeCount)
+            if !expanded {
+                let span = CGFloat(count) * 28
+                    + CGFloat(max(0, count - 1)) * retractedGap
+                    + outerPad * 2
+                return edge.isVertical
+                    ? CGSize(width: 20, height: span)
+                    : CGSize(width: span, height: 20)
+            } else {
+                let span = CGFloat(count) * badgeSize
+                    + CGFloat(max(0, count - 1)) * badgeSpacing
+                    + outerPad * 2 + 4
+                return edge.isVertical
+                    ? CGSize(width: 44, height: span)
+                    : CGSize(width: span, height: 44)
+            }
 
         case .inkStroke:
             let depth = max(
-                26,
+                24,
                 inset(width: strokeWidth) + countOffset(width: strokeWidth)
                     + countHalfExtent(countSize: countSize) + 4
             )
@@ -99,7 +134,6 @@ enum BoardMetrics {
     static let headerHeight: CGFloat = 44
     static let tabsHeight: CGFloat = 40
     static let pagerHeight: CGFloat = 34
-    /// Top-right quick-complete button hit zone inside a card (in flipped/unflipped card coordinates).
     static let completeButtonSize = CGSize(width: 68, height: 30)
 }
 
@@ -121,12 +155,7 @@ struct ShanshuiBoardSizing {
     static func calculate(noteCount: Int, screenSize: CGSize, edge: EdgeSide) -> ShanshuiBoardSizing {
         let maxUsableW = max(560, screenSize.width * (edge.isVertical ? 0.78 : 0.84))
         let maxCols = max(2, min(3, Int(floor((maxUsableW - BoardMetrics.outerPadding * 2 + BoardMetrics.cardGap) / (BoardMetrics.cardWidth + BoardMetrics.cardGap)))))
-        let columns: Int
-        if noteCount <= 2 {
-            columns = 2
-        } else {
-            columns = maxCols
-        }
+        let columns = noteCount <= 2 ? 2 : maxCols
 
         let maxUsableH = max(360, screenSize.height * (edge.isVertical ? 0.80 : 0.72))
         let chromeH = BoardMetrics.outerPadding * 2 + BoardMetrics.headerHeight + BoardMetrics.tabsHeight + 16

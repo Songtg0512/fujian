@@ -35,6 +35,7 @@ final class EdgeController: NSObject {
 
     private var openWork: DispatchWorkItem?
     private var closeWork: DispatchWorkItem?
+    private var retractWork: DispatchWorkItem?
     private var suppressHoverUntil = Date.distantPast
     private var ignoreHoverUntilExit = false
     private var lastOverdueIDs = Set<UUID>()
@@ -121,11 +122,14 @@ final class EdgeController: NSObject {
     func toggleAllNotes() {
         if boardVisible, boardHeldOpen {
             closeBoard(animated: true)
+            setEdgeExpanded(false, animated: true)
             ignoreHoverUntilExit = true
             return
         }
         editor.close(restoreFocus: false)
         cancelClose()
+        cancelRetract()
+        setEdgeExpanded(true, animated: true)
         showBoard()
         boardHeldOpen = boardVisible
     }
@@ -133,6 +137,7 @@ final class EdgeController: NSObject {
     func openBoard(selectingFilterID filterID: String) {
         boardViewState.selectedFilterID = filterID
         boardViewState.page = 0
+        setEdgeExpanded(true, animated: true)
         if boardVisible {
             refreshBoardSize(animated: true)
         } else {
@@ -146,12 +151,14 @@ final class EdgeController: NSObject {
             return
         }
         closeBoard(animated: false)
+        setEdgeExpanded(false, animated: false)
         let note = store.addNote(groupID: groupID)
         openEditor(noteID: note.id, isNew: true)
     }
 
     func resetPosition() {
         closeBoard(animated: false)
+        seamState.isExpandedOnEdge = false
         let screen = NSScreen.main ?? currentScreen
         currentScreen = screen
         preferences.anchor = EdgeAnchor(
@@ -260,6 +267,7 @@ final class EdgeController: NSObject {
         return SeamMetrics.panelSize(
             mode: preferences.seamDisplayMode,
             edge: preferences.anchor.edge,
+            expanded: seamState.isExpandedOnEdge && !seamState.isDragging,
             slipCount: seamState.slips.count,
             badgeCount: seamState.badges.count,
             strokeLength: strokeLen,
@@ -298,10 +306,7 @@ final class EdgeController: NSObject {
     private func makeSeamView() -> SeamView {
         SeamView(
             state: seamState,
-            onTap: { [weak self] in self?.seamTapped() },
-            onSelectGroup: { [weak self] gid in self?.openBoard(selectingFilterID: gid) },
-            onOpenNote: { [weak self] id in self?.openEditor(noteID: id, isNew: false) },
-            onNewNote: { [weak self] in self?.createNote() },
+            onTapAtPoint: { [weak self] pt, size in self?.handleSeamTap(at: pt, in: size) },
             onDragBegan: { [weak self] in self?.beginDrag() },
             onDragMoved: { [weak self] in self?.updateDragGlow() },
             onDragEnded: { [weak self] in self?.endDrag() },
@@ -409,8 +414,9 @@ final class EdgeController: NSObject {
                 self.editor.close()
                 return nil
             }
-            if event.keyCode == 53, self.boardVisible {
+            if event.keyCode == 53, self.boardVisible || self.seamState.isExpandedOnEdge {
                 self.closeBoard(animated: true)
+                self.setEdgeExpanded(false, animated: true)
                 self.ignoreHoverUntilExit = true
                 return nil
             }
@@ -441,16 +447,138 @@ final class EdgeController: NSObject {
         dueTimer = due
     }
 
-    // MARK: - Seam Gesture & Hover
+    // MARK: - Seam Gesture, Auto-Retract & Hover
 
-    private func seamTapped() {
-        guard preferences.triggerMode != .hotkeyOnly else { return }
+    private func setEdgeExpanded(_ expanded: Bool, animated: Bool) {
+        guard seamState.isExpandedOnEdge != expanded else { return }
+        seamState.isExpandedOnEdge = expanded
+        refreshSeam(reposition: true, animated: animated)
         if boardVisible {
-            closeBoard(animated: true)
-            suppressHoverUntil = Date().addingTimeInterval(0.4)
-            ignoreHoverUntilExit = true
-        } else {
-            showBoard()
+            refreshBoardSize(animated: animated)
+        }
+    }
+
+    private func scheduleEdgeRetract(after delay: TimeInterval) {
+        guard seamState.isExpandedOnEdge, !boardHeldOpen, draggedCardID == nil, retractWork == nil else { return }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.retractWork = nil
+            guard self.seamState.isExpandedOnEdge,
+                  !self.boardVisible,
+                  !self.boardHeldOpen,
+                  self.draggedCardID == nil else { return }
+            let mouse = self.currentMouseLocation()
+            let insideSeam = self.seamPanel.frame.insetBy(dx: -6, dy: -6).contains(mouse)
+            guard !insideSeam else { return }
+            self.seamState.isHovered = false
+            self.setEdgeExpanded(false, animated: true)
+        }
+        retractWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    private func cancelRetract() {
+        retractWork?.cancel()
+        retractWork = nil
+    }
+
+    private func collapseAllToEdge() {
+        closeBoard(animated: true)
+        setEdgeExpanded(false, animated: true)
+        suppressHoverUntil = Date().addingTimeInterval(0.45)
+        ignoreHoverUntilExit = true
+    }
+
+    private func handleSeamTap(at point: CGPoint, in size: CGSize) {
+        guard preferences.triggerMode != .hotkeyOnly else { return }
+
+        switch preferences.seamDisplayMode {
+        case .inkStroke:
+            if boardVisible {
+                collapseAllToEdge()
+            } else {
+                showBoard()
+            }
+
+        case .inkBadges:
+            let items = seamState.badges
+            guard !items.isEmpty else {
+                if boardVisible { collapseAllToEdge() } else { showBoard() }
+                return
+            }
+            let step: CGFloat = seamState.isExpandedOnEdge
+                ? (SeamMetrics.badgeSize + SeamMetrics.badgeSpacing)
+                : (28 + SeamMetrics.retractedGap)
+            let coord = preferences.anchor.edge.isVertical ? point.y : point.x
+            let index = min(max(0, Int(floor((coord - SeamMetrics.outerPad) / step))), items.count - 1)
+            let targetID = items[index].id
+            if boardVisible && boardViewState.selectedFilterID == targetID {
+                collapseAllToEdge()
+            } else {
+                openBoard(selectingFilterID: targetID)
+            }
+
+        case .titleSlips:
+            let slips = seamState.slips
+            if !seamState.isExpandedOnEdge {
+                setEdgeExpanded(true, animated: true)
+                if slips.isEmpty {
+                    createNote()
+                    return
+                }
+                let step = preferences.anchor.edge.isVertical
+                    ? (SeamMetrics.retractedSlipSpan + SeamMetrics.retractedGap)
+                    : (SeamMetrics.retractedHorizontalSpan + SeamMetrics.retractedGap)
+                let coord = preferences.anchor.edge.isVertical ? point.y : point.x
+                let index = min(max(0, Int(floor((coord - SeamMetrics.outerPad) / step))), slips.count - 1)
+                openBoard(selectingFilterID: slips[index].groupID)
+                return
+            }
+
+            // Expanded slip drawer tap routing
+            if preferences.anchor.edge.isVertical {
+                let footerTop = size.height - SeamMetrics.outerPad - SeamMetrics.footerHeight - 2
+                if point.y >= footerTop {
+                    let isRight = preferences.anchor.edge == .right
+                    let hitPlus = isRight ? (point.x <= 34) : (point.x >= size.width - 34)
+                    if hitPlus {
+                        createNote()
+                    } else if boardVisible {
+                        collapseAllToEdge()
+                    } else {
+                        showBoard()
+                    }
+                    return
+                }
+                if slips.isEmpty {
+                    createNote()
+                    return
+                }
+                let stride = SeamMetrics.slipCardHeight + SeamMetrics.slipSpacing
+                let index = min(max(0, Int(floor((point.y - SeamMetrics.outerPad) / stride))), slips.count - 1)
+                let slip = slips[index]
+                let isRight = preferences.anchor.edge == .right
+                let hitCheck = isRight ? (point.x <= 30) : (point.x >= size.width - 30)
+                if hitCheck {
+                    store.toggleComplete(id: slip.id)
+                } else if boardVisible && boardViewState.selectedFilterID == slip.groupID {
+                    openEditor(noteID: slip.id, isNew: false)
+                } else {
+                    openBoard(selectingFilterID: slip.groupID)
+                }
+            } else {
+                if point.x >= size.width - 66 {
+                    if boardVisible { collapseAllToEdge() } else { showBoard() }
+                    return
+                }
+                if slips.isEmpty {
+                    createNote()
+                    return
+                }
+                let stride = SeamMetrics.slipHorizontalWidth + SeamMetrics.slipSpacing
+                let index = min(max(0, Int(floor((point.x - SeamMetrics.outerPad) / stride))), slips.count - 1)
+                openBoard(selectingFilterID: slips[index].groupID)
+            }
         }
     }
 
@@ -458,9 +586,12 @@ final class EdgeController: NSObject {
         guard !preferences.isPositionLocked else { return }
         cancelOpen()
         cancelClose()
+        cancelRetract()
         closeBoard(animated: false)
+        seamState.isExpandedOnEdge = false
         seamState.isHovered = true
         seamState.isDragging = true
+        refreshSeam(reposition: false, animated: false)
         updateDragGlow()
         NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
     }
@@ -518,20 +649,27 @@ final class EdgeController: NSObject {
         guard !shuttingDown, !demoMode, !seamState.isDragging else { return }
         seamState.isHovered = inside
         if inside {
+            cancelRetract()
             if boardVisible {
                 cancelClose()
                 return
             }
-            guard preferences.triggerMode == .hoverAndClick,
-                  !editor.isOpen,
+            guard !editor.isOpen,
                   !ignoreHoverUntilExit,
                   Date() >= suppressHoverUntil else { return }
-            scheduleOpen(after: hoverDelaySeconds())
+            if preferences.triggerMode != .hotkeyOnly {
+                setEdgeExpanded(true, animated: true)
+            }
+            if preferences.triggerMode == .hoverAndClick {
+                scheduleOpen(after: hoverDelaySeconds())
+            }
         } else {
             ignoreHoverUntilExit = false
             cancelOpen()
             if boardVisible, !isMouseInsideBoard() {
-                scheduleClose(after: 0.3)
+                scheduleClose(after: 0.26)
+            } else if !boardVisible {
+                scheduleEdgeRetract(after: 0.22)
             }
         }
     }
@@ -545,6 +683,7 @@ final class EdgeController: NSObject {
 
         // Follow-mouse multi-monitor strategy when board is closed
         if !boardVisible,
+           !seamState.isExpandedOnEdge,
            preferences.screenStrategy == .followMouse,
            let hoveredScreen = screen(containing: mouse),
            Self.displayID(for: hoveredScreen) != Self.displayID(for: currentScreen) {
@@ -565,14 +704,24 @@ final class EdgeController: NSObject {
         if boardVisible {
             if insideSeam || insideBoard {
                 cancelClose()
+                cancelRetract()
             } else {
-                scheduleClose(after: 0.32)
+                scheduleClose(after: 0.28)
             }
-        } else if preferences.triggerMode == .hoverAndClick {
-            if insideSeam, !ignoreHoverUntilExit, Date() >= suppressHoverUntil {
-                scheduleOpen(after: hoverDelaySeconds())
+        } else {
+            if insideSeam, !editor.isOpen, !ignoreHoverUntilExit, Date() >= suppressHoverUntil {
+                cancelRetract()
+                if preferences.triggerMode != .hotkeyOnly {
+                    setEdgeExpanded(true, animated: true)
+                }
+                if preferences.triggerMode == .hoverAndClick {
+                    scheduleOpen(after: hoverDelaySeconds())
+                }
             } else if !insideSeam {
                 cancelOpen()
+                if seamState.isExpandedOnEdge {
+                    scheduleEdgeRetract(after: 0.22)
+                }
             }
         }
     }
@@ -622,6 +771,7 @@ final class EdgeController: NSObject {
             let insideBoard = self.boardPanel?.frame.insetBy(dx: -8, dy: -8).contains(mouse) ?? false
             guard !insideSeam, !insideBoard else { return }
             self.closeBoard(animated: true)
+            self.setEdgeExpanded(false, animated: true)
         }
         closeWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
@@ -902,8 +1052,10 @@ final class EdgeController: NSObject {
         guard let note = store.note(with: noteID) else { return }
         cancelOpen()
         cancelClose()
+        cancelRetract()
         closeBoard(animated: false)
         seamState.isHovered = false
+        setEdgeExpanded(false, animated: false)
         suppressHoverUntil = Date().addingTimeInterval(0.3)
 
         editor.open(
@@ -911,7 +1063,19 @@ final class EdgeController: NSObject {
             isNew: isNew,
             store: store,
             preferences: preferences,
-            on: currentScreen
+            on: currentScreen,
+            onSnapToEdge: { [weak self] snappedAnchor, snappedScreen in
+                guard let self else { return }
+                self.currentScreen = snappedScreen
+                if !self.preferences.isPositionLocked {
+                    self.preferences.anchor = snappedAnchor
+                }
+                self.syncSeamState()
+                self.setEdgeExpanded(false, animated: true)
+                self.refreshSeam(reposition: true, animated: true)
+                self.suppressHoverUntil = Date().addingTimeInterval(0.5)
+                NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+            }
         ) { [weak self] in
             self?.suppressHoverUntil = Date().addingTimeInterval(0.3)
         }
@@ -919,19 +1083,21 @@ final class EdgeController: NSObject {
 
     private func refreshSeam(reposition: Bool, animated: Bool) {
         guard let seamPanel, let seamHost else { return }
-        let size = currentSeamSize(for: currentScreen)
         seamHost.rootView = makeSeamView()
-        seamHost.frame = NSRect(origin: .zero, size: size)
-        guard reposition else { return }
+        guard reposition else {
+            seamHost.frame = NSRect(origin: .zero, size: seamPanel.frame.size)
+            return
+        }
         let target = seamFrame(for: preferences.anchor, screen: currentScreen)
         if animated {
             NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.26
+                context.duration = 0.18
                 context.timingFunction = CAMediaTimingFunction(controlPoints: 0.18, 1.0, 0.3, 1.0)
                 seamPanel.animator().setFrame(target, display: true)
             }
         } else if seamPanel.frame != target {
             seamPanel.setFrame(target, display: true)
+            seamHost.frame = NSRect(origin: .zero, size: target.size)
         }
     }
 

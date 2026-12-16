@@ -12,6 +12,7 @@ final class SeamState: ObservableObject {
     @Published var animation: SeamAnimation = .flow
     @Published var isPositionLocked: Bool = false
     @Published var isHovered = false
+    @Published var isExpandedOnEdge = false
     @Published var isDragging = false
     @Published var isSnapping = false
     @Published var hasDueNote = false

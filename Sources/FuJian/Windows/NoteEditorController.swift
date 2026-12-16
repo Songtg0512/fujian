@@ -10,6 +10,7 @@ final class NoteEditorController {
     private var store: NoteStore?
     private var previousApp: NSRunningApplication?
     private var onDismiss: (() -> Void)?
+    private var onSnapToEdge: ((EdgeAnchor, NSScreen) -> Void)?
     private var screen: NSScreen?
     private let undoToast = UndoToastController()
 
@@ -22,6 +23,7 @@ final class NoteEditorController {
         store: NoteStore,
         preferences: AppPreferences,
         on screen: NSScreen,
+        onSnapToEdge: ((EdgeAnchor, NSScreen) -> Void)? = nil,
         onDismiss: @escaping () -> Void
     ) {
         let visible = screen.visibleFrame
@@ -69,6 +71,7 @@ final class NoteEditorController {
         self.noteID = note.id
         self.isNew = isNew
         self.store = store
+        self.onSnapToEdge = onSnapToEdge
         self.onDismiss = onDismiss
         self.screen = screen
 
@@ -147,6 +150,7 @@ final class NoteEditorController {
         self.panel = nil
         self.noteID = nil
         self.store = nil
+        self.onSnapToEdge = nil
         self.onDismiss = nil
         self.previousApp = nil
         self.screen = nil
@@ -155,8 +159,36 @@ final class NoteEditorController {
     }
 
     private func clampPanelToScreen() {
-        guard let panel, let screen = panel.screen ?? screen ?? NSScreen.main else { return }
-        let visible = screen.visibleFrame
+        guard let panel, let targetScreen = panel.screen ?? screen ?? NSScreen.main else { return }
+        let full = targetScreen.frame
+        let paperFrame = panel.frame.insetBy(dx: 34, dy: 34)
+        let snapThreshold: CGFloat = 14
+
+        // Pushing the note paper up against any physical screen edge docks & retracts it into that edge!
+        var snappedSide: EdgeSide?
+        if paperFrame.minX <= full.minX + snapThreshold {
+            snappedSide = .left
+        } else if paperFrame.maxX >= full.maxX - snapThreshold {
+            snappedSide = .right
+        } else if paperFrame.maxY >= full.maxY - snapThreshold {
+            snappedSide = .top
+        } else if paperFrame.minY <= full.minY + snapThreshold {
+            snappedSide = .bottom
+        }
+
+        if let side = snappedSide {
+            let fraction: CGFloat = side.isVertical
+                ? EdgeGeometry.clamp((paperFrame.midY - full.minY) / max(1, full.height), lower: 0.08, upper: 0.92)
+                : EdgeGeometry.clamp((paperFrame.midX - full.minX) / max(1, full.width), lower: 0.08, upper: 0.92)
+            let displayKey = NSDeviceDescriptionKey("NSScreenNumber")
+            let did = (targetScreen.deviceDescription[displayKey] as? NSNumber)?.uint32Value
+            let callback = onSnapToEdge
+            close(restoreFocus: true, callDismiss: true)
+            callback?(EdgeAnchor(edge: side, fraction: fraction, displayID: did), targetScreen)
+            return
+        }
+
+        let visible = targetScreen.visibleFrame
         var frame = panel.frame
         let margin: CGFloat = 10
         frame.origin.x = min(max(frame.origin.x, visible.minX + margin), visible.maxX - frame.width - margin)

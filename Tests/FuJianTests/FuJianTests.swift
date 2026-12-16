@@ -33,25 +33,27 @@ final class FuJianTests: XCTestCase {
     }
 
     func testSeamMetricsAdaptsAcrossThreeModesAndFourEdges() {
-        let verticalSlips = SeamMetrics.panelSize(
-            mode: .titleSlips, edge: .left, slipCount: 3, badgeCount: 2,
+        let retractedSlips = SeamMetrics.panelSize(
+            mode: .titleSlips, edge: .left, expanded: false, slipCount: 3, badgeCount: 2,
+            strokeLength: 360, strokeWidth: 5.4, countSize: 9
+        )
+        let expandedSlips = SeamMetrics.panelSize(
+            mode: .titleSlips, edge: .left, expanded: true, slipCount: 3, badgeCount: 2,
             strokeLength: 360, strokeWidth: 5.4, countSize: 9
         )
         let horizontalSlips = SeamMetrics.panelSize(
-            mode: .titleSlips, edge: .top, slipCount: 3, badgeCount: 2,
+            mode: .titleSlips, edge: .top, expanded: true, slipCount: 3, badgeCount: 2,
             strokeLength: 360, strokeWidth: 5.4, countSize: 9
         )
-        XCTAssertGreaterThan(verticalSlips.width, 140)
-        XCTAssertGreaterThan(verticalSlips.height, 140)
+        XCTAssertEqual(retractedSlips.width, 22)
+        XCTAssertGreaterThan(expandedSlips.width, 145)
         XCTAssertGreaterThan(horizontalSlips.width, 400)
-        XCTAssertEqual(horizontalSlips.height, 42)
 
-        let badges = SeamMetrics.panelSize(
-            mode: .inkBadges, edge: .right, slipCount: 3, badgeCount: 3,
+        let retractedBadges = SeamMetrics.panelSize(
+            mode: .inkBadges, edge: .right, expanded: false, slipCount: 3, badgeCount: 3,
             strokeLength: 360, strokeWidth: 5.4, countSize: 9
         )
-        XCTAssertEqual(badges.width, 48)
-        XCTAssertGreaterThan(badges.height, 110)
+        XCTAssertEqual(retractedBadges.width, 20)
 
         let stroke = SeamMetrics.panelSize(
             mode: .inkStroke, edge: .left, slipCount: 3, badgeCount: 3,

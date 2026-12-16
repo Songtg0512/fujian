@@ -5,10 +5,7 @@ import SwiftUI
 struct SeamView: View {
     @ObservedObject var state: SeamState
 
-    var onTap: () -> Void
-    var onSelectGroup: (String) -> Void
-    var onOpenNote: (UUID) -> Void
-    var onNewNote: () -> Void
+    var onTapAtPoint: (CGPoint, CGSize) -> Void
     var onDragBegan: () -> Void
     var onDragMoved: () -> Void
     var onDragEnded: () -> Void
@@ -30,34 +27,28 @@ struct SeamView: View {
                     ),
                     hovered: state.isHovered
                 )
-                .overlay(
-                    SeamMouseLayer(
-                        isDragDisabled: state.isPositionLocked,
-                        onTap: onTap,
-                        onDragBegan: onDragBegan,
-                        onDragMoved: onDragMoved,
-                        onDragEnded: onDragEnded,
-                        onHoverChanged: onHoverChanged
-                    )
-                )
             } else {
-                SeamTitleSlipsView(
-                    state: state,
-                    onSelectGroup: onSelectGroup,
-                    onOpenNote: onOpenNote,
-                    onToggleBoard: onTap,
-                    onNewNote: onNewNote
-                )
-                .onHover(perform: onHoverChanged)
+                SeamTitleSlipsView(state: state)
+                    .allowsHitTesting(false)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay(
+            SeamMouseLayer(
+                isDragDisabled: state.isPositionLocked,
+                onTapAtPoint: onTapAtPoint,
+                onDragBegan: onDragBegan,
+                onDragMoved: onDragMoved,
+                onDragEnded: onDragEnded,
+                onHoverChanged: onHoverChanged
+            )
+        )
     }
 }
 
 private struct SeamMouseLayer: NSViewRepresentable {
     var isDragDisabled: Bool
-    var onTap: () -> Void
+    var onTapAtPoint: (CGPoint, CGSize) -> Void
     var onDragBegan: () -> Void
     var onDragMoved: () -> Void
     var onDragEnded: () -> Void
@@ -75,7 +66,7 @@ private struct SeamMouseLayer: NSViewRepresentable {
 
     private func apply(to view: SeamMouseView) {
         view.isDragDisabled = isDragDisabled
-        view.onTap = onTap
+        view.onTapAtPoint = onTapAtPoint
         view.onDragBegan = onDragBegan
         view.onDragMoved = onDragMoved
         view.onDragEnded = onDragEnded
@@ -85,7 +76,7 @@ private struct SeamMouseLayer: NSViewRepresentable {
 
 private final class SeamMouseView: NSView {
     var isDragDisabled = false
-    var onTap: (() -> Void)?
+    var onTapAtPoint: ((CGPoint, CGSize) -> Void)?
     var onDragBegan: (() -> Void)?
     var onDragMoved: (() -> Void)?
     var onDragEnded: (() -> Void)?
@@ -97,6 +88,7 @@ private final class SeamMouseView: NSView {
     private var pushedCursor = false
     private var trackingAreaRef: NSTrackingArea?
 
+    override var isFlipped: Bool { true }
     override var isOpaque: Bool { false }
     override var acceptsFirstResponder: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -136,17 +128,13 @@ private final class SeamMouseView: NSView {
 
     override func resetCursorRects() {
         super.resetCursorRects()
-        addCursorRect(bounds, cursor: isDragDisabled ? .pointingHand : .openHand)
+        addCursorRect(bounds, cursor: .pointingHand)
     }
 
     override func mouseDown(with event: NSEvent) {
         initialMouse = NSEvent.mouseLocation
         initialOrigin = window?.frame.origin
         didDrag = false
-        if !isDragDisabled, !pushedCursor {
-            NSCursor.closedHand.push()
-            pushedCursor = true
-        }
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -157,8 +145,12 @@ private final class SeamMouseView: NSView {
         let current = NSEvent.mouseLocation
         let deltaX = current.x - initialMouse.x
         let deltaY = current.y - initialMouse.y
-        if !didDrag, hypot(deltaX, deltaY) > 3 {
+        if !didDrag, hypot(deltaX, deltaY) > 4 {
             didDrag = true
+            if !pushedCursor {
+                NSCursor.closedHand.push()
+                pushedCursor = true
+            }
             onDragBegan?()
         }
         guard didDrag else { return }
@@ -174,7 +166,8 @@ private final class SeamMouseView: NSView {
         if didDrag {
             onDragEnded?()
         } else {
-            onTap?()
+            let local = convert(event.locationInWindow, from: nil)
+            onTapAtPoint?(local, bounds.size)
         }
         initialMouse = nil
         initialOrigin = nil
