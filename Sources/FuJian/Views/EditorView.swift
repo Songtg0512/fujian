@@ -54,8 +54,8 @@ struct EditorView: View {
         .padding(34)
         .frame(width: Layout.editorSize.width, height: Layout.editorSize.height)
         .onExitCommand {
-            if overlayState.showDuePicker {
-                withAnimation(Theme.quickSpring) { overlayState.showDuePicker = false }
+            if overlayState.hasOpenOverlay {
+                withAnimation(Theme.quickSpring) { overlayState.dismissAll() }
             } else {
                 onClose()
             }
@@ -113,35 +113,7 @@ struct EditorView: View {
 
                 // Editor Top Toolbar
                 HStack(spacing: 8) {
-                    Menu {
-                        ForEach(store.orderedGroups) { grp in
-                            Button {
-                                store.setGroup(id: noteID, groupID: grp.id)
-                            } label: {
-                                Text("\(grp.sealCharacter) · \(grp.name)" + (grp.id == currentGroup.id ? " ✓" : ""))
-                            }
-                        }
-                    } label: {
-                        HStack(spacing: 4) {
-                            Text("\(currentGroup.sealCharacter) · \(currentGroup.name)卷")
-                                .font(FuJianTypography.titleFont(11.5, mode: fontMode))
-                            Image(systemName: "chevron.down")
-                                .font(.system(size: 8.5, weight: .semibold))
-                        }
-                        .foregroundStyle(palette.inkJiao)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 4.5)
-                        .background(
-                            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                .fill(palette.inkWash)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                        .strokeBorder(palette.boardBorder, lineWidth: 0.8)
-                                )
-                        )
-                    }
-                    .menuStyle(.borderlessButton)
-                    .fixedSize()
+                    groupSelectorButton
 
                     Button {
                         store.togglePin(id: noteID)
@@ -301,16 +273,26 @@ struct EditorView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             }
 
-            if overlayState.showDuePicker {
-                Color.black.opacity(palette.isDark ? 0.34 : 0.10)
+            if overlayState.hasOpenOverlay {
+                Color.black.opacity(palette.isDark ? 0.30 : 0.08)
                     .contentShape(Rectangle())
                     .onTapGesture {
                         withAnimation(Theme.quickSpring) {
-                            overlayState.showDuePicker = false
+                            overlayState.dismissAll()
                         }
                     }
                     .transition(.opacity)
+            }
 
+            if overlayState.showGroupPicker {
+                groupPickerDropdown
+                    .padding(.leading, 18)
+                    .padding(.top, 46)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+
+            if overlayState.showDuePicker {
                 ShanshuiDuePickerCard(
                     draftDate: $dueDraft,
                     hasExistingDue: note?.dueAt != nil,
@@ -356,6 +338,117 @@ struct EditorView: View {
         return cal.date(from: comps) ?? date
     }
 
+    private var groupSelectorButton: some View {
+        let groupWash = palette.cardStyle(for: currentGroup.defaultColor)
+        let expanded = overlayState.showGroupPicker
+
+        return Button {
+            withAnimation(Theme.quickSpring) {
+                overlayState.showDuePicker = false
+                overlayState.showGroupPicker.toggle()
+            }
+        } label: {
+            HStack(spacing: 5.5) {
+                Text(currentGroup.sealCharacter)
+                    .font(FuJianTypography.sealFont(10.0))
+                    .foregroundStyle(palette.inkJiao)
+                    .frame(width: 16, height: 16)
+                    .background(
+                        RoundedRectangle(cornerRadius: 3, style: .continuous)
+                            .fill(groupWash.tabFill)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 3, style: .continuous)
+                            .strokeBorder(groupWash.border, lineWidth: 0.8)
+                    )
+
+                Text("\(currentGroup.name)卷")
+                    .font(FuJianTypography.titleFont(11.6, mode: fontMode, weight: .semibold))
+                    .foregroundStyle(palette.inkJiao)
+
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 8.5, weight: .semibold))
+                    .foregroundStyle(expanded ? palette.sealRed : palette.inkDan)
+                    .rotationEffect(.degrees(expanded ? 180 : 0))
+            }
+            .padding(.horizontal, 8.5)
+            .padding(.vertical, 4.5)
+            .background(
+                RoundedRectangle(cornerRadius: 5.5, style: .continuous)
+                    .fill(expanded ? palette.seamBg : palette.inkWash)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 5.5, style: .continuous)
+                    .strokeBorder(expanded ? palette.sealRed : palette.boardBorder, lineWidth: 0.85)
+            )
+        }
+        .buttonStyle(.plain)
+        .help("切换此笺所属卷宗")
+    }
+
+    private var groupPickerDropdown: some View {
+        let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
+        return ShanshuiFrostedContainer(
+            palette: palette,
+            density: .plain,
+            cornerRadius: 9,
+            showCorners: false
+        ) {
+            VStack(alignment: .leading, spacing: 3) {
+                ForEach(store.orderedGroups) { grp in
+                    let isSelected = grp.id == currentGroup.id
+                    let grpWash = palette.cardStyle(for: grp.defaultColor)
+                    Button {
+                        store.setGroup(id: noteID, groupID: grp.id)
+                        withAnimation(Theme.quickSpring) {
+                            overlayState.showGroupPicker = false
+                        }
+                    } label: {
+                        HStack(spacing: 8) {
+                            Text(grp.sealCharacter)
+                                .font(FuJianTypography.sealFont(10.2))
+                                .foregroundStyle(isSelected ? Color(hex: 0xFAF7F0) : palette.inkJiao)
+                                .frame(width: 18, height: 18)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 3.2, style: .continuous)
+                                        .fill(isSelected ? palette.sealRed : grpWash.tabFill)
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 3.2, style: .continuous)
+                                        .strokeBorder(isSelected ? palette.sealRed : grpWash.border, lineWidth: 0.8)
+                                )
+
+                            Text("\(grp.name)卷")
+                                .font(FuJianTypography.titleFont(12.0, mode: fontMode, weight: isSelected ? .bold : .regular))
+                                .foregroundStyle(isSelected ? palette.inkJiao : palette.inkNong)
+
+                            Spacer(minLength: 8)
+
+                            if isSelected {
+                                RoundedRectangle(cornerRadius: 1.8, style: .continuous)
+                                    .fill(palette.sealRed)
+                                    .frame(width: 6, height: 6)
+                            }
+                        }
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 6)
+                        .background(
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .fill(isSelected ? palette.sealRedWash : Color.clear)
+                        )
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(6)
+        }
+        .frame(width: 158)
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(palette.boardBorder, lineWidth: 1.0))
+        .shadow(color: palette.shadow.opacity(palette.isDark ? 0.42 : 0.22), radius: 14, y: 6)
+    }
+
     private var dueButton: some View {
         let dueAt = note?.dueAt
         let overdue = note?.isOverdue == true
@@ -363,6 +456,7 @@ struct EditorView: View {
         return Button {
             dueDraft = dueAt ?? Self.alignedToMinute(Date().addingTimeInterval(3600))
             withAnimation(Theme.quickSpring) {
+                overlayState.showGroupPicker = false
                 overlayState.showDuePicker.toggle()
             }
         } label: {

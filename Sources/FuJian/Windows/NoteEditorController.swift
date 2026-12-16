@@ -5,6 +5,16 @@ import SwiftUI
 @MainActor
 final class EditorOverlayState: ObservableObject {
     @Published var showDuePicker = false
+    @Published var showGroupPicker = false
+
+    var hasOpenOverlay: Bool {
+        showDuePicker || showGroupPicker
+    }
+
+    func dismissAll() {
+        showDuePicker = false
+        showGroupPicker = false
+    }
 }
 
 @MainActor
@@ -44,7 +54,7 @@ final class NoteEditorController {
             close(restoreFocus: false, callDismiss: false)
         }
         undoToast.hide(immediately: true)
-        overlayState.showDuePicker = false
+        overlayState.dismissAll()
         if isNew { store.beginDraft(id: note.id) }
 
         if previousApp == nil {
@@ -101,9 +111,9 @@ final class NoteEditorController {
     }
 
     func consumeEscapeIfNeeded() -> Bool {
-        guard overlayState.showDuePicker else { return false }
+        guard overlayState.hasOpenOverlay else { return false }
         withAnimation(Theme.quickSpring) {
-            overlayState.showDuePicker = false
+            overlayState.dismissAll()
         }
         return true
     }
