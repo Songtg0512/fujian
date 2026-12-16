@@ -1,0 +1,491 @@
+import Foundation
+
+/// Six traditional Shanshui ink-and-mineral washes on raw Xuan paper.
+public enum NoteColor: String, Codable, CaseIterable, Sendable {
+    case nongmo     // 松烟纯墨
+    case yuanshan   // 远山青黛
+    case huaqing    // 寒林花青
+    case shilv      // 烟竹石绿
+    case qianjiang  // 富春浅绛
+    case sumo       // 宿墨云灰
+
+    public var displayName: String {
+        switch self {
+        case .nongmo: return "松烟纯墨"
+        case .yuanshan: return "远山青黛"
+        case .huaqing: return "寒林花青"
+        case .shilv: return "烟竹石绿"
+        case .qianjiang: return "富春浅绛"
+        case .sumo: return "宿墨云灰"
+        }
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let raw = try container.decode(String.self)
+        if let exact = NoteColor(rawValue: raw) {
+            self = exact
+            return
+        }
+        switch raw {
+        case "cream": self = .nongmo
+        case "sky": self = .huaqing
+        case "sage": self = .shilv
+        case "apricot", "rose", "kraft": self = .qianjiang
+        case "lilac": self = .yuanshan
+        default: self = .yuanshan
+        }
+    }
+}
+
+public struct StickyNote: Identifiable, Codable, Equatable, Sendable {
+    public var id: UUID
+    public var content: String
+    public var color: NoteColor
+    public var groupID: String?
+    public var isPinned: Bool
+    public var isCompleted: Bool
+    public var completedAt: Date?
+    public var createdAt: Date
+    public var updatedAt: Date
+    public var dueAt: Date?
+
+    public init(
+        id: UUID = UUID(),
+        content: String = "",
+        color: NoteColor = .yuanshan,
+        groupID: String? = nil,
+        isPinned: Bool = false,
+        isCompleted: Bool = false,
+        completedAt: Date? = nil,
+        createdAt: Date = Date(),
+        updatedAt: Date = Date(),
+        dueAt: Date? = nil
+    ) {
+        self.id = id
+        self.content = content
+        self.color = color
+        self.groupID = groupID
+        self.isPinned = isPinned
+        self.isCompleted = isCompleted
+        self.completedAt = completedAt
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+        self.dueAt = dueAt
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, content, color, groupID, isPinned, isCompleted, completedAt, createdAt, updatedAt, dueAt
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        content = try container.decodeIfPresent(String.self, forKey: .content) ?? ""
+        color = try container.decodeIfPresent(NoteColor.self, forKey: .color) ?? .yuanshan
+        groupID = try container.decodeIfPresent(String.self, forKey: .groupID)
+        isPinned = try container.decodeIfPresent(Bool.self, forKey: .isPinned) ?? false
+        isCompleted = try container.decodeIfPresent(Bool.self, forKey: .isCompleted) ?? false
+        completedAt = try container.decodeIfPresent(Date.self, forKey: .completedAt)
+        let now = Date()
+        createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt) ?? now
+        updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt) ?? createdAt
+        dueAt = try container.decodeIfPresent(Date.self, forKey: .dueAt)
+    }
+
+    public var title: String {
+        NoteText.title(from: content)
+    }
+
+    public var displayTitle: String {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "空白宣笺" : trimmed
+    }
+
+    /// Concise title used on the edge title slip (宣纸题签耳).
+    public var slipTitle: String {
+        let base = displayTitle
+        if base.count <= 10 { return base }
+        return String(base.prefix(10)) + "…"
+    }
+
+    public var excerpt: String {
+        NoteText.excerpt(from: content)
+    }
+
+    /// Clean body lines beneath the title line for structured card typography.
+    public var cardBodyText: String {
+        NoteText.bodyDisplayText(from: content)
+    }
+
+    public var displayText: String {
+        NoteText.displayText(from: content)
+    }
+
+    public var plainText: String {
+        NoteText.plainText(from: content)
+    }
+
+    public var isEmpty: Bool {
+        content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// Completed notes are settled (`已毕`) and no longer trigger overdue alerts.
+    public var isOverdue: Bool {
+        guard !isCompleted, let dueAt else { return false }
+        return dueAt <= Date()
+    }
+
+    public var isEmptyIgnoringTags: Bool {
+        NoteText.isEffectivelyEmpty(content)
+    }
+
+    public var hasDueDate: Bool {
+        dueAt != nil
+    }
+}
+
+public enum NoteLineKind: Equatable, Sendable {
+    case heading(Int)
+    case checkbox(Bool)
+    case bullet
+    case quote
+    case code
+    case divider
+    case empty
+    case text
+}
+
+public struct NoteLine: Identifiable, Equatable, Sendable {
+    public let id: Int
+    public let kind: NoteLineKind
+    public let text: String
+
+    public init(id: Int, kind: NoteLineKind, text: String) {
+        self.id = id
+        self.kind = kind
+        self.text = text
+    }
+}
+
+public enum NoteText {
+    public static func lines(from content: String) -> [NoteLine] {
+        let rawLines = content.components(separatedBy: .newlines)
+        var result: [NoteLine] = []
+        var inCodeBlock = false
+
+        for (index, raw) in rawLines.enumerated() {
+            let trimmed = raw.trimmingCharacters(in: .whitespaces)
+            if trimmed.hasPrefix("```") {
+                inCodeBlock.toggle()
+                continue
+            }
+            if inCodeBlock {
+                result.append(NoteLine(id: index, kind: .code, text: raw))
+                continue
+            }
+            if trimmed.isEmpty {
+                if result.last?.kind != .empty {
+                    result.append(NoteLine(id: index, kind: .empty, text: ""))
+                }
+                continue
+            }
+            if let heading = headingParts(trimmed) {
+                result.append(NoteLine(id: index, kind: .heading(heading.level), text: heading.text))
+                continue
+            }
+            if isDivider(trimmed) {
+                result.append(NoteLine(id: index, kind: .divider, text: ""))
+                continue
+            }
+            if let checkbox = checkboxParts(trimmed) {
+                result.append(NoteLine(id: index, kind: .checkbox(checkbox.checked), text: checkbox.text))
+                continue
+            }
+            if let bullet = bulletText(trimmed) {
+                result.append(NoteLine(id: index, kind: .bullet, text: bullet))
+                continue
+            }
+            if trimmed.hasPrefix(">") {
+                let text = String(trimmed.dropFirst()).trimmingCharacters(in: .whitespaces)
+                result.append(NoteLine(id: index, kind: .quote, text: text))
+                continue
+            }
+            result.append(NoteLine(id: index, kind: .text, text: trimmed))
+        }
+
+        while result.last?.kind == .empty {
+            result.removeLast()
+        }
+        return result
+    }
+
+    private static func isMeaningfulContentLine(_ line: NoteLine) -> Bool {
+        guard line.kind != .empty, line.kind != .divider else { return false }
+        switch line.kind {
+        case .text, .bullet, .quote:
+            return !isOnlyTags(line.text)
+        default:
+            return true
+        }
+    }
+
+    public static func title(from content: String) -> String {
+        let parsed = lines(from: content)
+        if let first = parsed.first(where: isMeaningfulContentLine) {
+            return cleanInline(first.text)
+        }
+        if let fallback = parsed.first(where: { $0.kind != .empty && $0.kind != .divider }) {
+            return cleanInline(fallback.text)
+        }
+        return ""
+    }
+
+    public static func bodyLines(from content: String) -> [NoteLine] {
+        let all = lines(from: content)
+        guard let titleIndex = all.firstIndex(where: isMeaningfulContentLine) else {
+            return []
+        }
+        var body = Array(all.dropFirst(titleIndex + 1))
+        while body.first?.kind == .empty { body.removeFirst() }
+        return body
+    }
+
+    public static func bodyLinesForDisplay(from content: String) -> [NoteLine] {
+        var result = bodyLines(from: content).filter { line in
+            switch line.kind {
+            case .text, .bullet, .quote:
+                return !isOnlyTags(line.text)
+            default:
+                return true
+            }
+        }
+        while result.last?.kind == .empty { result.removeLast() }
+        return result
+    }
+
+    public static func bodyDisplayText(from content: String) -> String {
+        var output: [String] = []
+        for line in bodyLinesForDisplay(from: content) {
+            switch line.kind {
+            case .heading, .text, .quote:
+                output.append(cleanInline(line.text))
+            case .checkbox(let checked):
+                output.append((checked ? "☑ " : "☐ ") + cleanInline(line.text))
+            case .bullet:
+                output.append("• " + cleanInline(line.text))
+            case .divider, .empty:
+                continue
+            case .code:
+                output.append(line.text)
+            }
+        }
+        return output.joined(separator: "\n")
+    }
+
+    public static func excerpt(from content: String) -> String {
+        guard let first = bodyLinesForDisplay(from: content).first(where: {
+            $0.kind != .empty && $0.kind != .divider
+        }) else {
+            return ""
+        }
+        return cleanInline(first.text)
+    }
+
+    public static func plainText(from content: String) -> String {
+        let normalized = content
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+        let rawLines = normalized.components(separatedBy: "\n")
+        var output: [String] = []
+        var inCodeBlock = false
+
+        for raw in rawLines {
+            let trimmed = raw.trimmingCharacters(in: .whitespaces)
+            if trimmed.hasPrefix("```") {
+                inCodeBlock.toggle()
+                continue
+            }
+            if inCodeBlock {
+                output.append(raw)
+                continue
+            }
+            if trimmed.isEmpty {
+                output.append("")
+                continue
+            }
+            if let heading = headingParts(trimmed) {
+                output.append(cleanInline(heading.text))
+                continue
+            }
+            if isDivider(trimmed) {
+                output.append("")
+                continue
+            }
+            if let checkbox = checkboxParts(trimmed) {
+                output.append((checkbox.checked ? "☑ " : "☐ ") + cleanInline(checkbox.text))
+                continue
+            }
+            if let bullet = bulletText(trimmed) {
+                output.append("• " + cleanInline(bullet))
+                continue
+            }
+            if trimmed.hasPrefix(">") {
+                output.append(cleanInline(String(trimmed.dropFirst()).trimmingCharacters(in: .whitespaces)))
+                continue
+            }
+            output.append(cleanInline(trimmed))
+        }
+
+        while output.first == "" { output.removeFirst() }
+        while output.last == "" { output.removeLast() }
+        return output.joined(separator: "\n")
+    }
+
+    public static func displayText(from content: String) -> String {
+        var output: [String] = []
+        for line in lines(from: content) {
+            switch line.kind {
+            case .heading, .text, .quote:
+                guard !isOnlyTags(line.text) else { continue }
+                output.append(cleanInline(line.text))
+            case .checkbox(let checked):
+                output.append((checked ? "☑ " : "☐ ") + cleanInline(line.text))
+            case .bullet:
+                guard !isOnlyTags(line.text) else { continue }
+                output.append("• " + cleanInline(line.text))
+            case .divider, .empty:
+                output.append("")
+            case .code:
+                output.append(line.text)
+            }
+        }
+        while output.first == "" { output.removeFirst() }
+        while output.last == "" { output.removeLast() }
+        var collapsed: [String] = []
+        for line in output {
+            if line.isEmpty, collapsed.last?.isEmpty == true { continue }
+            collapsed.append(line)
+        }
+        return collapsed.joined(separator: "\n")
+    }
+
+    public static func isOnlyTags(_ text: String) -> Bool {
+        let found = tags(in: text)
+        guard !found.isEmpty else { return false }
+        var remainder = text
+        for tag in found {
+            remainder = remainder.replacingOccurrences(of: tag, with: "")
+        }
+        return remainder.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    public static func cleanInline(_ value: String) -> String {
+        var text = value
+        let replacements: [(String, String)] = [
+            ("!\\[([^\\]]*)\\]\\([^)]*\\)", "$1"),
+            ("\\[([^\\]]+)\\]\\([^)]*\\)", "$1"),
+            ("`([^`]*)`", "$1"),
+            ("\\*\\*([^*]+)\\*\\*", "$1"),
+            ("__([^_]+)__", "$1"),
+            ("\\*([^*]+)\\*", "$1"),
+            ("_([^_]+)_", "$1"),
+            ("~~([^~]+)~~", "$1"),
+            ("^#{1,6}\\s+", ""),
+            ("^>\\s*", "")
+        ]
+        for (pattern, template) in replacements {
+            text = text.replacingOccurrences(of: pattern, with: template, options: .regularExpression)
+        }
+        text = text.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+        return text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    public static func tags(in content: String) -> [String] {
+        var seen = Set<String>()
+        var tags: [String] = []
+        for match in hashtagMatches(in: content) {
+            let key = match.token.lowercased()
+            guard !seen.contains(key) else { continue }
+            seen.insert(key)
+            tags.append("#" + match.token)
+        }
+        return tags
+    }
+
+    public static func primaryTag(in content: String) -> String? {
+        tags(in: content).first
+    }
+
+    public static func primaryTagName(in content: String) -> String? {
+        primaryTag(in: content).map { String($0.dropFirst()) }
+    }
+
+    public static func isEffectivelyEmpty(_ content: String) -> Bool {
+        var text = content
+        for tag in tags(in: content) {
+            text = text.replacingOccurrences(of: tag, with: "")
+        }
+        return text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private static let hashtagRegex = try? NSRegularExpression(
+        pattern: "#[\\p{L}\\p{N}_\\-]{1,32}"
+    )
+
+    private static func hashtagMatches(in content: String) -> [(range: NSRange, token: String)] {
+        guard let regex = hashtagRegex else { return [] }
+        let text = content as NSString
+        let range = NSRange(location: 0, length: text.length)
+        return regex.matches(in: content, range: range).compactMap { match in
+            let token = String(text.substring(with: match.range).dropFirst())
+            guard !isHexColor(token) else { return nil }
+            return (match.range, token)
+        }
+    }
+
+    private static func isHexColor(_ token: String) -> Bool {
+        let isHex = token.range(of: "^[0-9A-Fa-f]{3,8}$", options: .regularExpression) != nil
+        return isHex && token.contains(where: \.isNumber)
+    }
+
+    private static func headingParts(_ line: String) -> (level: Int, text: String)? {
+        var level = 0
+        for character in line {
+            if character == "#" { level += 1 } else { break }
+        }
+        guard level > 0, level <= 6 else { return nil }
+        let rest = line.dropFirst(level)
+        guard rest.hasPrefix(" ") else { return nil }
+        return (level, String(rest).trimmingCharacters(in: .whitespaces))
+    }
+
+    private static func checkboxParts(_ line: String) -> (checked: Bool, text: String)? {
+        for marker in ["- ", "* ", "+ "] where line.hasPrefix(marker) {
+            let rest = line.dropFirst(marker.count)
+            guard rest.hasPrefix("["), rest.count >= 4 else { continue }
+            let characters = Array(rest)
+            guard characters[0] == "[", characters[2] == "]", characters[3] == " " else { continue }
+            let state = characters[1]
+            guard state == " " || state == "x" || state == "X" else { continue }
+            let text = String(characters.dropFirst(4)).trimmingCharacters(in: .whitespaces)
+            return (state != " ", text)
+        }
+        return nil
+    }
+
+    private static func bulletText(_ line: String) -> String? {
+        for marker in ["- ", "* ", "+ "] where line.hasPrefix(marker) {
+            return String(line.dropFirst(marker.count)).trimmingCharacters(in: .whitespaces)
+        }
+        if let range = line.range(of: #"^\d{1,3}\.\s+"#, options: .regularExpression) {
+            return String(line[range.upperBound...]).trimmingCharacters(in: .whitespaces)
+        }
+        return nil
+    }
+
+    private static func isDivider(_ line: String) -> Bool {
+        let compact = line.replacingOccurrences(of: " ", with: "")
+        return compact == "---" || compact == "***" || compact == "___"
+    }
+}
