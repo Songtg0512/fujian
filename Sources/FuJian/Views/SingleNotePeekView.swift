@@ -1,5 +1,83 @@
+import AppKit
 import FuJianCore
 import SwiftUI
+
+/// AppKit-backed click & hover surface that works reliably on the very first click inside a
+/// `.nonactivatingPanel` even when another app owns keyboard focus (`NSApp.isActive == false`).
+private struct FirstMouseActionSurface: NSViewRepresentable {
+    var showPointingHand: Bool = true
+    let onHoverChanged: (Bool) -> Void
+    let onTrigger: () -> Void
+
+    func makeNSView(context: Context) -> ActionSurfaceNSView {
+        let view = ActionSurfaceNSView()
+        view.showPointingHand = showPointingHand
+        view.onHoverChanged = onHoverChanged
+        view.onTrigger = onTrigger
+        return view
+    }
+
+    func updateNSView(_ nsView: ActionSurfaceNSView, context: Context) {
+        nsView.showPointingHand = showPointingHand
+        nsView.onHoverChanged = onHoverChanged
+        nsView.onTrigger = onTrigger
+    }
+
+    final class ActionSurfaceNSView: NSView {
+        var showPointingHand: Bool = true
+        var onHoverChanged: ((Bool) -> Void)?
+        var onTrigger: (() -> Void)?
+        private var trackingAreaRef: NSTrackingArea?
+        private var isPressedInside = false
+
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+            true
+        }
+
+        override func updateTrackingAreas() {
+            super.updateTrackingAreas()
+            if let trackingAreaRef {
+                removeTrackingArea(trackingAreaRef)
+            }
+            let area = NSTrackingArea(
+                rect: .zero,
+                options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+                owner: self,
+                userInfo: nil
+            )
+            addTrackingArea(area)
+            trackingAreaRef = area
+        }
+
+        override func resetCursorRects() {
+            super.resetCursorRects()
+            if showPointingHand {
+                addCursorRect(bounds, cursor: .pointingHand)
+            }
+        }
+
+        override func mouseEntered(with event: NSEvent) {
+            onHoverChanged?(true)
+        }
+
+        override func mouseExited(with event: NSEvent) {
+            onHoverChanged?(false)
+        }
+
+        override func mouseDown(with event: NSEvent) {
+            isPressedInside = true
+        }
+
+        override func mouseUp(with event: NSEvent) {
+            defer { isPressedInside = false }
+            guard isPressedInside else { return }
+            let local = convert(event.locationInWindow, from: nil)
+            if bounds.insetBy(dx: -4, dy: -4).contains(local) {
+                onTrigger?()
+            }
+        }
+    }
+}
 
 // MARK: - Oriental Nature-and-Scroll Silhouettes
 
@@ -116,51 +194,68 @@ struct CarvedCompleteSealButton: View {
     let sealRed: Color
     let action: () -> Void
 
+    @State private var isHovered = false
+
     var body: some View {
-        Button(action: action) {
-            ZStack {
-                if isCompleted {
-                    RoundedRectangle(cornerRadius: 2.4, style: .continuous)
-                        .fill(sealRed)
-                    RoundedRectangle(cornerRadius: 1.5, style: .continuous)
-                        .strokeBorder(Color(hex: 0xFAF8F2, opacity: 0.65), lineWidth: 0.7)
-                        .padding(1.8)
-                } else {
-                    Canvas { context, size in
-                        let w = size.width
-                        let h = size.height
-                        var seg1 = Path()
-                        seg1.move(to: CGPoint(x: w - 6.5, y: 1.5))
-                        seg1.addLine(to: CGPoint(x: 3.8, y: 1.5))
-                        seg1.addQuadCurve(to: CGPoint(x: 1.5, y: 3.8), control: CGPoint(x: 1.5, y: 1.5))
-                        seg1.addLine(to: CGPoint(x: 1.5, y: h - 3.8))
-                        seg1.addQuadCurve(to: CGPoint(x: 3.8, y: h - 1.5), control: CGPoint(x: 1.5, y: h - 1.5))
-                        seg1.addLine(to: CGPoint(x: 9.5, y: h - 1.5))
-                        context.stroke(seg1, with: .color(sealRed.opacity(0.84)), style: StrokeStyle(lineWidth: 1.25, lineCap: .round))
+        let filled = isCompleted || isHovered
+        let fgColor = filled ? Color(hex: 0xFAF8F2) : sealRed
 
-                        var seg2 = Path()
-                        seg2.move(to: CGPoint(x: w - 3.6, y: 1.5))
-                        seg2.addQuadCurve(to: CGPoint(x: w - 1.5, y: 3.8), control: CGPoint(x: w - 1.5, y: 1.5))
-                        seg2.addLine(to: CGPoint(x: w - 1.5, y: h - 3.8))
-                        seg2.addQuadCurve(to: CGPoint(x: w - 3.8, y: h - 1.5), control: CGPoint(x: w - 1.5, y: h - 1.5))
-                        seg2.addLine(to: CGPoint(x: 13.0, y: h - 1.5))
-                        context.stroke(seg2, with: .color(sealRed.opacity(0.84)), style: StrokeStyle(lineWidth: 1.25, lineCap: .round))
-                    }
-                    .background(
-                        RoundedRectangle(cornerRadius: 2.4, style: .continuous)
-                            .fill(sealRed.opacity(0.06))
-                    )
+        ZStack {
+            if filled {
+                RoundedRectangle(cornerRadius: 4.5, style: .continuous)
+                    .fill(sealRed)
+                RoundedRectangle(cornerRadius: 3.2, style: .continuous)
+                    .strokeBorder(Color(hex: 0xFAF8F2, opacity: 0.55), lineWidth: 0.7)
+                    .padding(1.8)
+            } else {
+                RoundedRectangle(cornerRadius: 4.5, style: .continuous)
+                    .fill(sealRed.opacity(0.09))
+
+                // Hand-carved broken-frame Cinnabar seal border
+                Canvas { context, size in
+                    let w = size.width
+                    let h = size.height
+                    var seg1 = Path()
+                    seg1.move(to: CGPoint(x: w - 8.5, y: 1.2))
+                    seg1.addLine(to: CGPoint(x: 4.2, y: 1.2))
+                    seg1.addQuadCurve(to: CGPoint(x: 1.2, y: 4.2), control: CGPoint(x: 1.2, y: 1.2))
+                    seg1.addLine(to: CGPoint(x: 1.2, y: h - 4.2))
+                    seg1.addQuadCurve(to: CGPoint(x: 4.2, y: h - 1.2), control: CGPoint(x: 1.2, y: h - 1.2))
+                    seg1.addLine(to: CGPoint(x: w * 0.45, y: h - 1.2))
+                    context.stroke(seg1, with: .color(sealRed.opacity(0.86)), style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
+
+                    var seg2 = Path()
+                    seg2.move(to: CGPoint(x: w - 4.2, y: 1.2))
+                    seg2.addQuadCurve(to: CGPoint(x: w - 1.2, y: 4.2), control: CGPoint(x: w - 1.2, y: 1.2))
+                    seg2.addLine(to: CGPoint(x: w - 1.2, y: h - 4.2))
+                    seg2.addQuadCurve(to: CGPoint(x: w - 4.2, y: h - 1.2), control: CGPoint(x: w - 1.2, y: h - 1.2))
+                    seg2.addLine(to: CGPoint(x: w * 0.56, y: h - 1.2))
+                    context.stroke(seg2, with: .color(sealRed.opacity(0.86)), style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
                 }
-
-                Text(isCompleted ? "毕" : "完")
-                    .font(FuJianTypography.sealFont(11.8))
-                    .foregroundStyle(isCompleted ? Color(hex: 0xFAF8F2) : sealRed)
             }
-            .frame(width: 24, height: 24)
-            .contentShape(Rectangle())
+
+            HStack(spacing: 3) {
+                Image(systemName: isCompleted ? "checkmark.seal.fill" : "checkmark")
+                    .font(.system(size: 9.5, weight: .bold))
+                Text("已毕")
+                    .font(FuJianTypography.sealFont(11.0))
+            }
+            .foregroundStyle(fgColor)
         }
-        .buttonStyle(.plain)
-        .help(isCompleted ? "已落印完结（点击撤回）" : "点击钤印标记已毕")
+        .frame(width: 52, height: 23)
+        .scaleEffect(isHovered ? 1.04 : 1.0)
+        .animation(Theme.quickSpring, value: isHovered)
+        .animation(Theme.quickSpring, value: isCompleted)
+        .overlay {
+            FirstMouseActionSurface(
+                showPointingHand: true,
+                onHoverChanged: { hovering in
+                    isHovered = hovering
+                },
+                onTrigger: action
+            )
+        }
+        .help(isCompleted ? "已落印「已毕」（点击撤回为在办）" : "点击直接将此笺设为「已毕」")
     }
 }
 
@@ -325,8 +420,8 @@ struct SingleNotePeekView: View {
                 }
                 .buttonStyle(.plain)
             }
-            .padding(.leading, tailOnLeft ? 60 : 52)
-            .padding(.trailing, tailOnLeft ? 52 : 60)
+            .padding(.leading, tailOnLeft ? 62 : 50)
+            .padding(.trailing, tailOnLeft ? 50 : 62)
             .padding(.top, 42)
             .padding(.bottom, 36)
         }
@@ -834,10 +929,10 @@ struct SingleNotePeekView: View {
                 }
                 .buttonStyle(.plain)
             }
-            .padding(.leading, 66)
-            .padding(.trailing, 58)
-            .padding(.top, 62)
-            .padding(.bottom, 58)
+            .padding(.leading, 60)
+            .padding(.trailing, 54)
+            .padding(.top, 64)
+            .padding(.bottom, 56)
         }
     }
 

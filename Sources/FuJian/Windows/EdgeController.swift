@@ -31,6 +31,7 @@ final class EdgeController: NSObject {
     private var peekNoteID: UUID?
     private var peekSlipIndex: Int?
     private var peekHovered = false
+    private var peekForceHiding = false
     private var peekOpenWork: DispatchWorkItem?
     private var peekHideWork: DispatchWorkItem?
 
@@ -400,7 +401,7 @@ final class EdgeController: NSObject {
             } else if let completedNote = store.note(with: currentPeekID), completedNote.isCompleted {
                 seamState.hoveredTabIndex = nil
                 refreshPeekContent(for: completedNote)
-                schedulePeekHide(after: 0.24, force: true)
+                schedulePeekHide(after: 0.36, force: true)
             } else {
                 seamState.hoveredTabIndex = nil
                 hideSingleNotePeek(animated: false)
@@ -677,13 +678,17 @@ final class EdgeController: NSObject {
         if force {
             peekHideWork?.cancel()
             peekHideWork = nil
-        } else if peekHideWork != nil {
+            peekForceHiding = true
+        } else if peekHideWork != nil || peekForceHiding {
             return
         }
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
             self.peekHideWork = nil
-            guard self.peekVisible else { return }
+            guard self.peekVisible else {
+                self.peekForceHiding = false
+                return
+            }
             if !force {
                 let mouse = self.currentMouseLocation()
                 let insidePeek = self.peekPanel?.frame.insetBy(dx: -12, dy: -10).contains(mouse) ?? false
@@ -708,6 +713,7 @@ final class EdgeController: NSObject {
     }
 
     private func cancelPeekHide() {
+        guard !peekForceHiding else { return }
         peekHideWork?.cancel()
         peekHideWork = nil
     }
@@ -741,7 +747,15 @@ final class EdgeController: NSObject {
                     self.openEditor(noteID: noteID, isNew: false)
                 },
                 onToggleComplete: { [weak self] in
-                    self?.store.toggleComplete(id: noteID)
+                    guard let self, let targetNote = self.store.note(with: noteID) else { return }
+                    NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+                    self.cardUndoToast.complete(
+                        targetNote,
+                        in: self.store,
+                        palette: ShanshuiPalette.current(for: self.preferences.themeMode),
+                        fontMode: self.preferences.typographyMode,
+                        on: self.currentScreen
+                    )
                 }
             )
         )
@@ -761,6 +775,8 @@ final class EdgeController: NSObject {
         guard let note = store.note(with: slip.id) else { return }
 
         let destination = peekFrame(forSlipIndex: slipIndex, screen: currentScreen)
+        peekForceHiding = false
+        cancelPeekHide()
 
         if peekVisible, let panel = peekPanel, let host = peekHost {
             if peekNoteID == note.id && peekSlipIndex == slipIndex && panel.frame == destination {
@@ -822,6 +838,7 @@ final class EdgeController: NSObject {
     }
 
     private func hideSingleNotePeek(animated: Bool) {
+        peekForceHiding = false
         cancelPeekOpen()
         cancelPeekHide()
         peekHovered = false

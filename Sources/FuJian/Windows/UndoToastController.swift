@@ -25,10 +25,36 @@ final class UndoToastController {
         }
     }
 
+    func complete(
+        _ note: StickyNote,
+        in store: NoteStore,
+        palette: ShanshuiPalette = .xishan,
+        fontMode: TypographyMode = .songTitlePingBody,
+        on screen: NSScreen?
+    ) {
+        let targetCompleted = !note.isCompleted
+        store.setCompleted(id: note.id, completed: targetCompleted)
+        store.saveNow()
+        guard targetCompleted, let screen else { return }
+        show(
+            headline: "已落印「已毕」归档",
+            note: note,
+            palette: palette,
+            fontMode: fontMode,
+            duration: 4.5,
+            on: screen
+        ) { [weak store] original in
+            store?.setCompleted(id: original.id, completed: false)
+            store?.saveNow()
+        }
+    }
+
     func show(
+        headline: String = "已移除一页宣笺",
         note: StickyNote,
         palette: ShanshuiPalette,
         fontMode: TypographyMode,
+        duration: TimeInterval = 6.0,
         on screen: NSScreen,
         undo: @escaping (StickyNote) -> Void
     ) {
@@ -52,6 +78,7 @@ final class UndoToastController {
         panel.alphaValue = 0
 
         let view = UndoToastView(
+            headline: headline,
             note: note,
             palette: palette,
             fontMode: fontMode,
@@ -75,7 +102,7 @@ final class UndoToastController {
             self?.hide()
         }
         hideWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 6.0, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + duration, execute: work)
     }
 
     func hide(immediately: Bool = false) {
@@ -110,6 +137,7 @@ final class UndoToastController {
 }
 
 struct UndoToastView: View {
+    var headline: String = "已移除一页宣笺"
     let note: StickyNote
     let palette: ShanshuiPalette
     let fontMode: TypographyMode
@@ -124,7 +152,7 @@ struct UndoToastView: View {
                 .clipShape(Capsule())
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("已移除一页宣笺")
+                Text(headline)
                     .font(FuJianTypography.titleFont(12, mode: fontMode))
                     .foregroundStyle(palette.inkJiao)
                 Text(note.displayTitle)
