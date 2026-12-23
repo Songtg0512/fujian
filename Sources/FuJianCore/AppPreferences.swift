@@ -2,6 +2,155 @@ import Combine
 import CoreGraphics
 import Foundation
 
+/// Top-level visual world family: Song-dynasty Shanshui Ink vs Cartoon/Anime.
+public enum VisualStyle: String, Codable, CaseIterable, Sendable {
+    case shanshui // 宋韵水墨（国风宣纸山水）
+    case anime    // 卡通动漫（萌宠手账 + 波普漫画）
+
+    public var title: String {
+        switch self {
+        case .shanshui: return "宋韵水墨"
+        case .anime: return "卡通动漫"
+        }
+    }
+
+    public var subtitle: String {
+        switch self {
+        case .shanshui: return "生宣水墨 · 西泠朱砂 · 宋刻山水"
+        case .anime: return "萌宠手账 · 波普漫画 · 元气贴纸"
+        }
+    }
+}
+
+/// Two user-selected Cartoon/Anime sub-worlds: A (Kawaii Sticker Notebook) & B (Pop Manga Comic).
+public enum AnimeThemeMode: String, Codable, CaseIterable, Sendable {
+    case kawaii // A · 萌宠手账风（奶油点阵纸 + 和纸胶带 + 白边贴纸 + 猫耳微签）
+    case manga  // B · 波普漫画风（G笔粗黑描边 + 错位硬投影 + 波普网点 + 台词气泡）
+
+    public var title: String {
+        switch self {
+        case .kawaii: return "萌宠手账"
+        case .manga: return "波普漫画"
+        }
+    }
+
+    public var subtitle: String {
+        switch self {
+        case .kawaii: return "奶油点阵纸 · 和纸胶带 · 猫耳贴纸"
+        case .manga: return "粗黑G笔墨线 · 错位硬投影 · 漫格网点"
+        }
+    }
+}
+
+/// Five dedicated Cartoon/Anime edge-docked micro-tab forms.
+public enum AnimeEdgeMode: String, Codable, CaseIterable, Sendable {
+    case catEars     // 1. 猫耳贴纸（探头双猫耳圆角贴纸签 · 萌宠默认）
+    case pawPad      // 2. 肉垫气泡（Q弹猫咪粉嫩肉垫圆章）
+    case mangaSlash  // 3. 漫格斜签（2.2pt粗黑描边斜切撞色分镜签 · 漫画默认）
+    case comicBurst  // 4. 波普星爆（漫画拟声八角爆炸贴纸）
+    case animeBadges // 5. 分类萌章（按分类折叠露徽章，点击直达对应分组）
+
+    public var shortTitle: String {
+        switch self {
+        case .catEars: return "猫耳贴纸"
+        case .pawPad: return "肉垫气泡"
+        case .mangaSlash: return "漫格斜签"
+        case .comicBurst: return "波普星爆"
+        case .animeBadges: return "分类萌章"
+        }
+    }
+
+    public var settingsDesc: String {
+        switch self {
+        case .catEars: return "探头双猫耳白边贴纸\n悬停轻轻抽展单张手账"
+        case .pawPad: return "圆滚滚猫咪肉垫软章\n治愈马卡龙悬停单展"
+        case .mangaSlash: return "粗黑墨线斜切撞色签\n错位硬投影热血分镜"
+        case .comicBurst: return "漫画拟声八角爆炸章\n醒目波普高能提示"
+        case .animeBadges: return "按分类归拢手账徽章\n点击即开对应分类匣"
+        }
+    }
+
+    public var title: String {
+        switch self {
+        case .catEars: return "猫耳贴纸（探头猫耳 · 悬停单展）"
+        case .pawPad: return "肉垫气泡（猫爪圆章 · 悬停单展）"
+        case .mangaSlash: return "漫格斜签（粗黑斜切 · 悬停单展）"
+        case .comicBurst: return "波普星爆（漫画爆炸章 · 悬停单展）"
+        case .animeBadges: return "分类萌章（按分类露徽章）"
+        }
+    }
+
+    public var supportsSingleNotePeek: Bool {
+        self != .animeBadges
+    }
+}
+
+/// Four Cartoon/Anime single-note hover peek silhouettes.
+public enum AnimePeekStyle: String, Codable, CaseIterable, Sendable {
+    case washiSticker // 1. 胶带贴纸（斜贴和纸胶带 + 白边点阵手账卡 · 萌宠默认）
+    case mangaSpeech  // 2. 漫画台词（带尖角漫画对话框 + 粗黑框硬投影 · 漫画默认）
+    case catNotebook  // 3. 猫耳手账（双猫耳卡片顶栏 + 猫爪云朵贴纸）
+    case comicEpisode // 4. 连载分镜（黑黄 EPISODE 分镜栏 + 波普网点速度线）
+
+    public var title: String {
+        switch self {
+        case .washiSticker: return "胶带贴纸"
+        case .mangaSpeech: return "漫画台词"
+        case .catNotebook: return "猫耳手账"
+        case .comicEpisode: return "连载分镜"
+        }
+    }
+
+    public var shortTitle: String {
+        switch self {
+        case .washiSticker: return "贴纸"
+        case .mangaSpeech: return "台词"
+        case .catNotebook: return "猫耳"
+        case .comicEpisode: return "分镜"
+        }
+    }
+
+    public var subtitle: String {
+        switch self {
+        case .washiSticker: return "草莓和纸胶带 · 白边点阵贴纸"
+        case .mangaSpeech: return "尖角台词气泡 · 粗黑框硬阴影"
+        case .catNotebook: return "探头萌猫双耳 · 肉垫晴空云朵"
+        case .comicEpisode: return "黑黄连载场记 · 波普速度网点"
+        }
+    }
+}
+
+/// Three Cartoon/Anime proactive due-time reminder card styles.
+public enum AnimeAlertStyle: String, Codable, CaseIterable, Sendable {
+    case kawaiiBell     // 1. 萌宠叮当（白边手账贴纸 + 猫爪闹钟 · 萌宠默认）
+    case mangaAction    // 2. 热血警报（粗黑框错位硬阴影 + 波普网点 · 漫画默认）
+    case compactCapsule // 3. 元气胶囊（低矮圆润横条 · 专注不挡屏）
+
+    public var title: String {
+        switch self {
+        case .kawaiiBell: return "萌宠叮当"
+        case .mangaAction: return "热血警报"
+        case .compactCapsule: return "元气胶囊"
+        }
+    }
+
+    public var shortTitle: String {
+        switch self {
+        case .kawaiiBell: return "叮当"
+        case .mangaAction: return "警报"
+        case .compactCapsule: return "胶囊"
+        }
+    }
+
+    public var subtitle: String {
+        switch self {
+        case .kawaiiBell: return "和纸胶带白边卡 · 猫爪叮当提醒"
+        case .mangaAction: return "粗黑漫格硬阴影 · 热血拟声提醒"
+        case .compactCapsule: return "轻巧圆润胶囊条 · 编码游戏零扰"
+        }
+    }
+}
+
 public enum ShanshuiThemeMode: String, Codable, CaseIterable, Sendable {
     case xishan       // 溪山墨韵（生宣水墨 · 默认）
     case yanyu        // 烟雨江南（湿宣青黛）
@@ -33,10 +182,11 @@ public enum ShanshuiMountainDensity: String, Codable, CaseIterable, Sendable {
 }
 
 public enum TypographyMode: String, Codable, CaseIterable, Sendable {
-    case songTitlePingBody // 宋标苹文（默认推荐）
+    case songTitlePingBody // 宋标苹文（国风默认）
     case pingFang          // 清朗苹方
     case songTi            // 雅宋书卷
     case kaiTi             // 行楷手书
+    case roundedCartoon    // 元气圆体（动漫默认）
 
     public var title: String {
         switch self {
@@ -44,6 +194,7 @@ public enum TypographyMode: String, Codable, CaseIterable, Sendable {
         case .pingFang: return "清朗苹方"
         case .songTi: return "雅宋书卷"
         case .kaiTi: return "行楷手书"
+        case .roundedCartoon: return "元气圆体"
         }
     }
 }
@@ -351,6 +502,11 @@ public final class AppPreferences: ObservableObject {
         static let enableDueAlertPopup = "FuJian.enableDueAlertPopup.v1"
         static let enableDueSound = "FuJian.enableDueSound.v1"
         static let dueAlertStyle = "FuJian.dueAlertStyle.v1"
+        static let visualStyle = "FuJian.visualStyle.v1"
+        static let animeThemeMode = "FuJian.animeThemeMode.v1"
+        static let animeEdgeMode = "FuJian.animeEdgeMode.v1"
+        static let animePeekStyle = "FuJian.animePeekStyle.v1"
+        static let animeAlertStyle = "FuJian.animeAlertStyle.v1"
         static let themeMode = "FuJian.themeMode.v1"
         static let mountainDensity = "FuJian.mountainDensity.v1"
         static let typographyMode = "FuJian.typographyMode.v1"
@@ -449,6 +605,26 @@ public final class AppPreferences: ObservableObject {
         didSet { if !isLoading { defaults.set(dueAlertStyle.rawValue, forKey: Keys.dueAlertStyle) } }
     }
 
+    @Published public var visualStyle: VisualStyle {
+        didSet { if !isLoading { defaults.set(visualStyle.rawValue, forKey: Keys.visualStyle) } }
+    }
+
+    @Published public var animeThemeMode: AnimeThemeMode {
+        didSet { if !isLoading { defaults.set(animeThemeMode.rawValue, forKey: Keys.animeThemeMode) } }
+    }
+
+    @Published public var animeEdgeMode: AnimeEdgeMode {
+        didSet { if !isLoading { defaults.set(animeEdgeMode.rawValue, forKey: Keys.animeEdgeMode) } }
+    }
+
+    @Published public var animePeekStyle: AnimePeekStyle {
+        didSet { if !isLoading { defaults.set(animePeekStyle.rawValue, forKey: Keys.animePeekStyle) } }
+    }
+
+    @Published public var animeAlertStyle: AnimeAlertStyle {
+        didSet { if !isLoading { defaults.set(animeAlertStyle.rawValue, forKey: Keys.animeAlertStyle) } }
+    }
+
     @Published public var themeMode: ShanshuiThemeMode {
         didSet { if !isLoading { defaults.set(themeMode.rawValue, forKey: Keys.themeMode) } }
     }
@@ -527,6 +703,17 @@ public final class AppPreferences: ObservableObject {
         enableDueSound = (defaults.object(forKey: Keys.enableDueSound) as? Bool) ?? true
         dueAlertStyle = defaults.string(forKey: Keys.dueAlertStyle)
             .flatMap(DueAlertStyle.init(rawValue:)) ?? .xishanFolio
+        visualStyle = defaults.string(forKey: Keys.visualStyle)
+            .flatMap(VisualStyle.init(rawValue:)) ?? .shanshui
+        let loadedAnimeMode = defaults.string(forKey: Keys.animeThemeMode)
+            .flatMap(AnimeThemeMode.init(rawValue:)) ?? .kawaii
+        animeThemeMode = loadedAnimeMode
+        animeEdgeMode = defaults.string(forKey: Keys.animeEdgeMode)
+            .flatMap(AnimeEdgeMode.init(rawValue:)) ?? (loadedAnimeMode == .manga ? .mangaSlash : .catEars)
+        animePeekStyle = defaults.string(forKey: Keys.animePeekStyle)
+            .flatMap(AnimePeekStyle.init(rawValue:)) ?? (loadedAnimeMode == .manga ? .mangaSpeech : .washiSticker)
+        animeAlertStyle = defaults.string(forKey: Keys.animeAlertStyle)
+            .flatMap(AnimeAlertStyle.init(rawValue:)) ?? (loadedAnimeMode == .manga ? .mangaAction : .kawaiiBell)
         themeMode = defaults.string(forKey: Keys.themeMode)
             .flatMap(ShanshuiThemeMode.init(rawValue:)) ?? .xishan
         mountainDensity = defaults.string(forKey: Keys.mountainDensity)
@@ -573,5 +760,58 @@ public final class AppPreferences: ObservableObject {
         seamLength = SeamSizing.defaultLength
         seamWidth = SeamSizing.defaultWidth
         seamCountSize = SeamSizing.defaultCountSize
+    }
+
+    /// Switches the master visual world (`宋韵水墨` ⇄ `卡通动漫`) along with matching default typography.
+    public func selectVisualStyle(_ style: VisualStyle) {
+        visualStyle = style
+        switch style {
+        case .anime:
+            if typographyMode == .songTitlePingBody {
+                typographyMode = .roundedCartoon
+            }
+        case .shanshui:
+            if typographyMode == .roundedCartoon {
+                typographyMode = .songTitlePingBody
+            }
+        }
+    }
+
+    /// Switches between Cartoon/Anime sub-worlds (`A · 萌宠手账` ⇄ `B · 波普漫画`) and aligns edge/peek/alert presets.
+    public func selectAnimeTheme(_ mode: AnimeThemeMode) {
+        visualStyle = .anime
+        animeThemeMode = mode
+        if typographyMode == .songTitlePingBody {
+            typographyMode = .roundedCartoon
+        }
+        switch mode {
+        case .kawaii:
+            if animeEdgeMode == .mangaSlash || animeEdgeMode == .comicBurst {
+                animeEdgeMode = .catEars
+            }
+            if animePeekStyle == .mangaSpeech || animePeekStyle == .comicEpisode {
+                animePeekStyle = .washiSticker
+            }
+            if animeAlertStyle == .mangaAction {
+                animeAlertStyle = .kawaiiBell
+            }
+        case .manga:
+            if animeEdgeMode == .catEars || animeEdgeMode == .pawPad {
+                animeEdgeMode = .mangaSlash
+            }
+            if animePeekStyle == .washiSticker || animePeekStyle == .catNotebook {
+                animePeekStyle = .mangaSpeech
+            }
+            if animeAlertStyle == .kawaiiBell {
+                animeAlertStyle = .mangaAction
+            }
+        }
+    }
+
+    public var supportsCurrentSingleNotePeek: Bool {
+        switch visualStyle {
+        case .shanshui: return seamDisplayMode.supportsSingleNotePeek
+        case .anime: return animeEdgeMode.supportsSingleNotePeek
+        }
     }
 }

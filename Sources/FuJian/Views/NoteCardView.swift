@@ -65,15 +65,15 @@ struct NoteCardView: View {
         .contextMenu {
             Button(action: onToggleComplete) {
                 Label(
-                    note.isCompleted ? "撤回为待办" : "落印「已毕」",
+                    note.isCompleted ? palette.copy.uncompleteAction : palette.copy.completeAction,
                     systemImage: note.isCompleted ? "arrow.uturn.backward.circle" : "checkmark.seal"
                 )
             }
             Button(action: onOpen) {
-                Label("研墨题写", systemImage: "square.and.pencil")
+                Label(palette.isAnime ? "编辑便签" : "研墨题写", systemImage: "square.and.pencil")
             }
             Button(action: onTogglePin) {
-                Label(note.isPinned ? "撤去镇纸置顶" : "镇纸置顶", systemImage: "pin")
+                Label(note.isPinned ? palette.copy.unpinAction : palette.copy.pinAction, systemImage: "pin")
             }
 
             Menu {
@@ -85,19 +85,20 @@ struct NoteCardView: View {
                     }
                 }
             } label: {
-                Label("归入卷宗", systemImage: "folder")
+                Label(palette.isAnime ? "移动到分类" : "归入卷宗", systemImage: "folder")
             }
 
             Menu {
                 ForEach(NoteColor.allCases, id: \.self) { candidate in
+                    let label = candidate.displayName(for: palette.visualStyle, animeMode: palette.animeMode)
                     Button {
                         onSelectColor(candidate)
                     } label: {
-                        Text(candidate.displayName + (candidate == note.color ? " ✓" : ""))
+                        Text(label + (candidate == note.color ? " ✓" : ""))
                     }
                 }
             } label: {
-                Label("水墨设色", systemImage: "paintpalette")
+                Label(palette.copy.colorPickerLabel, systemImage: "paintpalette")
             }
 
             Menu {
@@ -114,12 +115,12 @@ struct NoteCardView: View {
                     Button("清除提醒") { onSetDue(nil) }
                 }
             } label: {
-                Label("提醒时辰", systemImage: "clock")
+                Label(palette.copy.dueButtonIdle, systemImage: "clock")
             }
 
             Divider()
             Button(role: .destructive, action: onDelete) {
-                Label("删除便笺", systemImage: "trash")
+                Label("删除", systemImage: "trash")
             }
         }
     }
@@ -138,155 +139,203 @@ struct NoteCardAlbumLeaf: View {
         let wash = palette.cardStyle(for: note.color)
         let bodyCopy = note.cardBodyText
         let isEmpty = note.title.isEmpty && bodyCopy.isEmpty
+        let corner: CGFloat = palette.isKawaii ? 15 : 8
 
-        VStack(alignment: .leading, spacing: 0) {
-            InkBrushTopBar(
-                startColor: note.isCompleted ? palette.inkQing : wash.brushStart,
-                midColor: note.isCompleted ? palette.inkQing.opacity(0.5) : wash.brushMid,
-                height: 3.5
-            )
+        ZStack(alignment: .topLeading) {
+            if palette.isKawaii {
+                KawaiiNotebookBackdrop(dotOpacity: 0.25, showCloudsAndPaw: false)
+            } else if palette.isManga {
+                MangaHalftoneBackdrop(accentColor: wash.capsuleColor, showSpeedLines: false)
+            }
 
-            VStack(alignment: .leading, spacing: 5) {
-                // Top metadata & 1-click completion control
-                HStack(spacing: 5) {
-                    if note.isPinned && !note.isCompleted {
-                        Text("镇纸")
-                            .font(FuJianTypography.titleFont(9.8, mode: fontMode))
-                            .foregroundStyle(palette.inkNong)
-                            .padding(.horizontal, 5)
+            VStack(alignment: .leading, spacing: 0) {
+                InkBrushTopBar(
+                    startColor: note.isCompleted ? palette.inkQing : wash.brushStart,
+                    midColor: note.isCompleted ? palette.inkQing.opacity(0.5) : wash.brushMid,
+                    height: 3.5,
+                    palette: palette
+                )
+
+                VStack(alignment: .leading, spacing: 5) {
+                    // Top metadata & 1-click completion control
+                    HStack(spacing: 5) {
+                        if note.isPinned && !note.isCompleted {
+                            Text(palette.copy.pinBadge)
+                                .font(FuJianTypography.titleFont(9.8, mode: fontMode))
+                                .foregroundStyle(palette.isManga ? Color(hex: 0x111111) : palette.inkNong)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1.5)
+                                .background(
+                                    RoundedRectangle(cornerRadius: palette.isKawaii ? 6 : 3, style: .continuous)
+                                        .fill(palette.isManga ? Color(hex: 0xFFE600) : palette.inkWash)
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: palette.isKawaii ? 6 : 3, style: .continuous)
+                                                .strokeBorder(palette.boardBorder, lineWidth: palette.isManga ? 1.2 : 0.7)
+                                        )
+                                )
+                        }
+
+                        Text(palette.isKawaii ? "✿ \(group.name)" : (palette.isManga ? "#\(group.name)" : "\(group.sealCharacter)·\(group.name)"))
+                            .font(FuJianTypography.titleFont(10.2, mode: fontMode))
+                            .foregroundStyle(palette.isKawaii ? wash.capsuleColor : (palette.isManga ? Color(hex: 0x111111) : palette.inkDan))
+                            .padding(.horizontal, 5.5)
                             .padding(.vertical, 1.5)
                             .background(
-                                RoundedRectangle(cornerRadius: 3, style: .continuous)
-                                    .fill(palette.inkWash)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 3, style: .continuous)
-                                            .strokeBorder(palette.boardBorder, lineWidth: 0.7)
+                                RoundedRectangle(cornerRadius: palette.isKawaii ? 7 : 3, style: .continuous)
+                                    .fill(palette.isAnime ? wash.tabFill : palette.inkWash)
+                            )
+                            .overlay {
+                                if palette.isManga {
+                                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                        .strokeBorder(Color(hex: 0x111111), lineWidth: 1.1)
+                                }
+                            }
+
+                        Spacer(minLength: 4)
+
+                        // 1-Click Quick Completion Button (需求 3)
+                        Button {
+                            onToggleComplete?()
+                        } label: {
+                            HStack(spacing: 3) {
+                                Image(systemName: note.isCompleted ? "checkmark.square.fill" : (palette.isKawaii ? "pawprint.fill" : "square"))
+                                    .font(.system(size: 10.2, weight: .medium))
+                                Text(note.isCompleted ? palette.copy.completedLabel : (palette.isAnime ? palette.copy.completeAction : "完结"))
+                                    .font(FuJianTypography.titleFont(10.4, mode: fontMode))
+                            }
+                            .foregroundStyle(
+                                palette.isManga
+                                    ? (note.isCompleted ? Color.white : Color(hex: 0x111111))
+                                    : (note.isCompleted ? palette.sealRed : (palette.isKawaii ? palette.sealRed : palette.inkDan))
+                            )
+                            .padding(.horizontal, 6.5)
+                            .padding(.vertical, 2.5)
+                            .background(
+                                RoundedRectangle(cornerRadius: palette.isKawaii ? 9 : 4, style: .continuous)
+                                    .fill(
+                                        palette.isManga
+                                            ? (note.isCompleted ? palette.sealRed : Color(hex: 0xFFE600))
+                                            : (note.isCompleted ? palette.sealRedWash : palette.inkWash.opacity(0.6))
                                     )
                             )
-                    }
-
-                    Text("\(group.sealCharacter)·\(group.name)")
-                        .font(FuJianTypography.titleFont(10.2, mode: fontMode))
-                        .foregroundStyle(palette.inkDan)
-                        .padding(.horizontal, 5.5)
-                        .padding(.vertical, 1.5)
-                        .background(
-                            RoundedRectangle(cornerRadius: 3, style: .continuous)
-                                .fill(palette.inkWash)
-                        )
-
-                    Spacer(minLength: 4)
-
-                    // 1-Click Quick Completion Button (需求 3)
-                    Button {
-                        onToggleComplete?()
-                    } label: {
-                        HStack(spacing: 3) {
-                            Image(systemName: note.isCompleted ? "checkmark.square.fill" : "square")
-                                .font(.system(size: 10.5, weight: .medium))
-                            Text(note.isCompleted ? "已毕" : "完结")
-                                .font(FuJianTypography.titleFont(10.5, mode: fontMode))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: palette.isKawaii ? 9 : 4, style: .continuous)
+                                    .strokeBorder(
+                                        palette.isManga
+                                            ? Color(hex: 0x111111)
+                                            : (note.isCompleted ? palette.sealRed.opacity(0.65) : palette.boardBorder),
+                                        lineWidth: palette.isManga ? 1.4 : 0.8
+                                    )
+                            )
                         }
-                        .foregroundStyle(note.isCompleted ? palette.sealRed : palette.inkDan)
-                        .padding(.horizontal, 6.5)
-                        .padding(.vertical, 2.5)
-                        .background(
-                            RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                .fill(note.isCompleted ? palette.sealRedWash : palette.inkWash.opacity(0.6))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                .strokeBorder(
-                                    note.isCompleted ? palette.sealRed.opacity(0.65) : palette.boardBorder,
-                                    lineWidth: 0.8
-                                )
-                        )
+                        .buttonStyle(.plain)
+                        .help(note.isCompleted ? palette.copy.uncompleteAction : palette.copy.completeAction)
                     }
-                    .buttonStyle(.plain)
-                    .help(note.isCompleted ? "点击撤回为待办" : "单击落印「已毕」")
-                }
 
-                // Title & Body Hierarchy
-                if isEmpty {
-                    Text("轻点宣笺，研墨题写…")
-                        .font(FuJianTypography.bodyFont(fontSize.cardBodySize, mode: fontMode))
-                        .foregroundStyle(palette.inkQing)
-                        .padding(.top, 4)
-                } else {
-                    Text(note.displayTitle)
-                        .font(FuJianTypography.titleFont(fontSize.cardTitleSize, mode: fontMode))
-                        .foregroundStyle(palette.inkJiao)
-                        .strikethrough(note.isCompleted, color: palette.inkDan)
-                        .lineLimit(bodyCopy.isEmpty ? 2 : 1)
-
-                    if !bodyCopy.isEmpty {
-                        Text(bodyCopy)
+                    // Title & Body Hierarchy
+                    if isEmpty {
+                        Text(palette.copy.emptyCardPrompt)
                             .font(FuJianTypography.bodyFont(fontSize.cardBodySize, mode: fontMode))
-                            .foregroundStyle(palette.inkNong)
-                            .lineSpacing(1.5)
-                            .lineLimit(2)
+                            .foregroundStyle(palette.inkQing)
+                            .padding(.top, 4)
+                    } else {
+                        Text(note.displayTitle)
+                            .font(FuJianTypography.titleFont(fontSize.cardTitleSize, mode: fontMode))
+                            .foregroundStyle(palette.inkJiao)
+                            .strikethrough(note.isCompleted, color: palette.inkDan)
+                            .lineLimit(bodyCopy.isEmpty ? 2 : 1)
+
+                        if !bodyCopy.isEmpty {
+                            Text(bodyCopy)
+                                .font(FuJianTypography.bodyFont(fontSize.cardBodySize, mode: fontMode))
+                                .foregroundStyle(palette.inkNong)
+                                .lineSpacing(1.5)
+                                .lineLimit(2)
+                        }
                     }
-                }
 
-                Spacer(minLength: 0)
+                    Spacer(minLength: 0)
 
-                // Footer
-                HStack(spacing: 5) {
-                    Text(DateText.relative(note.updatedAt))
-                        .font(FuJianTypography.bodyFont(10, mode: fontMode))
-                        .foregroundStyle(palette.inkQing)
-                        .lineLimit(1)
+                    // Footer
+                    HStack(spacing: 5) {
+                        Text(DateText.relative(note.updatedAt))
+                            .font(FuJianTypography.bodyFont(10, mode: fontMode))
+                            .foregroundStyle(palette.inkQing)
+                            .lineLimit(1)
 
-                    Spacer(minLength: 4)
+                        Spacer(minLength: 4)
 
-                    if let dueAt = note.dueAt {
-                        HStack(spacing: 3) {
-                            Circle()
-                                .fill(note.isOverdue ? palette.sealRed : palette.inkDan)
-                                .frame(width: 4.5, height: 4.5)
-                            Text(DateText.dueShort(dueAt, isCompleted: note.isCompleted))
-                                .font(FuJianTypography.bodyFont(10.2, mode: fontMode, weight: note.isOverdue ? .semibold : .regular))
-                                .foregroundStyle(note.isOverdue ? palette.sealRed : palette.inkDan)
-                                .lineLimit(1)
+                        if let dueAt = note.dueAt {
+                            HStack(spacing: 3) {
+                                Circle()
+                                    .fill(note.isOverdue ? palette.sealRed : palette.inkDan)
+                                    .frame(width: 4.5, height: 4.5)
+                                Text(DateText.dueShort(dueAt, isCompleted: note.isCompleted))
+                                    .font(FuJianTypography.bodyFont(10.2, mode: fontMode, weight: note.isOverdue ? .semibold : .regular))
+                                    .foregroundStyle(note.isOverdue ? palette.sealRed : palette.inkDan)
+                                    .lineLimit(1)
+                            }
                         }
                     }
                 }
+                .padding(.horizontal, 12)
+                .padding(.top, 8)
+                .padding(.bottom, 8)
             }
-            .padding(.horizontal, 12)
-            .padding(.top, 8)
-            .padding(.bottom, 8)
         }
         .frame(width: BoardMetrics.cardWidth, height: BoardMetrics.cardHeight, alignment: .topLeading)
         .background(wash.background)
         .overlay(alignment: .bottomTrailing) {
             if note.isCompleted {
                 XilingSealStamp(
-                    text: "已毕",
+                    text: palette.copy.completedLabel,
                     variant: .redCut,
                     fontSize: 10.5,
                     rotation: -6,
-                    sealColor: palette.sealRed
+                    sealColor: palette.sealRed,
+                    palette: palette
                 )
                 .padding(.trailing, 10)
                 .padding(.bottom, 24)
             } else if note.isOverdue {
                 XilingSealStamp(
-                    text: "逾时",
+                    text: palette.isManga ? "LATE!" : "逾时",
                     variant: .redCut,
                     fontSize: 10,
                     rotation: -7,
-                    sealColor: palette.sealRed
+                    sealColor: palette.sealRed,
+                    palette: palette
                 )
                 .padding(.trailing, 10)
                 .padding(.bottom, 24)
             }
         }
         .opacity(note.isCompleted ? 0.68 : 1.0)
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(wash.border, lineWidth: 1)
-        )
+        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+        .overlay {
+            if palette.isKawaii {
+                ZStack {
+                    RoundedRectangle(cornerRadius: corner, style: .continuous)
+                        .inset(by: 1.2)
+                        .strokeBorder(Color.white, lineWidth: 2.0)
+                    RoundedRectangle(cornerRadius: corner, style: .continuous)
+                        .strokeBorder(wash.border, lineWidth: 1.3)
+                }
+            } else if palette.isManga {
+                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                    .strokeBorder(Color(hex: 0x111111), lineWidth: 2.0)
+            } else {
+                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                    .strokeBorder(wash.border, lineWidth: 1)
+            }
+        }
+        .background {
+            if palette.isManga {
+                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                    .fill(Color(hex: 0x111111))
+                    .offset(x: 3.5, y: 3.5)
+            }
+        }
     }
 }
 
@@ -309,11 +358,12 @@ struct NoteCardDragGhost: View {
         .overlay {
             if armed {
                 XilingSealStamp(
-                    text: "放开即删",
+                    text: palette.isManga ? "DROP DEL!" : "放开即删",
                     variant: .redCut,
                     fontSize: 18,
                     rotation: -9,
-                    sealColor: palette.sealRed
+                    sealColor: palette.sealRed,
+                    palette: palette
                 )
             }
         }

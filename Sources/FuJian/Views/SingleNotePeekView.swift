@@ -259,13 +259,94 @@ struct CarvedCompleteSealButton: View {
     }
 }
 
-// MARK: - SingleNotePeekView (Five User-Approved Classical Forms)
+// MARK: - Cartoon/Anime 1-Click First-Mouse Completion Button
+
+private struct AnimeCompleteStickerButton: View {
+    let isCompleted: Bool
+    let palette: ShanshuiPalette
+    let action: () -> Void
+
+    @State private var isHovered = false
+
+    var body: some View {
+        Group {
+            if palette.isManga {
+                mangaButton
+            } else {
+                kawaiiButton
+            }
+        }
+        .scaleEffect(isHovered ? 1.05 : 1.0)
+        .animation(Theme.quickSpring, value: isHovered)
+        .animation(Theme.quickSpring, value: isCompleted)
+        .overlay {
+            FirstMouseActionSurface(
+                showPointingHand: true,
+                onHoverChanged: { isHovered = $0 },
+                onTrigger: action
+            )
+        }
+        .help(isCompleted ? palette.copy.uncompleteAction : palette.copy.completeAction)
+    }
+
+    private var kawaiiButton: some View {
+        let filled = isCompleted || isHovered
+        return HStack(spacing: 3.5) {
+            Image(systemName: isCompleted ? "checkmark.circle.fill" : "pawprint.fill")
+                .font(.system(size: 10, weight: .bold))
+            Text(isCompleted ? "已搞定" : "搞定!")
+                .font(.system(size: 11.2, weight: .heavy, design: .rounded))
+        }
+        .foregroundStyle(filled ? Color.white : palette.sealRed)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 4.5)
+        .background(
+            Capsule()
+                .fill(filled ? palette.sealRed : Color(hex: 0xFFF0F4))
+        )
+        .overlay(
+            Capsule()
+                .strokeBorder(filled ? Color.white : palette.sealRed, lineWidth: 1.5)
+        )
+        .shadow(color: palette.sealRed.opacity(0.22), radius: 3, y: 1.5)
+    }
+
+    private var mangaButton: some View {
+        let black = Color(hex: 0x111111)
+        let bg = isCompleted ? palette.sealRed : (isHovered ? Color(hex: 0xFF3355) : Color(hex: 0xFFE600))
+        let fg: Color = (isCompleted || isHovered) ? .white : black
+
+        return Text(isCompleted ? "★ K.O.!" : "★ 搞定!")
+            .font(.system(size: 11.0, weight: .black, design: .rounded))
+            .foregroundStyle(fg)
+            .padding(.horizontal, 9.5)
+            .padding(.vertical, 4)
+            .background(
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .fill(bg)
+                    .background(
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .fill(black)
+                            .offset(x: 2.4, y: 2.4)
+                    )
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .strokeBorder(black, lineWidth: 1.9)
+            )
+            .rotationEffect(.degrees(-2))
+    }
+}
+
+// MARK: - SingleNotePeekView (Five Classical Shanshui Forms + Four Cartoon/Anime Forms)
 
 struct SingleNotePeekView: View {
     let note: StickyNote
     let group: TagGroup
     let edge: EdgeSide
     let peekStyle: NotePeekStyle
+    var visualStyle: VisualStyle = .shanshui
+    var animePeekStyle: AnimePeekStyle = .washiSticker
     let palette: ShanshuiPalette
     let fontMode: TypographyMode
     let fontSize: NoteFontSize
@@ -287,23 +368,368 @@ struct SingleNotePeekView: View {
     }
 
     var body: some View {
-        let size = SeamMetrics.peekSize(for: peekStyle)
-        Group {
-            switch peekStyle {
-            case .driftingCloud:
-                driftingCloudForm
-            case .hangingScroll:
-                hangingScrollForm
-            case .mountainRange:
-                mountainRangeForm
-            case .bambooLeaf:
-                bambooLeafForm
-            case .moonBamboo:
-                moonBambooForm
+        if visualStyle == .anime {
+            let size = SeamMetrics.animePeekSize(for: animePeekStyle)
+            Group {
+                switch animePeekStyle {
+                case .washiSticker:
+                    animeWashiStickerForm
+                case .mangaSpeech:
+                    animeMangaSpeechForm
+                case .catNotebook:
+                    animeCatNotebookForm
+                case .comicEpisode:
+                    animeComicEpisodeForm
+                }
             }
+            .frame(width: size.width, height: size.height)
+            .onHover(perform: onHover)
+        } else {
+            let size = SeamMetrics.peekSize(for: peekStyle)
+            Group {
+                switch peekStyle {
+                case .driftingCloud:
+                    driftingCloudForm
+                case .hangingScroll:
+                    hangingScrollForm
+                case .mountainRange:
+                    mountainRangeForm
+                case .bambooLeaf:
+                    bambooLeafForm
+                case .moonBamboo:
+                    moonBambooForm
+                }
+            }
+            .frame(width: size.width, height: size.height)
+            .onHover(perform: onHover)
         }
-        .frame(width: size.width, height: size.height)
-        .onHover(perform: onHover)
+    }
+
+    // MARK: - Cartoon / Anime Single-Note Hover Peek Forms (4 Forms)
+
+    /// 1. 胶带贴纸卡 (Strawberry Washi Tape + White Die-Cut Sticker Rim + Creamy Dot-Grid)
+    private var animeWashiStickerForm: some View {
+        let wash = palette.cardStyle(for: note.color)
+        let bodyCopy = note.cardBodyText
+        let outerShape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+        let innerShape = RoundedRectangle(cornerRadius: 19, style: .continuous)
+
+        return ZStack(alignment: .top) {
+            ZStack {
+                outerShape
+                    .fill(Color.white)
+                    .shadow(color: palette.shadow.opacity(0.24), radius: 14, y: 6)
+                    .overlay(outerShape.strokeBorder(wash.border, lineWidth: 1.8))
+
+                ZStack(alignment: .topLeading) {
+                    wash.background
+                    KawaiiNotebookBackdrop(dotOpacity: 0.40, showCloudsAndPaw: true)
+
+                    animePeekCardContent(bodyCopy: bodyCopy, badgeStyle: .kawaii)
+                        .padding(.horizontal, 16)
+                        .padding(.top, 16)
+                        .padding(.bottom, 13)
+                }
+                .clipShape(innerShape)
+                .padding(5)
+            }
+            .padding(.top, 8)
+
+            // Diagonal candy-striped Washi Tape across top center
+            Canvas { context, size in
+                let rect = CGRect(origin: .zero, size: size)
+                context.fill(Path(roundedRect: rect, cornerSize: CGSize(width: 2, height: 2)), with: .color(wash.tabFill.opacity(0.94)))
+                var x: CGFloat = -size.height
+                while x < size.width + size.height {
+                    var stripe = Path()
+                    stripe.move(to: CGPoint(x: x, y: size.height))
+                    stripe.addLine(to: CGPoint(x: x + 6, y: size.height))
+                    stripe.addLine(to: CGPoint(x: x + size.height + 6, y: 0))
+                    stripe.addLine(to: CGPoint(x: x + size.height, y: 0))
+                    stripe.closeSubpath()
+                    context.fill(stripe, with: .color(wash.capsuleColor.opacity(0.55)))
+                    x += 12
+                }
+            }
+            .frame(width: 96, height: 15)
+            .rotationEffect(.degrees(-2))
+            .shadow(color: wash.capsuleColor.opacity(0.18), radius: 2, y: 1)
+            .allowsHitTesting(false)
+        }
+        .padding(6)
+    }
+
+    /// 2. 漫画台词框 (Pop Manga Speech Bubble + Directional Tail + 2.5pt Black G-Pen Ink + Hard Offset Shadow)
+    private var animeMangaSpeechForm: some View {
+        let wash = palette.cardStyle(for: note.color)
+        let bodyCopy = note.cardBodyText
+        let black = Color(hex: 0x111111)
+        let cardShape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+
+        return ZStack {
+            ZStack(alignment: .topLeading) {
+                // Hard offset block shadow
+                cardShape
+                    .fill(black)
+                    .offset(x: 5.5, y: 5.5)
+
+                ZStack(alignment: .topLeading) {
+                    Color(hex: 0xFFFDF6)
+                    MangaHalftoneBackdrop(accentColor: wash.capsuleColor, showSpeedLines: true)
+
+                    animePeekCardContent(bodyCopy: bodyCopy, badgeStyle: .manga)
+                        .padding(.horizontal, 16)
+                        .padding(.top, 14)
+                        .padding(.bottom, 13)
+                }
+                .clipShape(cardShape)
+                .overlay(cardShape.strokeBorder(black, lineWidth: 2.5))
+            }
+            .padding(.leading, edge == .left ? 12 : 4)
+            .padding(.trailing, edge == .right ? 12 : 10)
+            .padding(.top, edge == .top ? 12 : 4)
+            .padding(.bottom, edge == .bottom ? 12 : 10)
+
+            // Speech bubble pointer pointing directly toward the docked edge slip
+            Canvas { context, size in
+                var tail = Path()
+                var border = Path()
+                switch edge {
+                case .right:
+                    let y = size.height * 0.48
+                    tail.move(to: CGPoint(x: size.width - 13, y: y - 8))
+                    tail.addLine(to: CGPoint(x: size.width - 2, y: y))
+                    tail.addLine(to: CGPoint(x: size.width - 13, y: y + 8))
+                    tail.closeSubpath()
+                    border.move(to: CGPoint(x: size.width - 12.5, y: y - 7.5))
+                    border.addLine(to: CGPoint(x: size.width - 2, y: y))
+                    border.addLine(to: CGPoint(x: size.width - 12.5, y: y + 7.5))
+                case .left:
+                    let y = size.height * 0.48
+                    tail.move(to: CGPoint(x: 13, y: y - 8))
+                    tail.addLine(to: CGPoint(x: 2, y: y))
+                    tail.addLine(to: CGPoint(x: 13, y: y + 8))
+                    tail.closeSubpath()
+                    border.move(to: CGPoint(x: 12.5, y: y - 7.5))
+                    border.addLine(to: CGPoint(x: 2, y: y))
+                    border.addLine(to: CGPoint(x: 12.5, y: y + 7.5))
+                case .top:
+                    let x = size.width * 0.5
+                    tail.move(to: CGPoint(x: x - 8, y: 13))
+                    tail.addLine(to: CGPoint(x: x, y: 2))
+                    tail.addLine(to: CGPoint(x: x + 8, y: 13))
+                    tail.closeSubpath()
+                    border.move(to: CGPoint(x: x - 7.5, y: 12.5))
+                    border.addLine(to: CGPoint(x: x, y: 2))
+                    border.addLine(to: CGPoint(x: x + 7.5, y: 12.5))
+                case .bottom:
+                    let x = size.width * 0.5
+                    tail.move(to: CGPoint(x: x - 8, y: size.height - 13))
+                    tail.addLine(to: CGPoint(x: x, y: size.height - 2))
+                    tail.addLine(to: CGPoint(x: x + 8, y: size.height - 13))
+                    tail.closeSubpath()
+                    border.move(to: CGPoint(x: x - 7.5, y: size.height - 12.5))
+                    border.addLine(to: CGPoint(x: x, y: size.height - 2))
+                    border.addLine(to: CGPoint(x: x + 7.5, y: size.height - 12.5))
+                }
+                context.fill(tail, with: .color(Color(hex: 0xFFFDF6)))
+                context.stroke(border, with: .color(black), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+            }
+            .allowsHitTesting(false)
+        }
+    }
+
+    /// 3. 猫耳手账笺 (Peeking Cat-Eared Pastel Notebook Card)
+    private var animeCatNotebookForm: some View {
+        let wash = palette.cardStyle(for: note.color)
+        let bodyCopy = note.cardBodyText
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+
+        return ZStack(alignment: .top) {
+            // Twin cat ears rising from upper card shoulders
+            HStack {
+                catEarTriangle(fill: wash.capsuleColor)
+                Spacer()
+                catEarTriangle(fill: wash.capsuleColor)
+            }
+            .padding(.horizontal, 34)
+            .allowsHitTesting(false)
+
+            ZStack(alignment: .topLeading) {
+                wash.background
+                KawaiiNotebookBackdrop(dotOpacity: 0.36, showCloudsAndPaw: true)
+
+                animePeekCardContent(bodyCopy: bodyCopy, badgeStyle: .kawaii)
+                    .padding(.horizontal, 17)
+                    .padding(.top, 15)
+                    .padding(.bottom, 13)
+            }
+            .clipShape(shape)
+            .overlay(
+                ZStack {
+                    shape.inset(by: 1.5).strokeBorder(Color.white, lineWidth: 2.5)
+                    shape.strokeBorder(wash.capsuleColor.opacity(0.65), lineWidth: 1.8)
+                }
+            )
+            .shadow(color: palette.shadow.opacity(0.22), radius: 13, y: 5)
+            .padding(.top, 14)
+        }
+        .padding(6)
+    }
+
+    private func catEarTriangle(fill: Color) -> some View {
+        Canvas { context, size in
+            var ear = Path()
+            ear.move(to: CGPoint(x: 2, y: size.height))
+            ear.addLine(to: CGPoint(x: size.width * 0.5, y: 2))
+            ear.addLine(to: CGPoint(x: size.width - 2, y: size.height))
+            ear.closeSubpath()
+            context.stroke(ear, with: .color(.white), style: StrokeStyle(lineWidth: 3.2, lineJoin: .round))
+            context.fill(ear, with: .color(fill))
+
+            var inner = Path()
+            inner.move(to: CGPoint(x: 7, y: size.height - 1))
+            inner.addLine(to: CGPoint(x: size.width * 0.5, y: 6.5))
+            inner.addLine(to: CGPoint(x: size.width - 7, y: size.height - 1))
+            inner.closeSubpath()
+            context.fill(inner, with: .color(Color.white.opacity(0.70)))
+        }
+        .frame(width: 28, height: 17)
+    }
+
+    /// 4. 连载分镜卡 (Manga Episode Header Strip + Halftone Screentone + Hard Shadow)
+    private var animeComicEpisodeForm: some View {
+        let wash = palette.cardStyle(for: note.color)
+        let bodyCopy = note.cardBodyText
+        let black = Color(hex: 0x111111)
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+
+        return ZStack(alignment: .topLeading) {
+            shape
+                .fill(black)
+                .offset(x: 5.5, y: 5.5)
+
+            VStack(spacing: 0) {
+                HStack(spacing: 6) {
+                    Circle().fill(Color(hex: 0xFFE600)).frame(width: 7, height: 7)
+                    Text("EPISODE · \(group.name.uppercased())")
+                        .font(.system(size: 10.2, weight: .black, design: .rounded))
+                        .foregroundStyle(Color(hex: 0xFFE600))
+                    Spacer()
+                    Text(note.isOverdue ? "URGENT!" : "MANGA NOTE")
+                        .font(.system(size: 9.5, weight: .black, design: .monospaced))
+                        .foregroundStyle(note.isOverdue ? Color(hex: 0xFF4D6D) : Color.white.opacity(0.8))
+                }
+                .padding(.horizontal, 12)
+                .frame(height: 23)
+                .background(black)
+
+                ZStack(alignment: .topLeading) {
+                    Color(hex: 0xFFFDF7)
+                    MangaHalftoneBackdrop(accentColor: wash.capsuleColor, showSpeedLines: true)
+
+                    animePeekCardContent(bodyCopy: bodyCopy, badgeStyle: .manga)
+                        .padding(.horizontal, 15)
+                        .padding(.top, 11)
+                        .padding(.bottom, 12)
+                }
+            }
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(black, lineWidth: 2.4))
+        }
+        .padding(.top, 4)
+        .padding(.leading, 4)
+        .padding(.trailing, 10)
+        .padding(.bottom, 10)
+    }
+
+    private func animePeekCardContent(bodyCopy: String, badgeStyle: AnimeThemeMode) -> some View {
+        let wash = palette.cardStyle(for: note.color)
+        let isMangaStyle = badgeStyle == .manga
+
+        return VStack(alignment: .leading, spacing: 7) {
+            HStack(alignment: .center, spacing: 6) {
+                if isMangaStyle {
+                    Text("#\(group.name)")
+                        .font(.system(size: 10.8, weight: .black, design: .rounded))
+                        .foregroundStyle(Color(hex: 0x111111))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(wash.tabFill)
+                        .overlay(Rectangle().strokeBorder(Color(hex: 0x111111), lineWidth: 1.5))
+                } else {
+                    Text("✿ \(group.name)")
+                        .font(.system(size: 10.8, weight: .heavy, design: .rounded))
+                        .foregroundStyle(wash.capsuleColor)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 2.5)
+                        .background(Capsule().fill(wash.tabFill))
+                }
+
+                if note.isPinned {
+                    Text(palette.copy.pinBadge)
+                        .font(.system(size: 10, weight: .bold, design: .rounded))
+                        .foregroundStyle(palette.sealRed)
+                }
+
+                if let dueAt = note.dueAt {
+                    Text(DateText.dueShort(dueAt, isCompleted: note.isCompleted))
+                        .font(.system(size: 10.5, weight: note.isOverdue ? .heavy : .medium, design: .rounded))
+                        .foregroundStyle(note.isOverdue ? palette.sealRed : palette.inkDan)
+                } else {
+                    Text(DateText.relative(note.updatedAt))
+                        .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                        .foregroundStyle(palette.inkDan)
+                }
+
+                Spacer(minLength: 4)
+
+                AnimeCompleteStickerButton(
+                    isCompleted: note.isCompleted,
+                    palette: isMangaStyle ? .manga : .kawaii,
+                    action: onToggleComplete
+                )
+            }
+
+            Button(action: onOpenEditor) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(note.displayTitle)
+                        .font(FuJianTypography.titleFont(fontSize.cardTitleSize + 1.2, mode: fontMode, weight: .bold))
+                        .foregroundStyle(palette.inkJiao)
+                        .strikethrough(note.isCompleted, color: palette.inkDan)
+                        .opacity(note.isCompleted ? 0.50 : 1.0)
+                        .lineLimit(bodyCopy.isEmpty ? 2 : 1)
+
+                    if !bodyCopy.isEmpty {
+                        Text(bodyCopy)
+                            .font(FuJianTypography.bodyFont(fontSize.cardBodySize, mode: fontMode))
+                            .foregroundStyle(palette.inkNong)
+                            .lineSpacing(2)
+                            .lineLimit(2)
+                            .opacity(note.isCompleted ? 0.52 : 1.0)
+                    } else {
+                        Text(palette.copy.emptyCardPrompt)
+                            .font(FuJianTypography.bodyFont(fontSize.cardBodySize - 0.5, mode: fontMode))
+                            .foregroundStyle(palette.inkQing)
+                    }
+
+                    Spacer(minLength: 0)
+
+                    HStack {
+                        Text(note.color.displayName(for: .anime, animeMode: badgeStyle))
+                            .font(.system(size: 10.2, weight: .semibold, design: .rounded))
+                            .foregroundStyle(palette.inkDan)
+                        Spacer()
+                        Text("点击卡片展开编辑 ▸")
+                            .font(.system(size: 10.2, weight: .semibold, design: .rounded))
+                            .foregroundStyle(palette.sealRed.opacity(0.85))
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
     }
 
     // MARK: - 1. 烟岚云笺 (Feathered Layered Drifting Mist Cloud)

@@ -39,6 +39,15 @@ struct SeamTitleSlipsView: View {
     }
 
     var body: some View {
+        if state.visualStyle == .anime {
+            animeBody
+        } else {
+            shanshuiBody
+        }
+    }
+
+    @ViewBuilder
+    private var shanshuiBody: some View {
         switch state.displayMode {
         case .capsuleToTabs:
             singleNoteStripContainer(mode: .capsuleToTabs) { slip, isHovered in
@@ -75,6 +84,383 @@ struct SeamTitleSlipsView: View {
         case .inkBadges:
             categoryBadgesStrip
         }
+    }
+
+    // MARK: - Cartoon / Anime Edge-Docked Micro-Tabs (5 Forms)
+
+    @ViewBuilder
+    private var animeBody: some View {
+        switch state.animeEdgeMode {
+        case .catEars:
+            animeSingleStripContainer(mode: .catEars) { slip, isHovered in
+                catEarsStickerNode(slip: slip, isHovered: isHovered)
+            }
+        case .pawPad:
+            animeSingleStripContainer(mode: .pawPad) { slip, isHovered in
+                pawPadBubbleNode(slip: slip, isHovered: isHovered)
+            }
+        case .mangaSlash:
+            animeSingleStripContainer(mode: .mangaSlash) { slip, isHovered in
+                mangaSlashNode(slip: slip, isHovered: isHovered)
+            }
+        case .comicBurst:
+            animeSingleStripContainer(mode: .comicBurst) { slip, isHovered in
+                comicBurstNode(slip: slip, isHovered: isHovered)
+            }
+        case .animeBadges:
+            animeCategoryBadgesStrip
+        }
+    }
+
+    @ViewBuilder
+    private func animeSingleStripContainer<ItemContent: View>(
+        mode: AnimeEdgeMode,
+        @ViewBuilder itemContent: @escaping (ResolvedSlip, Bool) -> ItemContent
+    ) -> some View {
+        let isRight = state.edge == .right
+        let isTop = state.edge == .top
+        let gap = SeamMetrics.animeItemGap(mode: mode)
+
+        if state.edge.isVertical {
+            VStack(alignment: isRight ? .trailing : .leading, spacing: SeamMetrics.footerTopGap) {
+                VStack(alignment: isRight ? .trailing : .leading, spacing: gap) {
+                    ForEach(resolvedSlips) { slip in
+                        itemContent(slip, state.hoveredTabIndex == slip.index)
+                    }
+                }
+                animeFooterButtons(vertical: true)
+            }
+            .padding(.vertical, SeamMetrics.outerPad)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isRight ? .trailing : .leading)
+        } else {
+            HStack(alignment: isTop ? .top : .bottom, spacing: SeamMetrics.footerTopGap) {
+                HStack(alignment: isTop ? .top : .bottom, spacing: gap) {
+                    ForEach(resolvedSlips) { slip in
+                        itemContent(slip, state.hoveredTabIndex == slip.index)
+                    }
+                }
+                animeFooterButtons(vertical: false)
+            }
+            .padding(.horizontal, SeamMetrics.outerPad)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isTop ? .top : .bottom)
+        }
+    }
+
+    private func animeSlipFill(for slip: ResolvedSlip) -> Color {
+        if slip.isOverdue { return palette.sealRed }
+        return palette.cardStyle(for: slip.color).capsuleColor
+    }
+
+    /// 1. 猫耳贴纸签 (Cat-Ear Die-Cut Pastel Sticker Tab)
+    private func catEarsStickerNode(slip: ResolvedSlip, isHovered: Bool) -> some View {
+        let fill = animeSlipFill(for: slip)
+        let ext = SeamMetrics.animeItemExtent(mode: .catEars, isVertical: state.edge.isVertical)
+        let thickness = SeamMetrics.animePanelThickness(mode: .catEars)
+
+        return ZStack {
+            Canvas { context, size in
+                let w = size.width
+                let h = size.height
+                let bodyRect = CGRect(x: 3, y: 7.5, width: w - 6, height: h - 9.5)
+                let bodyPath = Path(roundedRect: bodyRect, cornerSize: CGSize(width: 9, height: 9))
+
+                // Left & right cute cat ears
+                var leftEar = Path()
+                leftEar.move(to: CGPoint(x: bodyRect.minX + 1.5, y: bodyRect.minY + 3))
+                leftEar.addLine(to: CGPoint(x: bodyRect.minX + 5.5, y: 1.5))
+                leftEar.addLine(to: CGPoint(x: bodyRect.midX - 0.5, y: bodyRect.minY + 2))
+                leftEar.closeSubpath()
+
+                var rightEar = Path()
+                rightEar.move(to: CGPoint(x: bodyRect.midX + 0.5, y: bodyRect.minY + 2))
+                rightEar.addLine(to: CGPoint(x: bodyRect.maxX - 5.5, y: 1.5))
+                rightEar.addLine(to: CGPoint(x: bodyRect.maxX - 1.5, y: bodyRect.minY + 3))
+                rightEar.closeSubpath()
+
+                // White sticker border
+                context.stroke(leftEar, with: .color(.white), style: StrokeStyle(lineWidth: 3.0, lineJoin: .round))
+                context.stroke(rightEar, with: .color(.white), style: StrokeStyle(lineWidth: 3.0, lineJoin: .round))
+                context.stroke(bodyPath, with: .color(.white), lineWidth: 3.0)
+
+                context.fill(leftEar, with: .color(fill))
+                context.fill(rightEar, with: .color(fill))
+                context.fill(bodyPath, with: .color(fill))
+
+                // Inner pink ear triangles
+                var innerL = Path()
+                innerL.move(to: CGPoint(x: bodyRect.minX + 3.4, y: bodyRect.minY + 1.8))
+                innerL.addLine(to: CGPoint(x: bodyRect.minX + 5.6, y: 4.0))
+                innerL.addLine(to: CGPoint(x: bodyRect.midX - 2.2, y: bodyRect.minY + 1.5))
+                innerL.closeSubpath()
+                context.fill(innerL, with: .color(Color.white.opacity(0.65)))
+
+                var innerR = Path()
+                innerR.move(to: CGPoint(x: bodyRect.midX + 2.2, y: bodyRect.minY + 1.5))
+                innerR.addLine(to: CGPoint(x: bodyRect.maxX - 5.6, y: 4.0))
+                innerR.addLine(to: CGPoint(x: bodyRect.maxX - 3.4, y: bodyRect.minY + 1.8))
+                innerR.closeSubpath()
+                context.fill(innerR, with: .color(Color.white.opacity(0.65)))
+
+                if slip.isOverdue || slip.isPinned {
+                    let badge = CGRect(x: bodyRect.maxX - 5.5, y: bodyRect.minY - 1, width: 5.5, height: 5.5)
+                    context.fill(Path(ellipseIn: badge), with: .color(Color(hex: 0xFFD166)))
+                }
+            }
+
+            Text(slip.glyph)
+                .font(.system(size: 12.2, weight: .heavy, design: .rounded))
+                .foregroundStyle(Color.white)
+                .offset(y: 3)
+        }
+        .frame(
+            width: state.edge.isVertical ? thickness : ext,
+            height: state.edge.isVertical ? ext : thickness
+        )
+        .shadow(color: fill.opacity(0.32), radius: 4, y: 2)
+        .scaleEffect(isHovered ? 1.08 : 1.0)
+        .offset(hoverOffset(isHovered: isHovered, distance: 3.5))
+        .animation(Theme.quickSpring, value: isHovered)
+    }
+
+    /// 2. 肉垫气泡签 (Cat Paw-Pad Candy Bubble)
+    private func pawPadBubbleNode(slip: ResolvedSlip, isHovered: Bool) -> some View {
+        let fill = animeSlipFill(for: slip)
+        let ext = SeamMetrics.animeItemExtent(mode: .pawPad, isVertical: state.edge.isVertical)
+        let thickness = SeamMetrics.animePanelThickness(mode: .pawPad)
+
+        return ZStack {
+            Circle()
+                .fill(Color.white)
+                .padding(2)
+                .shadow(color: fill.opacity(0.28), radius: 4, y: 2)
+
+            Circle()
+                .fill(fill.opacity(0.18))
+                .padding(3.5)
+                .overlay(
+                    Circle()
+                        .strokeBorder(fill, lineWidth: 1.8)
+                        .padding(3.5)
+                )
+
+            // Cute top paw toe-beans
+            Canvas { context, size in
+                let cx = size.width * 0.5
+                for (ox, oy): (CGFloat, CGFloat) in [(-5.5, 6.8), (0, 5.2), (5.5, 6.8)] {
+                    let bean = CGRect(x: cx + ox - 1.7, y: oy - 1.7, width: 3.4, height: 3.4)
+                    context.fill(Path(ellipseIn: bean), with: .color(fill.opacity(0.55)))
+                }
+            }
+
+            Text(slip.glyph)
+                .font(.system(size: 11.8, weight: .heavy, design: .rounded))
+                .foregroundStyle(fill)
+                .offset(y: 2.5)
+        }
+        .frame(
+            width: state.edge.isVertical ? thickness : ext,
+            height: state.edge.isVertical ? ext : thickness
+        )
+        .scaleEffect(isHovered ? 1.08 : 1.0)
+        .offset(hoverOffset(isHovered: isHovered, distance: 3.2))
+        .animation(Theme.quickSpring, value: isHovered)
+    }
+
+    /// 3. 漫格斜签 (Pop Manga Skewed Action Slash Tab with 2.2pt Black G-Pen Ink & Hard Offset Shadow)
+    private func mangaSlashNode(slip: ResolvedSlip, isHovered: Bool) -> some View {
+        let wash = palette.cardStyle(for: slip.color)
+        let fill: Color = {
+            if slip.isOverdue { return Color(hex: 0xFF2E54) }
+            if palette.isManga { return wash.tabFill }
+            let vivid: [UInt32] = [0xFFE600, 0x38B6FF, 0x52E59B, 0xFF5C77, 0xB388FF]
+            return Color(hex: vivid[slip.index % vivid.count])
+        }()
+        let textCol: Color = slip.isOverdue ? .white : Color(hex: 0x111111)
+        let ext = SeamMetrics.animeItemExtent(mode: .mangaSlash, isVertical: state.edge.isVertical)
+        let thickness = SeamMetrics.animePanelThickness(mode: .mangaSlash)
+        let isRight = state.edge == .right
+
+        return ZStack {
+            Canvas { context, size in
+                let w = size.width
+                let h = size.height
+                let slant: CGFloat = 3.5
+
+                func makeSlash(dx: CGFloat, dy: CGFloat) -> Path {
+                    var p = Path()
+                    p.move(to: CGPoint(x: 4 + dx, y: 3 + slant + dy))
+                    p.addLine(to: CGPoint(x: w - 3 + dx, y: 3 + dy))
+                    p.addLine(to: CGPoint(x: w - 3 + dx, y: h - 5 - slant + dy))
+                    p.addLine(to: CGPoint(x: 4 + dx, y: h - 5 + dy))
+                    p.closeSubpath()
+                    return p
+                }
+
+                let shadowPath = makeSlash(dx: isRight ? -2.4 : 2.4, dy: 2.4)
+                context.fill(shadowPath, with: .color(Color(hex: 0x111111)))
+
+                let mainPath = makeSlash(dx: 0, dy: 0)
+                context.fill(mainPath, with: .color(fill))
+                context.stroke(mainPath, with: .color(Color(hex: 0x111111)), style: StrokeStyle(lineWidth: 2.0, lineJoin: .round))
+            }
+
+            Text(slip.isOverdue || slip.isPinned ? "\(slip.glyph)!" : slip.glyph)
+                .font(.system(size: 11.8, weight: .black, design: .rounded))
+                .foregroundStyle(textCol)
+                .offset(y: -1)
+        }
+        .frame(
+            width: state.edge.isVertical ? thickness : ext,
+            height: state.edge.isVertical ? ext : thickness
+        )
+        .offset(hoverOffset(isHovered: isHovered, distance: 3.8))
+        .animation(Theme.quickSpring, value: isHovered)
+    }
+
+    /// 4. 波普星爆签 (10-Point Comic Action Starburst Sticker)
+    private func comicBurstNode(slip: ResolvedSlip, isHovered: Bool) -> some View {
+        let fill: Color = slip.isOverdue ? Color(hex: 0xFF2E54) : (palette.isManga ? Color(hex: 0xFFE600) : animeSlipFill(for: slip))
+        let fg: Color = (palette.isManga && !slip.isOverdue) ? Color(hex: 0x111111) : .white
+        let ext = SeamMetrics.animeItemExtent(mode: .comicBurst, isVertical: state.edge.isVertical)
+        let thickness = SeamMetrics.animePanelThickness(mode: .comicBurst)
+
+        return ZStack {
+            Canvas { context, size in
+                let cx = size.width * 0.5
+                let cy = size.height * 0.5
+                var star = Path()
+                let points = 12
+                for i in 0..<points {
+                    let r: CGFloat = i.isMultiple(of: 2) ? 14.5 : 10.2
+                    let rad = Double(i) * (2.0 * .pi / Double(points)) - .pi / 2.0
+                    let pt = CGPoint(x: cx + CGFloat(cos(rad)) * r, y: cy + CGFloat(sin(rad)) * r)
+                    if i == 0 { star.move(to: pt) } else { star.addLine(to: pt) }
+                }
+                star.closeSubpath()
+                let borderCol = palette.isManga ? Color(hex: 0x111111) : Color.white
+                context.fill(star, with: .color(fill))
+                context.stroke(star, with: .color(borderCol), style: StrokeStyle(lineWidth: 1.8, lineJoin: .round))
+            }
+
+            Text(slip.glyph)
+                .font(.system(size: 11.2, weight: .black, design: .rounded))
+                .foregroundStyle(fg)
+        }
+        .frame(
+            width: state.edge.isVertical ? thickness : ext,
+            height: state.edge.isVertical ? ext : thickness
+        )
+        .scaleEffect(isHovered ? 1.1 : 1.0)
+        .offset(hoverOffset(isHovered: isHovered, distance: 3.4))
+        .animation(Theme.quickSpring, value: isHovered)
+    }
+
+    /// 5. 分类萌章 (Anime Grouped Category Badges)
+    @ViewBuilder
+    private var animeCategoryBadgesStrip: some View {
+        let isRight = state.edge == .right
+        let isTop = state.edge == .top
+        let radius: CGFloat = palette.isKawaii ? 8 : 4
+
+        if state.edge.isVertical {
+            VStack(alignment: isRight ? .trailing : .leading, spacing: 6) {
+                VStack(alignment: isRight ? .trailing : .leading, spacing: 5) {
+                    if state.badges.isEmpty {
+                        animeCategoryTile(text: "浮", color: .yuanshan, hasOverdue: false, radius: radius)
+                    } else {
+                        ForEach(state.badges) { b in
+                            animeCategoryTile(text: b.sealCharacter, color: b.color, hasOverdue: b.hasOverdue, radius: radius)
+                        }
+                    }
+                }
+                animeMicroButton(label: "＋", accent: true)
+                    .padding(isRight ? .trailing : .leading, 3)
+            }
+            .padding(.vertical, SeamMetrics.outerPad)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isRight ? .trailing : .leading)
+        } else {
+            HStack(alignment: isTop ? .top : .bottom, spacing: 6) {
+                HStack(alignment: isTop ? .top : .bottom, spacing: 5) {
+                    if state.badges.isEmpty {
+                        animeCategoryTile(text: "浮", color: .yuanshan, hasOverdue: false, radius: radius)
+                    } else {
+                        ForEach(state.badges) { b in
+                            animeCategoryTile(text: b.sealCharacter, color: b.color, hasOverdue: b.hasOverdue, radius: radius)
+                        }
+                    }
+                }
+                animeMicroButton(label: "＋", accent: true)
+            }
+            .padding(.horizontal, SeamMetrics.outerPad)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isTop ? .top : .bottom)
+        }
+    }
+
+    private func animeCategoryTile(text: String, color: NoteColor, hasOverdue: Bool, radius: CGFloat) -> some View {
+        let wash = palette.cardStyle(for: color)
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        return Text(text)
+            .font(.system(size: 11.2, weight: .heavy, design: .rounded))
+            .foregroundStyle(hasOverdue ? .white : palette.inkJiao)
+            .frame(width: 24, height: 28)
+            .background(hasOverdue ? palette.sealRed : wash.tabFill)
+            .clipShape(shape)
+            .overlay(
+                shape.strokeBorder(
+                    palette.isManga ? Color(hex: 0x111111) : Color.white,
+                    lineWidth: palette.isManga ? 1.8 : 1.8
+                )
+            )
+    }
+
+    @ViewBuilder
+    private func animeFooterButtons(vertical: Bool) -> some View {
+        let isRight = state.edge == .right
+        if vertical {
+            VStack(spacing: SeamMetrics.sealButtonGap) {
+                if state.overflowCount > 0 {
+                    animeMicroButton(label: "+\(state.overflowCount)", accent: false)
+                }
+                animeMicroButton(label: state.isBoardOpen ? "×" : "匣", accent: state.isBoardOpen)
+                animeMicroButton(label: "＋", accent: true)
+            }
+            .padding(isRight ? .trailing : .leading, 5)
+            .opacity(state.isHovered || state.isBoardOpen ? 1.0 : 0.78)
+            .animation(Theme.quickSpring, value: state.isHovered)
+        } else {
+            HStack(spacing: SeamMetrics.sealButtonGap) {
+                if state.overflowCount > 0 {
+                    animeMicroButton(label: "+\(state.overflowCount)", accent: false)
+                }
+                animeMicroButton(label: state.isBoardOpen ? "×" : "匣", accent: state.isBoardOpen)
+                animeMicroButton(label: "＋", accent: true)
+            }
+            .opacity(state.isHovered || state.isBoardOpen ? 1.0 : 0.78)
+            .animation(Theme.quickSpring, value: state.isHovered)
+        }
+    }
+
+    private func animeMicroButton(label: String, accent: Bool) -> some View {
+        let radius: CGFloat = palette.isKawaii ? 7.5 : 3.5
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        let fill: Color = accent
+            ? (palette.isManga ? Color(hex: 0xFFE600) : palette.sealRed)
+            : palette.seamBg
+        let fg: Color = accent
+            ? (palette.isManga ? Color(hex: 0x111111) : Color.white)
+            : palette.inkJiao
+        return Text(label)
+            .font(.system(size: label.count > 1 ? 8.2 : 9.8, weight: .black, design: .rounded))
+            .foregroundStyle(fg)
+            .frame(width: SeamMetrics.sealButtonExtent, height: SeamMetrics.sealButtonExtent)
+            .background(fill)
+            .clipShape(shape)
+            .overlay(
+                shape.strokeBorder(
+                    palette.isManga ? Color(hex: 0x111111) : (accent ? Color.white : palette.boardBorder),
+                    lineWidth: palette.isManga ? 1.4 : 1.1
+                )
+            )
     }
 
     // MARK: - Shared Exact-Geometry Container for Single-Note Modes

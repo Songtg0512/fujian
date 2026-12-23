@@ -46,7 +46,7 @@ struct ShanshuiBoardView: View {
     @State private var newGroupColor: NoteColor = .yuanshan
 
     private var palette: ShanshuiPalette {
-        ShanshuiPalette.current(for: preferences.themeMode)
+        ShanshuiPalette.current(for: preferences)
     }
     private var fontMode: TypographyMode { preferences.typographyMode }
     private var fontSize: NoteFontSize { preferences.noteFontSize }
@@ -109,15 +109,17 @@ struct ShanshuiBoardView: View {
     // MARK: - Top Header Bar
 
     private var headerBar: some View {
-        HStack(spacing: 8) {
+        let btnCorner: CGFloat = palette.isKawaii ? 10 : 6
+        return HStack(spacing: 8) {
             XilingSealStamp(
-                text: "浮笺",
+                text: palette.copy.brandBadge,
                 variant: .whiteCut,
                 fontSize: 11.5,
-                sealColor: palette.sealRed
+                sealColor: palette.sealRed,
+                palette: palette
             )
 
-            Text("山水笺匣 · 全局总览")
+            Text(palette.copy.boardTitle)
                 .font(FuJianTypography.titleFont(15.5, mode: fontMode))
                 .foregroundStyle(palette.inkJiao)
 
@@ -136,16 +138,16 @@ struct ShanshuiBoardView: View {
             if viewState.selectedFilterID == TagGroup.completedFilterID {
                 if !store.completedNotes.isEmpty {
                     Button(action: actions.clearCompleted) {
-                        Text("清理已毕 (\(store.completedNotes.count))")
+                        Text("\(palette.copy.clearCompletedPrefix) (\(store.completedNotes.count))")
                             .font(FuJianTypography.bodyFont(11.5, mode: fontMode))
                             .foregroundStyle(palette.sealRed)
                             .padding(.horizontal, 9)
                             .padding(.vertical, 4.5)
                             .background(
-                                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
                                     .fill(palette.sealRedWash)
                                     .overlay(
-                                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                        RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
                                             .strokeBorder(palette.sealRed.opacity(0.45), lineWidth: 0.8)
                                     )
                             )
@@ -156,17 +158,17 @@ struct ShanshuiBoardView: View {
                 Button {
                     preferences.hideCompletedOnBoard.toggle()
                 } label: {
-                    Text(preferences.hideCompletedOnBoard ? "✓ 已隐去已毕" : "隐去已毕")
+                    Text(preferences.hideCompletedOnBoard ? palette.copy.hiddenCompletedLabel : palette.copy.hideCompletedLabel)
                         .font(FuJianTypography.bodyFont(11.5, mode: fontMode))
                         .foregroundStyle(palette.inkDan)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 4.5)
                         .background(
-                            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                            RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
                                 .fill(preferences.hideCompletedOnBoard ? palette.inkWash : Color.clear)
                                 .overlay(
-                                    RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                        .strokeBorder(palette.boardBorder, lineWidth: 0.8)
+                                    RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
+                                        .strokeBorder(palette.boardBorder, lineWidth: palette.isManga ? 1.4 : 0.8)
                                 )
                         )
                 }
@@ -183,16 +185,22 @@ struct ShanshuiBoardView: View {
                 HStack(spacing: 4) {
                     Image(systemName: "plus")
                         .font(.system(size: 10, weight: .bold))
-                    Text("研墨题笺")
+                    Text(palette.copy.newNoteShort)
                         .font(FuJianTypography.titleFont(12, mode: fontMode))
                 }
                 .foregroundStyle(palette.pillActiveText)
                 .padding(.horizontal, 11)
                 .padding(.vertical, 5)
                 .background(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
                         .fill(palette.pillActiveBg)
                 )
+                .overlay {
+                    if palette.isManga {
+                        RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
+                            .strokeBorder(Color(hex: 0x111111), lineWidth: 1.6)
+                    }
+                }
             }
             .buttonStyle(.plain)
 
@@ -200,23 +208,23 @@ struct ShanshuiBoardView: View {
                 HStack(spacing: 3) {
                     Image(systemName: "slider.horizontal.3")
                         .font(.system(size: 10.5, weight: .medium))
-                    Text("规制")
+                    Text(palette.copy.settingsShort)
                         .font(FuJianTypography.titleFont(11.5, mode: fontMode))
                 }
                 .foregroundStyle(palette.inkNong)
                 .padding(.horizontal, 8.5)
                 .padding(.vertical, 4.5)
                 .background(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .strokeBorder(palette.boardBorder, lineWidth: 0.85)
+                    RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
+                        .strokeBorder(palette.boardBorder, lineWidth: palette.isManga ? 1.4 : 0.85)
                 )
             }
             .buttonStyle(.plain)
-            .help("打开浮笺偏好规制")
+            .help("打开\(palette.copy.settingsTitle)")
 
             Button(action: actions.closeBoard) {
                 HStack(spacing: 3) {
-                    Text("收卷")
+                    Text(palette.copy.closeShort)
                         .font(FuJianTypography.titleFont(11.5, mode: fontMode))
                     Image(systemName: "xmark")
                         .font(.system(size: 9.5, weight: .bold))
@@ -225,12 +233,12 @@ struct ShanshuiBoardView: View {
                 .padding(.horizontal, 8.5)
                 .padding(.vertical, 4.5)
                 .background(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
                         .fill(palette.inkWash)
                 )
             }
             .buttonStyle(.plain)
-            .help("收起全局笺匣（Esc）")
+            .help("收起（Esc）")
         }
         .frame(height: BoardMetrics.headerHeight - 6)
         .background(NativeWindowDragArea())
@@ -243,8 +251,8 @@ struct ShanshuiBoardView: View {
             HStack(spacing: 6) {
                 filterTabPill(
                     id: TagGroup.allFilterID,
-                    seal: "卷",
-                    title: "全卷",
+                    seal: palette.isKawaii ? "✿" : (palette.isManga ? "★" : "卷"),
+                    title: palette.copy.allGroupsTab,
                     count: preferences.hideCompletedOnBoard ? store.activeNotes.count : store.notes.count,
                     isDropTargetGroup: false
                 )
@@ -261,8 +269,8 @@ struct ShanshuiBoardView: View {
 
                 filterTabPill(
                     id: TagGroup.completedFilterID,
-                    seal: "印",
-                    title: "已毕",
+                    seal: palette.isKawaii ? "✓" : (palette.isManga ? "!" : "印"),
+                    title: palette.copy.completedTab,
                     count: store.completedNotes.count,
                     isDropTargetGroup: false
                 )
@@ -273,14 +281,14 @@ struct ShanshuiBoardView: View {
                     newGroupColor = .yuanshan
                     showNewGroupPopover = true
                 } label: {
-                    Text("+ 新立卷宗")
+                    Text(palette.copy.newGroupButton)
                         .font(FuJianTypography.bodyFont(11.2, mode: fontMode))
                         .foregroundStyle(palette.inkDan)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 5)
                         .background(
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .strokeBorder(palette.boardBorder, style: StrokeStyle(lineWidth: 0.85, dash: [3, 3]))
+                            RoundedRectangle(cornerRadius: palette.isKawaii ? 10 : 6, style: .continuous)
+                                .strokeBorder(palette.boardBorder, style: StrokeStyle(lineWidth: palette.isManga ? 1.3 : 0.85, dash: [3, 3]))
                         )
                 }
                 .buttonStyle(.plain)
@@ -442,7 +450,7 @@ struct ShanshuiBoardView: View {
 
     private var emptyBoardView: some View {
         VStack(spacing: 8) {
-            Text(viewState.selectedFilterID == TagGroup.completedFilterID ? "尚无已毕归卷之笺" : "空山新雨，一笺未题")
+            Text(viewState.selectedFilterID == TagGroup.completedFilterID ? palette.copy.emptyBoardCompleted : palette.copy.emptyBoardActive)
                 .font(FuJianTypography.titleFont(15.5, mode: fontMode))
                 .foregroundStyle(palette.inkNong)
             if viewState.selectedFilterID != TagGroup.completedFilterID {
@@ -450,14 +458,14 @@ struct ShanshuiBoardView: View {
                     let gid = viewState.selectedFilterID == TagGroup.allFilterID ? nil : viewState.selectedFilterID
                     actions.newNoteInGroup(gid)
                 } label: {
-                    Text("+ 研墨题新笺（\(preferences.newNoteHotKey.label)）")
+                    Text("\(palette.copy.newNoteButton)（\(preferences.newNoteHotKey.label)）")
                         .font(FuJianTypography.bodyFont(12, mode: fontMode))
                         .foregroundStyle(palette.inkDan)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 6)
                         .background(
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .strokeBorder(palette.boardBorder, lineWidth: 0.9)
+                            RoundedRectangle(cornerRadius: palette.isKawaii ? 10 : 6, style: .continuous)
+                                .strokeBorder(palette.boardBorder, lineWidth: palette.isManga ? 1.4 : 0.9)
                         )
                 }
                 .buttonStyle(.plain)

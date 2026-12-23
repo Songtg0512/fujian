@@ -19,7 +19,7 @@ struct StatusPopoverView: View {
     @State private var launchAtLoginEnabled = LaunchAtLogin.isRegistered
 
     private var palette: ShanshuiPalette {
-        ShanshuiPalette.current(for: preferences.themeMode)
+        ShanshuiPalette.current(for: preferences)
     }
     private var fontMode: TypographyMode { preferences.typographyMode }
 
@@ -36,14 +36,16 @@ struct StatusPopoverView: View {
         ) {
             VStack(alignment: .leading, spacing: 0) {
                 InkBrushTopBar(
-                    startColor: palette.inkJiao,
+                    startColor: palette.isAnime ? palette.sealRed : palette.inkJiao,
                     midColor: palette.inkDan.opacity(0.55),
-                    height: 3.5
+                    height: 3.5,
+                    palette: palette
                 )
 
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 11) {
                     headerRow
                     quickActionRow
+                    visualStyleSwitcherSection
                     WusilanRule(palette: palette, verticalPadding: 1)
                     edgeSideSection
                     themeSection
@@ -67,12 +69,14 @@ struct StatusPopoverView: View {
     // MARK: - Header
 
     private var headerRow: some View {
-        HStack(alignment: .center, spacing: 9) {
+        let u = palette.copy.noteUnit
+        return HStack(alignment: .center, spacing: 9) {
             XilingSealStamp(
-                text: "浮笺",
+                text: palette.copy.brandBadge,
                 variant: .whiteCut,
-                fontSize: 12.2,
-                sealColor: palette.sealRed
+                fontSize: 11.8,
+                sealColor: palette.sealRed,
+                palette: palette
             )
 
             VStack(alignment: .leading, spacing: 2) {
@@ -81,15 +85,15 @@ struct StatusPopoverView: View {
                     .foregroundStyle(palette.inkJiao)
 
                 if overdueCount > 0 {
-                    Text("案头 \(activeCount) 笺 · \(overdueCount) 笺已逾时")
+                    Text("在办 \(activeCount) \(u) · \(overdueCount) \(u)已逾时")
                         .font(FuJianTypography.bodyFont(10.8, mode: fontMode, weight: .medium))
                         .foregroundStyle(palette.sealRed)
                 } else if activeCount > 0 {
-                    Text("案头在办 \(activeCount) 笺 · 已毕 \(completedCount) 笺")
+                    Text("在办 \(activeCount) \(u) · \(palette.copy.completedLabel) \(completedCount) \(u)")
                         .font(FuJianTypography.bodyFont(10.8, mode: fontMode))
                         .foregroundStyle(palette.inkDan)
                 } else {
-                    Text("案头清净 · 藏于\(preferences.anchor.edge.displayName)")
+                    Text("桌面清净 · 贴于\(preferences.anchor.edge.displayName)")
                         .font(FuJianTypography.bodyFont(10.8, mode: fontMode))
                         .foregroundStyle(palette.inkDan)
                 }
@@ -99,7 +103,7 @@ struct StatusPopoverView: View {
 
             Button(action: onOpenSettings) {
                 HStack(spacing: 4) {
-                    Text("偏好规制")
+                    Text(palette.copy.settingsTitle)
                         .font(FuJianTypography.titleFont(11.5, mode: fontMode, weight: .semibold))
                     Text("⌘,")
                         .font(FuJianTypography.monoFont(10.2))
@@ -109,12 +113,12 @@ struct StatusPopoverView: View {
                 .padding(.horizontal, 9)
                 .padding(.vertical, 5)
                 .background(
-                    RoundedRectangle(cornerRadius: 5.5, style: .continuous)
+                    RoundedRectangle(cornerRadius: palette.isKawaii ? 10 : 5.5, style: .continuous)
                         .fill(palette.seamBg)
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 5.5, style: .continuous)
-                        .strokeBorder(palette.boardBorder, lineWidth: 0.85)
+                    RoundedRectangle(cornerRadius: palette.isKawaii ? 10 : 5.5, style: .continuous)
+                        .strokeBorder(palette.boardBorder, lineWidth: palette.isManga ? 1.5 : 0.85)
                 )
             }
             .buttonStyle(.plain)
@@ -124,11 +128,12 @@ struct StatusPopoverView: View {
     // MARK: - Primary 2-Column Actions
 
     private var quickActionRow: some View {
-        HStack(spacing: 8) {
+        let corner: CGFloat = palette.isKawaii ? 12 : 7
+        return HStack(spacing: 8) {
             Button(action: onNewNote) {
                 VStack(alignment: .leading, spacing: 2.5) {
                     HStack(spacing: 4) {
-                        Text("＋ 研墨题新笺")
+                        Text(palette.copy.newNoteButton)
                             .font(FuJianTypography.titleFont(12.6, mode: fontMode, weight: .bold))
                         Spacer(minLength: 0)
                     }
@@ -136,21 +141,27 @@ struct StatusPopoverView: View {
                         .font(FuJianTypography.monoFont(10))
                         .opacity(0.82)
                 }
-                .foregroundStyle(Color(hex: 0xF7F6F1))
+                .foregroundStyle(palette.isManga ? Color(hex: 0x111111) : Color(hex: 0xF7F6F1))
                 .padding(.horizontal, 11)
                 .padding(.vertical, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(palette.sealRed)
+                    RoundedRectangle(cornerRadius: corner, style: .continuous)
+                        .fill(palette.isManga ? Color(hex: 0xFFE600) : palette.sealRed)
                 )
+                .overlay {
+                    if palette.isManga {
+                        RoundedRectangle(cornerRadius: corner, style: .continuous)
+                            .strokeBorder(Color(hex: 0x111111), lineWidth: 1.8)
+                    }
+                }
             }
             .buttonStyle(.plain)
 
             Button(action: onToggleBoard) {
                 VStack(alignment: .leading, spacing: 2.5) {
                     HStack(spacing: 4) {
-                        Text(seamState.isBoardOpen ? "收起山水笺匣" : "展卷总览全匣")
+                        Text(seamState.isBoardOpen ? palette.copy.closeBoardButton : palette.copy.openBoardButton)
                             .font(FuJianTypography.titleFont(12.6, mode: fontMode, weight: .bold))
                         Spacer(minLength: 0)
                     }
@@ -163,15 +174,53 @@ struct StatusPopoverView: View {
                 .padding(.vertical, 8)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    RoundedRectangle(cornerRadius: corner, style: .continuous)
                         .fill(palette.seamBg)
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .strokeBorder(palette.boardBorder, lineWidth: 0.9)
+                    RoundedRectangle(cornerRadius: corner, style: .continuous)
+                        .strokeBorder(palette.boardBorder, lineWidth: palette.isManga ? 1.8 : 0.9)
                 )
             }
             .buttonStyle(.plain)
+        }
+    }
+
+    // MARK: - 1-Click Master Visual Style Switcher (宋韵水墨 ⇄ 卡通动漫)
+
+    private var visualStyleSwitcherSection: some View {
+        let corner: CGFloat = palette.isKawaii ? 10 : 6
+        return HStack(spacing: 6) {
+            ForEach(VisualStyle.allCases, id: \.self) { style in
+                let active = preferences.visualStyle == style
+                Button {
+                    withAnimation(Theme.quickSpring) {
+                        preferences.selectVisualStyle(style)
+                    }
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: style == .shanshui ? "mountain.2.fill" : "sparkles")
+                            .font(.system(size: 10.5, weight: .bold))
+                        Text(style.title)
+                            .font(FuJianTypography.titleFont(11.8, mode: fontMode, weight: active ? .bold : .semibold))
+                    }
+                    .foregroundStyle(active ? palette.pillActiveText : palette.inkJiao)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+                    .background(
+                        RoundedRectangle(cornerRadius: corner, style: .continuous)
+                            .fill(active ? palette.pillActiveBg : palette.seamBg)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: corner, style: .continuous)
+                            .strokeBorder(
+                                active ? (palette.isManga ? Color(hex: 0x111111) : palette.sealRed) : palette.boardBorder,
+                                lineWidth: active ? (palette.isManga ? 1.8 : 1.15) : 0.85
+                            )
+                    )
+                }
+                .buttonStyle(.plain)
+            }
         }
     }
 
@@ -242,43 +291,78 @@ struct StatusPopoverView: View {
     }
 
     private var themeSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("山水画境")
+        let corner: CGFloat = palette.isKawaii ? 9 : 5.5
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(palette.isAnime ? "动漫画风" : "山水画境")
                 .font(FuJianTypography.titleFont(11.5, mode: fontMode))
                 .foregroundStyle(palette.inkDan)
 
-            HStack(spacing: 6) {
-                ForEach(ShanshuiThemeMode.allCases, id: \.self) { item in
-                    let active = preferences.themeMode == item
-                    let shortTitle: String = {
-                        switch item {
-                        case .xishan: return "溪山"
-                        case .yanyu: return "烟雨"
-                        case .xiaoxiang: return "潇湘"
-                        case .followSystem: return "随昼夜"
+            if palette.isAnime {
+                HStack(spacing: 6) {
+                    ForEach(AnimeThemeMode.allCases, id: \.self) { item in
+                        let active = preferences.animeThemeMode == item
+                        Button {
+                            withAnimation(Theme.quickSpring) {
+                                preferences.selectAnimeTheme(item)
+                            }
+                        } label: {
+                            HStack(spacing: 5) {
+                                Circle()
+                                    .fill(item == .kawaii ? Color(hex: 0xFF758F) : Color(hex: 0xFFE600))
+                                    .overlay(Circle().strokeBorder(item == .kawaii ? Color.white : Color(hex: 0x111111), lineWidth: 1.2))
+                                    .frame(width: 9.5, height: 9.5)
+                                Text(item == .kawaii ? "A · 萌宠手账" : "B · 波普漫画")
+                                    .font(FuJianTypography.bodyFont(11.3, mode: fontMode, weight: active ? .bold : .regular))
+                            }
+                            .foregroundStyle(active ? palette.pillActiveText : palette.inkJiao)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 5.5)
+                            .background(
+                                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                                    .fill(active ? palette.pillActiveBg : palette.seamBg)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                                    .strokeBorder(active ? (palette.isManga ? Color(hex: 0x111111) : palette.sealRed) : palette.boardBorder, lineWidth: palette.isManga ? 1.5 : 0.9)
+                            )
                         }
-                    }()
-                    Button {
-                        preferences.themeMode = item
-                    } label: {
-                        HStack(spacing: 4.5) {
-                            themeMiniDot(item)
-                            Text(shortTitle)
-                                .font(FuJianTypography.bodyFont(11.3, mode: fontMode, weight: active ? .semibold : .regular))
-                        }
-                        .foregroundStyle(active ? palette.pillActiveText : palette.inkJiao)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 5.5)
-                        .background(
-                            RoundedRectangle(cornerRadius: 5.5, style: .continuous)
-                                .fill(active ? palette.pillActiveBg : palette.seamBg)
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 5.5, style: .continuous)
-                                .strokeBorder(active ? palette.pillActiveBg : palette.boardBorder, lineWidth: 0.8)
-                        )
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
+                }
+            } else {
+                HStack(spacing: 6) {
+                    ForEach(ShanshuiThemeMode.allCases, id: \.self) { item in
+                        let active = preferences.themeMode == item
+                        let shortTitle: String = {
+                            switch item {
+                            case .xishan: return "溪山"
+                            case .yanyu: return "烟雨"
+                            case .xiaoxiang: return "潇湘"
+                            case .followSystem: return "随昼夜"
+                            }
+                        }()
+                        Button {
+                            preferences.themeMode = item
+                        } label: {
+                            HStack(spacing: 4.5) {
+                                themeMiniDot(item)
+                                Text(shortTitle)
+                                    .font(FuJianTypography.bodyFont(11.3, mode: fontMode, weight: active ? .semibold : .regular))
+                            }
+                            .foregroundStyle(active ? palette.pillActiveText : palette.inkJiao)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 5.5)
+                            .background(
+                                RoundedRectangle(cornerRadius: 5.5, style: .continuous)
+                                    .fill(active ? palette.pillActiveBg : palette.seamBg)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 5.5, style: .continuous)
+                                    .strokeBorder(active ? palette.pillActiveBg : palette.boardBorder, lineWidth: 0.8)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
             }
         }
@@ -318,108 +402,201 @@ struct StatusPopoverView: View {
     }
 
     private var edgeFormSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        let corner: CGFloat = palette.isKawaii ? 8.5 : 6
+        return VStack(alignment: .leading, spacing: 6) {
             Text("贴边形态")
                 .font(FuJianTypography.titleFont(11.5, mode: fontMode))
                 .foregroundStyle(palette.inkDan)
 
-            LazyVGrid(
-                columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3),
-                spacing: 6
-            ) {
-                ForEach(SeamDisplayMode.allCases, id: \.self) { mode in
-                    let active = preferences.seamDisplayMode == mode
-                    Button {
-                        preferences.seamDisplayMode = mode
-                    } label: {
-                        HStack(spacing: 4.5) {
-                            EdgeFormDiagramIcon(mode: mode, palette: palette, isSelected: active)
-                                .scaleEffect(0.66)
-                                .frame(width: 18, height: 21)
-                            Text(mode.shortTitle)
-                                .font(FuJianTypography.bodyFont(11.2, mode: fontMode, weight: active ? .semibold : .regular))
-                                .lineLimit(1)
+            if palette.isAnime {
+                LazyVGrid(
+                    columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3),
+                    spacing: 6
+                ) {
+                    ForEach(AnimeEdgeMode.allCases, id: \.self) { mode in
+                        let active = preferences.animeEdgeMode == mode
+                        Button {
+                            preferences.animeEdgeMode = mode
+                        } label: {
+                            HStack(spacing: 4) {
+                                AnimeEdgeFormDiagramIcon(mode: mode, palette: palette, isSelected: active)
+                                    .scaleEffect(0.66)
+                                    .frame(width: 18, height: 21)
+                                Text(mode.shortTitle)
+                                    .font(FuJianTypography.bodyFont(11.0, mode: fontMode, weight: active ? .semibold : .regular))
+                                    .lineLimit(1)
+                            }
+                            .foregroundStyle(active ? palette.pillActiveText : palette.inkJiao)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 5)
+                            .background(
+                                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                                    .fill(active ? palette.pillActiveBg : palette.seamBg)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                                    .strokeBorder(active ? (palette.isManga ? Color(hex: 0x111111) : palette.sealRed) : palette.boardBorder, lineWidth: palette.isManga ? 1.4 : 0.9)
+                            )
                         }
-                        .foregroundStyle(active ? palette.pillActiveText : palette.inkJiao)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 5)
-                        .background(
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(active ? palette.pillActiveBg : palette.seamBg)
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .strokeBorder(active ? palette.sealRed : palette.boardBorder, lineWidth: active ? 1.1 : 0.8)
-                        )
+                        .buttonStyle(.plain)
+                        .help(mode.title)
                     }
-                    .buttonStyle(.plain)
-                    .help(mode.title)
+                }
+            } else {
+                LazyVGrid(
+                    columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3),
+                    spacing: 6
+                ) {
+                    ForEach(SeamDisplayMode.allCases, id: \.self) { mode in
+                        let active = preferences.seamDisplayMode == mode
+                        Button {
+                            preferences.seamDisplayMode = mode
+                        } label: {
+                            HStack(spacing: 4.5) {
+                                EdgeFormDiagramIcon(mode: mode, palette: palette, isSelected: active)
+                                    .scaleEffect(0.66)
+                                    .frame(width: 18, height: 21)
+                                Text(mode.shortTitle)
+                                    .font(FuJianTypography.bodyFont(11.2, mode: fontMode, weight: active ? .semibold : .regular))
+                                    .lineLimit(1)
+                            }
+                            .foregroundStyle(active ? palette.pillActiveText : palette.inkJiao)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 5)
+                            .background(
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .fill(active ? palette.pillActiveBg : palette.seamBg)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .strokeBorder(active ? palette.sealRed : palette.boardBorder, lineWidth: active ? 1.1 : 0.8)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .help(mode.title)
+                    }
                 }
             }
         }
     }
 
     private var peekStyleSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("单笺展式")
+        let corner: CGFloat = palette.isKawaii ? 8 : 5.5
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(palette.isAnime ? "单笺气泡" : "单笺展式")
                 .font(FuJianTypography.titleFont(11.5, mode: fontMode))
                 .foregroundStyle(palette.inkDan)
 
-            HStack(spacing: 5) {
-                ForEach(NotePeekStyle.allCases, id: \.self) { item in
-                    let active = preferences.notePeekStyle == item
-                    Button {
-                        preferences.notePeekStyle = item
-                    } label: {
-                        Text(item.shortTitle)
-                            .font(FuJianTypography.bodyFont(11.2, mode: fontMode, weight: active ? .semibold : .regular))
-                            .foregroundStyle(active ? palette.pillActiveText : palette.inkJiao)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 5)
-                            .background(
-                                RoundedRectangle(cornerRadius: 5.5, style: .continuous)
-                                    .fill(active ? palette.pillActiveBg : palette.seamBg)
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 5.5, style: .continuous)
-                                    .strokeBorder(active ? palette.sealRed : palette.boardBorder, lineWidth: active ? 1.1 : 0.8)
-                            )
+            if palette.isAnime {
+                HStack(spacing: 5) {
+                    ForEach(AnimePeekStyle.allCases, id: \.self) { item in
+                        let active = preferences.animePeekStyle == item
+                        Button {
+                            preferences.animePeekStyle = item
+                        } label: {
+                            Text(item.shortTitle)
+                                .font(FuJianTypography.bodyFont(11.2, mode: fontMode, weight: active ? .semibold : .regular))
+                                .foregroundStyle(active ? palette.pillActiveText : palette.inkJiao)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 5)
+                                .background(
+                                    RoundedRectangle(cornerRadius: corner, style: .continuous)
+                                        .fill(active ? palette.pillActiveBg : palette.seamBg)
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: corner, style: .continuous)
+                                        .strokeBorder(active ? (palette.isManga ? Color(hex: 0x111111) : palette.sealRed) : palette.boardBorder, lineWidth: palette.isManga ? 1.4 : 0.9)
+                                )
+                        }
+                        .buttonStyle(.plain)
+                        .help("\(item.title) · \(item.subtitle)")
                     }
-                    .buttonStyle(.plain)
-                    .help("\(item.title) · \(item.subtitle)")
+                }
+            } else {
+                HStack(spacing: 5) {
+                    ForEach(NotePeekStyle.allCases, id: \.self) { item in
+                        let active = preferences.notePeekStyle == item
+                        Button {
+                            preferences.notePeekStyle = item
+                        } label: {
+                            Text(item.shortTitle)
+                                .font(FuJianTypography.bodyFont(11.2, mode: fontMode, weight: active ? .semibold : .regular))
+                                .foregroundStyle(active ? palette.pillActiveText : palette.inkJiao)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 5)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 5.5, style: .continuous)
+                                        .fill(active ? palette.pillActiveBg : palette.seamBg)
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 5.5, style: .continuous)
+                                        .strokeBorder(active ? palette.sealRed : palette.boardBorder, lineWidth: active ? 1.1 : 0.8)
+                                )
+                        }
+                        .buttonStyle(.plain)
+                        .help("\(item.title) · \(item.subtitle)")
+                    }
                 }
             }
         }
     }
 
     private var dueAlertStyleSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("司晨响式")
+        let corner: CGFloat = palette.isKawaii ? 8 : 5.5
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(palette.isAnime ? "提醒弹窗" : "司晨响式")
                 .font(FuJianTypography.titleFont(11.5, mode: fontMode))
                 .foregroundStyle(palette.inkDan)
 
-            HStack(spacing: 5) {
-                ForEach(DueAlertStyle.allCases, id: \.self) { item in
-                    let active = preferences.dueAlertStyle == item
-                    Button {
-                        preferences.dueAlertStyle = item
-                    } label: {
-                        Text(item.shortTitle)
-                            .font(FuJianTypography.bodyFont(11.2, mode: fontMode, weight: active ? .semibold : .regular))
-                            .foregroundStyle(active ? palette.pillActiveText : palette.inkJiao)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 5)
-                            .background(
-                                RoundedRectangle(cornerRadius: 5.5, style: .continuous)
-                                    .fill(active ? palette.pillActiveBg : palette.seamBg)
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 5.5, style: .continuous)
-                                    .strokeBorder(active ? palette.sealRed : palette.boardBorder, lineWidth: active ? 1.1 : 0.8)
-                            )
+            if palette.isAnime {
+                HStack(spacing: 5) {
+                    ForEach(AnimeAlertStyle.allCases, id: \.self) { item in
+                        let active = preferences.animeAlertStyle == item
+                        Button {
+                            preferences.animeAlertStyle = item
+                        } label: {
+                            Text(item.shortTitle)
+                                .font(FuJianTypography.bodyFont(11.2, mode: fontMode, weight: active ? .semibold : .regular))
+                                .foregroundStyle(active ? palette.pillActiveText : palette.inkJiao)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 5)
+                                .background(
+                                    RoundedRectangle(cornerRadius: corner, style: .continuous)
+                                        .fill(active ? palette.pillActiveBg : palette.seamBg)
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: corner, style: .continuous)
+                                        .strokeBorder(active ? (palette.isManga ? Color(hex: 0x111111) : palette.sealRed) : palette.boardBorder, lineWidth: palette.isManga ? 1.4 : 0.9)
+                                )
+                        }
+                        .buttonStyle(.plain)
+                        .help("\(item.title) · \(item.subtitle)")
                     }
-                    .buttonStyle(.plain)
-                    .help("\(item.title) · \(item.subtitle)")
+                }
+            } else {
+                HStack(spacing: 5) {
+                    ForEach(DueAlertStyle.allCases, id: \.self) { item in
+                        let active = preferences.dueAlertStyle == item
+                        Button {
+                            preferences.dueAlertStyle = item
+                        } label: {
+                            Text(item.shortTitle)
+                                .font(FuJianTypography.bodyFont(11.2, mode: fontMode, weight: active ? .semibold : .regular))
+                                .foregroundStyle(active ? palette.pillActiveText : palette.inkJiao)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 5)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 5.5, style: .continuous)
+                                        .fill(active ? palette.pillActiveBg : palette.seamBg)
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 5.5, style: .continuous)
+                                        .strokeBorder(active ? palette.sealRed : palette.boardBorder, lineWidth: active ? 1.1 : 0.8)
+                                )
+                        }
+                        .buttonStyle(.plain)
+                        .help("\(item.title) · \(item.subtitle)")
+                    }
                 }
             }
         }

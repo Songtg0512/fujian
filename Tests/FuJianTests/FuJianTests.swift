@@ -99,5 +99,23 @@ final class FuJianTests: XCTestCase {
         XCTAssertNotEqual(SeamMetrics.peekSize(for: .driftingCloud), SeamMetrics.peekSize(for: .hangingScroll))
         XCTAssertNotEqual(SeamMetrics.peekSize(for: .mountainRange), SeamMetrics.peekSize(for: .moonBamboo))
         XCTAssertNotEqual(SeamMetrics.peekSize(for: .bambooLeaf), SeamMetrics.peekSize(for: .moonBamboo))
+
+        // Cartoon/Anime palettes, copy lexicons, and metrics
+        let kawaii = ShanshuiPalette.resolveAnime(.kawaii)
+        let manga = ShanshuiPalette.resolveAnime(.manga)
+        XCTAssertTrue(kawaii.isKawaii)
+        XCTAssertTrue(manga.isManga)
+        XCTAssertNotEqual(kawaii.copy.completeAction, ShanshuiPalette.xishan.copy.completeAction)
+        XCTAssertNotEqual(manga.copy.completedLabel, kawaii.copy.completedLabel)
+        XCTAssertEqual(AnimeEdgeMode.allCases.count, 5)
+        XCTAssertEqual(AnimePeekStyle.allCases.count, 4)
+        XCTAssertEqual(AnimeAlertStyle.allCases.count, 3)
+
+        let catSeam = SeamMetrics.animePanelSize(
+            mode: .catEars, edge: .right,
+            slipCount: 4, overflowCount: 1, badgeCount: 2
+        )
+        XCTAssertEqual(catSeam.width, 32)
+        XCTAssertGreaterThan(catSeam.height, 140)
     }
 }

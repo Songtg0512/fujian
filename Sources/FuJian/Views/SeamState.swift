@@ -4,7 +4,9 @@ import SwiftUI
 @MainActor
 final class SeamState: ObservableObject {
     @Published var edge: EdgeSide = .left
+    @Published var visualStyle: VisualStyle = .shanshui
     @Published var displayMode: SeamDisplayMode = .capsuleToTabs
+    @Published var animeEdgeMode: AnimeEdgeMode = .catEars
     @Published var themePalette: ShanshuiPalette = .xishan
     @Published var typographyMode: TypographyMode = .songTitlePingBody
     @Published var isPositionLocked: Bool = false

@@ -1,20 +1,40 @@
 import FuJianCore
 import SwiftUI
 
-/// Song-dynasty hair-thin Wusilan horizontal rule (乌丝栏单线横界).
+/// Horizontal divider rule adapting across Shanshui (Wusilan hairline), Kawaii (pastel dashed stitch), and Manga (ink rule).
 struct WusilanRule: View {
     let palette: ShanshuiPalette
     var verticalPadding: CGFloat = 4
 
     var body: some View {
-        Rectangle()
-            .fill(palette.wusilanLine)
-            .frame(height: 0.85)
+        if palette.isKawaii {
+            Canvas { context, size in
+                var p = Path()
+                p.move(to: CGPoint(x: 0, y: size.height * 0.5))
+                p.addLine(to: CGPoint(x: size.width, y: size.height * 0.5))
+                context.stroke(
+                    p,
+                    with: .color(palette.boardBorder.opacity(0.65)),
+                    style: StrokeStyle(lineWidth: 1.1, lineCap: .round, dash: [4, 3.5])
+                )
+            }
+            .frame(height: 1.5)
             .padding(.vertical, verticalPadding)
+        } else if palette.isManga {
+            Rectangle()
+                .fill(Color(hex: 0x111111, opacity: 0.22))
+                .frame(height: 1.3)
+                .padding(.vertical, verticalPadding)
+        } else {
+            Rectangle()
+                .fill(palette.wusilanLine)
+                .frame(height: 0.85)
+                .padding(.vertical, verticalPadding)
+        }
     }
 }
 
-/// Custom Xuan-and-Inkstone toggle switch replacing raw macOS Aqua plastic switches.
+/// Custom toggle switch adapting to Shanshui (square inkstone), Kawaii (bouncy pastel capsule), and Manga (bold comic switch).
 struct ShanshuiInkSwitch: View {
     @Binding var isOn: Bool
     let palette: ShanshuiPalette
@@ -23,11 +43,21 @@ struct ShanshuiInkSwitch: View {
     @State private var isHovered = false
 
     var body: some View {
-        let activeFill = useCinnabarWhenOn ? palette.sealRed : palette.pillActiveBg
+        let activeFill = (useCinnabarWhenOn || palette.isKawaii) ? palette.sealRed : palette.pillActiveBg
         let trackFill = isOn ? activeFill : palette.seamBg
-        let knobFill = isOn
-            ? (useCinnabarWhenOn ? Color(hex: 0xF7F6F1) : palette.pillActiveText)
-            : palette.inkDan
+        let knobFill: Color = {
+            if palette.isManga {
+                return Color(hex: 0x111111)
+            }
+            if palette.isKawaii {
+                return isOn ? Color.white : palette.sealRed.opacity(0.75)
+            }
+            return isOn
+                ? (useCinnabarWhenOn ? Color(hex: 0xF7F6F1) : palette.pillActiveText)
+                : palette.inkDan
+        }()
+        let trackRadius: CGFloat = palette.isKawaii ? 10 : (palette.isManga ? 4 : 4.5)
+        let knobRadius: CGFloat = palette.isKawaii ? 7 : 3
 
         Button {
             withAnimation(Theme.quickSpring) {
@@ -35,17 +65,19 @@ struct ShanshuiInkSwitch: View {
             }
         } label: {
             ZStack(alignment: isOn ? .trailing : .leading) {
-                RoundedRectangle(cornerRadius: 4.5, style: .continuous)
+                RoundedRectangle(cornerRadius: trackRadius, style: .continuous)
                     .fill(trackFill)
                     .overlay(
-                        RoundedRectangle(cornerRadius: 4.5, style: .continuous)
+                        RoundedRectangle(cornerRadius: trackRadius, style: .continuous)
                             .strokeBorder(
-                                isOn ? activeFill : (isHovered ? palette.inkDan : palette.boardBorder),
-                                lineWidth: 0.9
+                                palette.isManga
+                                    ? Color(hex: 0x111111)
+                                    : (isOn ? activeFill : (isHovered ? palette.inkDan : palette.boardBorder)),
+                                lineWidth: palette.isManga ? 1.7 : 0.9
                             )
                     )
 
-                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                RoundedRectangle(cornerRadius: knobRadius, style: .continuous)
                     .fill(knobFill)
                     .frame(width: 14, height: 14)
                     .padding(3)
@@ -625,8 +657,16 @@ struct ScreenAnchorPreview: View {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(palette.seamBg)
 
-                ShanshuiMountainBackdrop(inkColor: palette.mountainInk, density: .mist)
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                Group {
+                    if palette.isKawaii {
+                        KawaiiNotebookBackdrop(dotOpacity: 0.30, showCloudsAndPaw: true)
+                    } else if palette.isManga {
+                        MangaHalftoneBackdrop(accentColor: palette.sealRed, showSpeedLines: true)
+                    } else {
+                        ShanshuiMountainBackdrop(inkColor: palette.mountainInk, density: .mist)
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
 
                 // Top macOS menu bar hint inside miniature screen
                 VStack(spacing: 0) {
@@ -731,5 +771,289 @@ struct ScreenAnchorPreview: View {
         .allowsHitTesting(false)
         .animation(Theme.quickSpring, value: edge)
         .animation(Theme.quickSpring, value: fraction)
+    }
+}
+
+/// Cartoon/Anime swatch preview card for switching between A (Kawaii Sticker) and B (Pop Manga).
+struct AnimeThemeSwatchCard: View {
+    let mode: AnimeThemeMode
+    let selected: Bool
+    let activePalette: ShanshuiPalette
+    let fontMode: TypographyMode
+    let action: () -> Void
+
+    var body: some View {
+        let radius: CGFloat = activePalette.isKawaii ? 14 : 9
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 8) {
+                swatchCanvas
+                    .frame(height: 56)
+                    .clipShape(RoundedRectangle(cornerRadius: radius - 3, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: radius - 3, style: .continuous)
+                            .strokeBorder(
+                                mode == .manga ? Color(hex: 0x111111) : Color(hex: 0xF4B8C9),
+                                lineWidth: mode == .manga ? 1.8 : 1.1
+                            )
+                    )
+
+                HStack(spacing: 5) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(mode == .kawaii ? "A · 萌宠手账风" : "B · 波普漫画风")
+                            .font(FuJianTypography.titleFont(13.0, mode: fontMode, weight: .bold))
+                            .foregroundStyle(activePalette.inkJiao)
+                        Text(mode.subtitle)
+                            .font(FuJianTypography.bodyFont(10.3, mode: fontMode))
+                            .foregroundStyle(activePalette.inkDan)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 2)
+                    if selected {
+                        Circle()
+                            .fill(activePalette.sealRed)
+                            .frame(width: 8, height: 8)
+                    }
+                }
+            }
+            .padding(10)
+            .background(
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .fill(selected ? activePalette.seamBg : activePalette.inkWash.opacity(0.65))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .strokeBorder(
+                        selected ? (activePalette.isManga ? Color(hex: 0x111111) : activePalette.sealRed) : activePalette.boardBorder,
+                        lineWidth: selected ? (activePalette.isManga ? 2.2 : 1.6) : 1.0
+                    )
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private var swatchCanvas: some View {
+        if mode == .kawaii {
+            ZStack(alignment: .topTrailing) {
+                Color(hex: 0xFFF9FB)
+                KawaiiNotebookBackdrop(dotOpacity: 0.35, showCloudsAndPaw: true)
+                VStack(alignment: .leading, spacing: 4) {
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(Color(hex: 0xFF8FA3))
+                        .frame(width: 34, height: 4)
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(Color(hex: 0x4A3B4E, opacity: 0.75))
+                        .frame(width: 54, height: 3)
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(Color(hex: 0x72C3F2, opacity: 0.8))
+                        .frame(width: 38, height: 3)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .padding(9)
+
+                Text("✿ 搞定!")
+                    .font(.system(size: 9.5, weight: .heavy, design: .rounded))
+                    .foregroundStyle(Color.white)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Capsule().fill(Color(hex: 0xFF6384)))
+                    .padding(7)
+            }
+        } else {
+            ZStack(alignment: .topTrailing) {
+                Color(hex: 0xFAF6EC)
+                MangaHalftoneBackdrop(accentColor: Color(hex: 0xFF2E54), showSpeedLines: true)
+                VStack(alignment: .leading, spacing: 4) {
+                    RoundedRectangle(cornerRadius: 1)
+                        .fill(Color(hex: 0x111111))
+                        .frame(width: 48, height: 4)
+                    RoundedRectangle(cornerRadius: 1)
+                        .fill(Color(hex: 0x38B6FF))
+                        .frame(width: 36, height: 3.5)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .padding(9)
+
+                Text("★ K.O.!")
+                    .font(.system(size: 9.5, weight: .black, design: .rounded))
+                    .foregroundStyle(Color(hex: 0x111111))
+                    .padding(.horizontal, 5.5)
+                    .padding(.vertical, 2)
+                    .background(Color(hex: 0xFFE600))
+                    .overlay(Rectangle().strokeBorder(Color(hex: 0x111111), lineWidth: 1.5))
+                    .padding(7)
+            }
+        }
+    }
+}
+
+/// Miniature vector icon illustrating each of the 5 Cartoon/Anime edge-docked micro-tab forms.
+struct AnimeEdgeFormDiagramIcon: View {
+    let mode: AnimeEdgeMode
+    let palette: ShanshuiPalette
+    let isSelected: Bool
+
+    var body: some View {
+        Canvas { context, size in
+            let bezelX = size.width - 3
+            let accent = isSelected ? palette.sealRed : (palette.isManga ? Color(hex: 0x111111) : Color(hex: 0xFF758F))
+            var bezel = Path()
+            bezel.move(to: CGPoint(x: bezelX, y: 2))
+            bezel.addLine(to: CGPoint(x: bezelX, y: size.height - 2))
+            context.stroke(bezel, with: .color(palette.inkQing.opacity(0.6)), lineWidth: 1.1)
+
+            switch mode {
+            case .catEars:
+                let tab = CGRect(x: bezelX - 16, y: 9, width: 15, height: 15)
+                let p = Path(roundedRect: tab, cornerSize: CGSize(width: 6, height: 6))
+                context.fill(p, with: .color(accent))
+                var ear1 = Path()
+                ear1.move(to: CGPoint(x: tab.minX + 2, y: tab.minY + 1))
+                ear1.addLine(to: CGPoint(x: tab.minX + 4.5, y: tab.minY - 4.2))
+                ear1.addLine(to: CGPoint(x: tab.minX + 7.5, y: tab.minY + 1))
+                ear1.closeSubpath()
+                context.fill(ear1, with: .color(accent))
+                var ear2 = Path()
+                ear2.move(to: CGPoint(x: tab.minX + 8.5, y: tab.minY + 1))
+                ear2.addLine(to: CGPoint(x: tab.minX + 11.5, y: tab.minY - 4.2))
+                ear2.addLine(to: CGPoint(x: tab.minX + 14, y: tab.minY + 1))
+                ear2.closeSubpath()
+                context.fill(ear2, with: .color(accent))
+
+            case .pawPad:
+                let circle = CGRect(x: bezelX - 17, y: 8, width: 16, height: 16)
+                context.fill(Path(ellipseIn: circle), with: .color(accent.opacity(0.22)))
+                context.stroke(Path(ellipseIn: circle), with: .color(accent), lineWidth: 1.3)
+                context.fill(Path(ellipseIn: CGRect(x: circle.midX - 3.5, y: circle.midY - 1, width: 7, height: 5.5)), with: .color(accent))
+                for ox: CGFloat in [-3.6, 0, 3.6] {
+                    context.fill(Path(ellipseIn: CGRect(x: circle.midX + ox - 1.4, y: circle.midY - 4.8, width: 2.8, height: 2.8)), with: .color(accent))
+                }
+
+            case .mangaSlash:
+                var slash = Path()
+                slash.move(to: CGPoint(x: bezelX - 16, y: 9))
+                slash.addLine(to: CGPoint(x: bezelX - 1, y: 6))
+                slash.addLine(to: CGPoint(x: bezelX - 1, y: 23))
+                slash.addLine(to: CGPoint(x: bezelX - 16, y: 26))
+                slash.closeSubpath()
+                context.fill(slash, with: .color(Color(hex: 0xFFE600)))
+                context.stroke(slash, with: .color(Color(hex: 0x111111)), lineWidth: 1.6)
+
+            case .comicBurst:
+                let cx = bezelX - 10
+                let cy: CGFloat = 16
+                var star = Path()
+                for i in 0..<10 {
+                    let r: CGFloat = i.isMultiple(of: 2) ? 8.5 : 5.0
+                    let rad = Double(i) * (.pi / 5.0)
+                    let pt = CGPoint(x: cx + CGFloat(cos(rad)) * r, y: cy + CGFloat(sin(rad)) * r)
+                    if i == 0 { star.move(to: pt) } else { star.addLine(to: pt) }
+                }
+                star.closeSubpath()
+                context.fill(star, with: .color(palette.sealRed))
+                context.stroke(star, with: .color(Color(hex: 0x111111)), lineWidth: 1.2)
+
+            case .animeBadges:
+                for idx in 0..<2 {
+                    let top = 4 + CGFloat(idx) * 13.5
+                    let rect = CGRect(x: bezelX - 13, y: top, width: 12, height: 11)
+                    let p = Path(roundedRect: rect, cornerSize: CGSize(width: 4, height: 4))
+                    context.fill(p, with: .color(idx == 0 ? accent : palette.inkWash))
+                    context.stroke(p, with: .color(palette.isManga ? Color(hex: 0x111111) : accent), lineWidth: 1.2)
+                }
+            }
+        }
+        .frame(width: 28, height: 32)
+    }
+}
+
+/// Miniature vector icon illustrating each of the 4 Cartoon/Anime single-note hover peek styles.
+struct AnimePeekStyleDiagramIcon: View {
+    let style: AnimePeekStyle
+    let palette: ShanshuiPalette
+    let isSelected: Bool
+
+    var body: some View {
+        let accent = isSelected ? palette.sealRed : palette.inkNong
+        Canvas { context, _ in
+            switch style {
+            case .washiSticker:
+                let card = CGRect(x: 4, y: 6, width: 24, height: 17)
+                let p = Path(roundedRect: card, cornerSize: CGSize(width: 5, height: 5))
+                context.fill(p, with: .color(Color.white))
+                context.stroke(p, with: .color(accent), lineWidth: 1.4)
+                let tape = CGRect(x: 11, y: 3.5, width: 10, height: 4)
+                context.fill(Path(roundedRect: tape, cornerSize: CGSize(width: 1, height: 1)), with: .color(palette.sealRed.opacity(0.85)))
+
+            case .mangaSpeech:
+                let card = CGRect(x: 3, y: 5, width: 22, height: 16)
+                var bubble = Path(roundedRect: card, cornerSize: CGSize(width: 3, height: 3))
+                bubble.move(to: CGPoint(x: 25, y: 10))
+                bubble.addLine(to: CGPoint(x: 30, y: 13))
+                bubble.addLine(to: CGPoint(x: 25, y: 16))
+                context.fill(bubble, with: .color(Color(hex: 0xFFFDF5)))
+                context.stroke(bubble, with: .color(Color(hex: 0x111111)), lineWidth: 1.6)
+
+            case .catNotebook:
+                let card = CGRect(x: 4, y: 8, width: 24, height: 15)
+                let p = Path(roundedRect: card, cornerSize: CGSize(width: 5, height: 5))
+                context.fill(p, with: .color(Color.white))
+                context.stroke(p, with: .color(accent), lineWidth: 1.3)
+                for ex: CGFloat in [7, 21] {
+                    var ear = Path()
+                    ear.move(to: CGPoint(x: ex, y: 8.5))
+                    ear.addLine(to: CGPoint(x: ex + 2.8, y: 3.2))
+                    ear.addLine(to: CGPoint(x: ex + 5.6, y: 8.5))
+                    ear.closeSubpath()
+                    context.fill(ear, with: .color(accent))
+                }
+
+            case .comicEpisode:
+                let shadow = CGRect(x: 5.5, y: 7.5, width: 23, height: 16)
+                context.fill(Path(roundedRect: shadow, cornerSize: CGSize(width: 2.5, height: 2.5)), with: .color(Color(hex: 0x111111)))
+                let card = CGRect(x: 3.5, y: 5.5, width: 23, height: 16)
+                context.fill(Path(roundedRect: card, cornerSize: CGSize(width: 2.5, height: 2.5)), with: .color(Color(hex: 0xFFFDF7)))
+                context.fill(Path(CGRect(x: 3.5, y: 5.5, width: 23, height: 4.5)), with: .color(Color(hex: 0xFFE600)))
+                context.stroke(Path(roundedRect: card, cornerSize: CGSize(width: 2.5, height: 2.5)), with: .color(Color(hex: 0x111111)), lineWidth: 1.5)
+            }
+        }
+        .frame(width: 32, height: 28)
+    }
+}
+
+/// Miniature vector icon illustrating each of the 3 Cartoon/Anime due-reminder card styles.
+struct AnimeAlertStyleDiagramIcon: View {
+    let style: AnimeAlertStyle
+    let palette: ShanshuiPalette
+    let isSelected: Bool
+
+    var body: some View {
+        let accent = isSelected ? palette.sealRed : palette.inkNong
+        Canvas { context, _ in
+            switch style {
+            case .kawaiiBell:
+                let rect = CGRect(x: 3, y: 5, width: 26, height: 18)
+                let p = Path(roundedRect: rect, cornerSize: CGSize(width: 6, height: 6))
+                context.fill(p, with: .color(Color.white))
+                context.stroke(p, with: .color(accent), lineWidth: 1.4)
+                context.fill(Path(ellipseIn: CGRect(x: 7, y: 9, width: 6, height: 6)), with: .color(palette.sealRed))
+
+            case .mangaAction:
+                let shadow = CGRect(x: 5, y: 7, width: 24, height: 16)
+                context.fill(Path(shadow), with: .color(Color(hex: 0x111111)))
+                let rect = CGRect(x: 3, y: 5, width: 24, height: 16)
+                context.fill(Path(rect), with: .color(Color(hex: 0xFFFDF5)))
+                context.stroke(Path(rect), with: .color(Color(hex: 0x111111)), lineWidth: 1.6)
+                context.fill(Path(CGRect(x: 6, y: 8, width: 9, height: 4)), with: .color(Color(hex: 0xFFE600)))
+
+            case .compactCapsule:
+                let rect = CGRect(x: 3, y: 9, width: 26, height: 10)
+                let p = Path(roundedRect: rect, cornerSize: CGSize(width: 5, height: 5))
+                context.fill(p, with: .color(Color.white))
+                context.stroke(p, with: .color(accent), lineWidth: 1.4)
+                context.fill(Path(ellipseIn: CGRect(x: 6, y: 11.5, width: 5, height: 5)), with: .color(palette.sealRed))
+            }
+        }
+        .frame(width: 32, height: 28)
     }
 }

@@ -70,6 +70,87 @@ enum SeamMetrics {
         }
     }
 
+    static func animePeekSize(for style: AnimePeekStyle) -> CGSize {
+        switch style {
+        case .washiSticker:
+            return CGSize(width: 346, height: 184)
+        case .mangaSpeech:
+            return CGSize(width: 352, height: 182)
+        case .catNotebook:
+            return CGSize(width: 346, height: 194)
+        case .comicEpisode:
+            return CGSize(width: 348, height: 188)
+        }
+    }
+
+    static func animePanelThickness(mode: AnimeEdgeMode) -> CGFloat {
+        switch mode {
+        case .catEars: return 32
+        case .pawPad: return 32
+        case .mangaSlash: return 34
+        case .comicBurst: return 34
+        case .animeBadges: return 28
+        }
+    }
+
+    static func animeItemGap(mode: AnimeEdgeMode) -> CGFloat {
+        switch mode {
+        case .catEars: return 8
+        case .pawPad: return 6
+        case .mangaSlash: return 6
+        case .comicBurst: return 6
+        case .animeBadges: return 5
+        }
+    }
+
+    static func animeItemExtent(mode: AnimeEdgeMode, isVertical: Bool) -> CGFloat {
+        switch mode {
+        case .catEars: return 36
+        case .pawPad: return 32
+        case .mangaSlash: return 32
+        case .comicBurst: return 34
+        case .animeBadges: return 28
+        }
+    }
+
+    static func animeItemStride(mode: AnimeEdgeMode, isVertical: Bool) -> CGFloat {
+        animeItemExtent(mode: mode, isVertical: isVertical) + animeItemGap(mode: mode)
+    }
+
+    static func animeItemsStackSpan(mode: AnimeEdgeMode, count: Int, isVertical: Bool) -> CGFloat {
+        let n = max(1, count)
+        let ext = animeItemExtent(mode: mode, isVertical: isVertical)
+        let gap = animeItemGap(mode: mode)
+        return CGFloat(n) * ext + CGFloat(n - 1) * gap
+    }
+
+    static func animePanelSize(
+        mode: AnimeEdgeMode,
+        edge: EdgeSide,
+        slipCount: Int,
+        overflowCount: Int,
+        badgeCount: Int
+    ) -> CGSize {
+        let isVert = edge.isVertical
+        let thickness = animePanelThickness(mode: mode)
+
+        if mode == .animeBadges {
+            let stack = animeItemsStackSpan(mode: .animeBadges, count: badgeCount, isVertical: isVert)
+            let total = outerPad * 2 + stack + 6 + sealButtonExtent
+            return isVert
+                ? CGSize(width: thickness, height: total)
+                : CGSize(width: total, height: thickness)
+        }
+
+        let ov: CGFloat = overflowCount > 0 ? (sealButtonExtent + sealButtonGap) : 0
+        let footer = footerTopGap + ov + sealButtonExtent + sealButtonGap + sealButtonExtent
+        let stack = animeItemsStackSpan(mode: mode, count: slipCount, isVertical: isVert)
+        let total = outerPad * 2 + stack + footer
+        return isVert
+            ? CGSize(width: thickness, height: total)
+            : CGSize(width: total, height: thickness)
+    }
+
     static let badgeSize: CGFloat = 22
 
     static func panelThickness(mode: SeamDisplayMode) -> CGFloat {

@@ -28,6 +28,36 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .groupsAndKeys: return "分卷名录 · 快捷呼召"
         }
     }
+
+    func displayTitle(for palette: ShanshuiPalette) -> String {
+        guard palette.isAnime else { return rawValue }
+        switch self {
+        case .position: return "贴靠方位"
+        case .seam: return "贴边与气泡"
+        case .shanshui: return "主题与字体"
+        case .groupsAndKeys: return "分类与热键"
+        }
+    }
+
+    func displayCaption(for palette: ShanshuiPalette) -> String {
+        guard palette.isAnime else { return caption }
+        switch self {
+        case .position: return "四边停靠 · 多屏策略"
+        case .seam: return palette.isManga ? "漫格微签 · 台词气泡" : "猫耳贴纸 · 悬停气泡"
+        case .shanshui: return palette.isManga ? "波普漫画 · 圆体字格" : "萌宠手账 · 元气圆体"
+        case .groupsAndKeys: return "分类贴纸 · 全局热键"
+        }
+    }
+
+    func displaySeal(for palette: ShanshuiPalette) -> String {
+        guard palette.isAnime else { return seal }
+        switch self {
+        case .position: return "边"
+        case .seam: return palette.isManga ? "漫" : "萌"
+        case .shanshui: return "风"
+        case .groupsAndKeys: return "类"
+        }
+    }
 }
 
 struct SettingsView: View {
@@ -53,7 +83,7 @@ struct SettingsView: View {
     }
 
     private var palette: ShanshuiPalette {
-        ShanshuiPalette.current(for: preferences.themeMode)
+        ShanshuiPalette.current(for: preferences)
     }
     private var fontMode: TypographyMode { preferences.typographyMode }
 
@@ -113,25 +143,57 @@ struct SettingsView: View {
 
                 HStack(spacing: 10) {
                     XilingSealStamp(
-                        text: "浮笺",
+                        text: palette.copy.brandBadge,
                         variant: .whiteCut,
-                        fontSize: 12.5,
-                        sealColor: palette.sealRed
+                        fontSize: 12.0,
+                        sealColor: palette.sealRed,
+                        palette: palette
                     )
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("偏好规制")
+                        Text(palette.copy.settingsTitle)
                             .font(FuJianTypography.titleFont(16, mode: fontMode, weight: .bold))
                             .foregroundStyle(palette.inkJiao)
-                        Text("一笺山水 · 顺手合度")
+                        Text(palette.copy.settingsSubtitle)
                             .font(FuJianTypography.bodyFont(10.5, mode: fontMode))
                             .foregroundStyle(palette.inkDan)
                     }
                 }
                 .allowsHitTesting(false)
-                .padding(.bottom, 16)
+                .padding(.bottom, 12)
+
+                // Quick 1-click Visual World Switcher inside Sidebar
+                HStack(spacing: 4) {
+                    ForEach(VisualStyle.allCases, id: \.self) { style in
+                        let isSel = preferences.visualStyle == style
+                        Button {
+                            withAnimation(Theme.quickSpring) {
+                                preferences.selectVisualStyle(style)
+                            }
+                        } label: {
+                            Text(style == .shanshui ? "宋韵水墨" : "卡通动漫")
+                                .font(FuJianTypography.titleFont(10.8, mode: fontMode, weight: isSel ? .bold : .medium))
+                                .foregroundStyle(isSel ? palette.pillActiveText : palette.inkNong)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 4.5)
+                                .background(
+                                    RoundedRectangle(cornerRadius: palette.isKawaii ? 8 : 4.5, style: .continuous)
+                                        .fill(isSel ? palette.pillActiveBg : palette.seamBg)
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: palette.isKawaii ? 8 : 4.5, style: .continuous)
+                                        .strokeBorder(
+                                            isSel ? (palette.isManga ? Color(hex: 0x111111) : palette.sealRed) : palette.boardBorder,
+                                            lineWidth: palette.isManga ? 1.4 : 0.8
+                                        )
+                                )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.bottom, 12)
 
                 WusilanRule(palette: palette, verticalPadding: 0)
-                    .padding(.bottom, 12)
+                    .padding(.bottom, 10)
 
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(SettingsSection.allCases) { section in
@@ -145,7 +207,7 @@ struct SettingsView: View {
                     .padding(.bottom, 10)
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("案头在办 \(store.activeNotes.count) 笺 · 共 \(store.orderedGroups.count) 卷")
+                    Text("在办 \(store.activeNotes.count) \(palette.copy.noteUnit) · 共 \(store.orderedGroups.count) \(palette.copy.groupUnit)")
                         .font(FuJianTypography.bodyFont(10.5, mode: fontMode))
                         .foregroundStyle(palette.inkQing)
                         .allowsHitTesting(false)
@@ -182,24 +244,24 @@ struct SettingsView: View {
                     .fill(active ? palette.sealRed : Color.clear)
                     .frame(width: 2.2, height: 26)
 
-                Text(section.seal)
-                    .font(FuJianTypography.sealFont(12))
+                Text(section.displaySeal(for: palette))
+                    .font(FuJianTypography.sealFont(12, style: palette.visualStyle))
                     .frame(width: 24, height: 24)
                     .background(
-                        RoundedRectangle(cornerRadius: 4, style: .continuous)
-                            .fill(active ? palette.sealRed : palette.seamBg)
+                        RoundedRectangle(cornerRadius: palette.isKawaii ? 8 : 4, style: .continuous)
+                            .fill(active ? (palette.isManga ? Color(hex: 0xFFE600) : palette.sealRed) : palette.seamBg)
                     )
                     .overlay(
-                        RoundedRectangle(cornerRadius: 4, style: .continuous)
-                            .strokeBorder(active ? palette.sealRed : palette.boardBorder, lineWidth: 0.8)
+                        RoundedRectangle(cornerRadius: palette.isKawaii ? 8 : 4, style: .continuous)
+                            .strokeBorder(active ? (palette.isManga ? Color(hex: 0x111111) : palette.sealRed) : palette.boardBorder, lineWidth: palette.isManga ? 1.4 : 0.8)
                     )
-                    .foregroundStyle(active ? Color(hex: 0xF7F6F1) : palette.inkNong)
+                    .foregroundStyle(active ? (palette.isManga ? Color(hex: 0x111111) : Color(hex: 0xF7F6F1)) : palette.inkNong)
 
                 VStack(alignment: .leading, spacing: 1.5) {
-                    Text(section.rawValue)
+                    Text(section.displayTitle(for: palette))
                         .font(FuJianTypography.titleFont(13.2, mode: fontMode, weight: active ? .bold : .semibold))
                         .foregroundStyle(palette.inkJiao)
-                    Text(section.caption)
+                    Text(section.displayCaption(for: palette))
                         .font(FuJianTypography.bodyFont(10, mode: fontMode))
                         .foregroundStyle(palette.inkDan)
                 }
@@ -220,13 +282,25 @@ struct SettingsView: View {
     // MARK: - Right Editorial Folio Pane
 
     private var activeChapterTitle: (title: String, subtitle: String) {
+        if palette.isAnime {
+            switch selectedSection {
+            case .position:
+                return ("屏幕贴边方位与多显示器归属", "点选屏幕四边或拖动滑块，定制贴纸微签的栖身位置")
+            case .seam:
+                return ("贴边贴纸造型与悬停气泡", "静默贴靠屏幕边缘；鼠标悬停哪一枚，只单独弹出那一张便签气泡")
+            case .shanshui:
+                return ("主题流派、动漫画风与字体", "一键切换「宋韵水墨」与「卡通动漫（萌宠手账 / 波普漫画）」全套视觉")
+            case .groupsAndKeys:
+                return ("分类标签与全局快捷键", "管理分类名称、徽章单字与主题配色，定制随手呼出的全局热键")
+            }
+        }
         switch selectedSection {
         case .position:
             return ("屏风贴靠方位与多屏归属", "点选屏风四缘或拨动墨尺，精准安顿微签栖止之处")
         case .seam:
             return ("贴边微签形态与单笺抽展", "静默齐整贴靠屏缘；悬停哪一枚，仅单独抽出该张水墨便笺")
         case .shanshui:
-            return ("水墨山水画境与字格", "生宣为底，墨分五色，西泠一点朱砂；原生高清字库清朗如刻")
+            return ("水墨山水画境与字格", "生宣为底，墨分五色，西泠一点朱砂；亦可在上方一键切入卡通动漫流派")
         case .groupsAndKeys:
             return ("分类卷宗与全局热键", "整饬分类卷宗名录与矿物设色，定制随手呼召的全局快捷键")
         }
@@ -382,39 +456,73 @@ struct SettingsView: View {
 
     private var seamFolio: some View {
         VStack(alignment: .leading, spacing: 18) {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("贴边收起形态（六式可选）")
-                    .font(FuJianTypography.titleFont(13, mode: fontMode))
-                    .foregroundStyle(palette.inkJiao)
-
-                LazyVGrid(
-                    columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3),
-                    spacing: 10
-                ) {
-                    ForEach(SeamDisplayMode.allCases, id: \.self) { mode in
-                        edgeFormCard(
-                            mode: mode,
-                            shortTitle: mode.shortTitle,
-                            desc: mode.settingsDesc
-                        )
-                    }
-                }
-            }
-
-            if preferences.seamDisplayMode.supportsSingleNotePeek {
-                WusilanRule(palette: palette)
-
+            if palette.isAnime {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("单笺悬停展开形制（五式可选）")
+                    Text("卡通动漫贴边形态（五式可选）")
                         .font(FuJianTypography.titleFont(13, mode: fontMode))
                         .foregroundStyle(palette.inkJiao)
 
                     LazyVGrid(
-                        columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
+                        columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3),
                         spacing: 10
                     ) {
-                        ForEach(NotePeekStyle.allCases, id: \.self) { item in
-                            peekStyleCard(item)
+                        ForEach(AnimeEdgeMode.allCases, id: \.self) { mode in
+                            animeEdgeFormCard(mode: mode)
+                        }
+                    }
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("贴边收起形态（六式可选）")
+                        .font(FuJianTypography.titleFont(13, mode: fontMode))
+                        .foregroundStyle(palette.inkJiao)
+
+                    LazyVGrid(
+                        columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3),
+                        spacing: 10
+                    ) {
+                        ForEach(SeamDisplayMode.allCases, id: \.self) { mode in
+                            edgeFormCard(
+                                mode: mode,
+                                shortTitle: mode.shortTitle,
+                                desc: mode.settingsDesc
+                            )
+                        }
+                    }
+                }
+            }
+
+            if preferences.supportsCurrentSingleNotePeek {
+                WusilanRule(palette: palette)
+
+                if palette.isAnime {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("悬停展开气泡造型（四式可选）")
+                            .font(FuJianTypography.titleFont(13, mode: fontMode))
+                            .foregroundStyle(palette.inkJiao)
+
+                        LazyVGrid(
+                            columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
+                            spacing: 10
+                        ) {
+                            ForEach(AnimePeekStyle.allCases, id: \.self) { item in
+                                animePeekStyleCard(item)
+                            }
+                        }
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("单笺悬停展开形制（五式可选）")
+                            .font(FuJianTypography.titleFont(13, mode: fontMode))
+                            .foregroundStyle(palette.inkJiao)
+
+                        LazyVGrid(
+                            columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
+                            spacing: 10
+                        ) {
+                            ForEach(NotePeekStyle.allCases, id: \.self) { item in
+                                peekStyleCard(item)
+                            }
                         }
                     }
                 }
@@ -495,15 +603,15 @@ struct SettingsView: View {
             WusilanRule(palette: palette)
 
             folioSwitchRow(
-                title: "到点主动弹出「司晨响笺」提醒",
-                subtitle: "便笺抵达提醒时辰时主动在屏角展开提醒笺，可一键记为已毕、延后 10 分钟或知悉",
+                title: palette.isAnime ? "到点主动弹出提醒卡片" : "到点主动弹出「司晨响笺」提醒",
+                subtitle: "便签抵达设定提醒时间时主动在屏角弹出卡片，可一键搞定、延后 10 分钟或关闭",
                 isOn: $preferences.enableDueAlertPopup
             )
 
             if preferences.enableDueAlertPopup {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
-                        Text("司晨提醒形制（五式可选）")
+                        Text(palette.isAnime ? "动漫提醒弹窗样式（三式可选）" : "司晨提醒形制（五式可选）")
                             .font(FuJianTypography.titleFont(13, mode: fontMode))
                             .foregroundStyle(palette.inkJiao)
 
@@ -512,37 +620,48 @@ struct SettingsView: View {
                         Button(action: onPreviewDueAlert) {
                             HStack(spacing: 4) {
                                 Text("试")
-                                    .font(FuJianTypography.sealFont(9.5))
+                                    .font(FuJianTypography.sealFont(9.5, style: palette.visualStyle))
                                     .foregroundStyle(Color(hex: 0xFAF7F0))
                                     .frame(width: 14, height: 14)
                                     .background(
                                         RoundedRectangle(cornerRadius: 2.5, style: .continuous)
                                             .fill(palette.sealRed)
                                     )
-                                Text("试览响笺效果")
+                                Text(palette.isAnime ? "试览提醒效果" : "试览响笺效果")
                                     .font(FuJianTypography.bodyFont(11.2, mode: fontMode, weight: .medium))
                                     .foregroundStyle(palette.sealRed)
                             }
                             .padding(.horizontal, 9)
                             .padding(.vertical, 4)
                             .background(
-                                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                RoundedRectangle(cornerRadius: palette.isKawaii ? 8 : 5, style: .continuous)
                                     .fill(palette.sealRedWash)
                             )
                             .overlay(
-                                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                RoundedRectangle(cornerRadius: palette.isKawaii ? 8 : 5, style: .continuous)
                                     .strokeBorder(palette.sealRed.opacity(0.45), lineWidth: 0.8)
                             )
                         }
                         .buttonStyle(.plain)
                     }
 
-                    LazyVGrid(
-                        columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
-                        spacing: 10
-                    ) {
-                        ForEach(DueAlertStyle.allCases, id: \.self) { item in
-                            dueAlertStyleCard(item)
+                    if palette.isAnime {
+                        LazyVGrid(
+                            columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
+                            spacing: 10
+                        ) {
+                            ForEach(AnimeAlertStyle.allCases, id: \.self) { item in
+                                animeDueAlertStyleCard(item)
+                            }
+                        }
+                    } else {
+                        LazyVGrid(
+                            columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
+                            spacing: 10
+                        ) {
+                            ForEach(DueAlertStyle.allCases, id: \.self) { item in
+                                dueAlertStyleCard(item)
+                            }
                         }
                     }
                 }
@@ -697,27 +816,245 @@ struct SettingsView: View {
         .buttonStyle(.plain)
     }
 
-    // MARK: - 3. 画境字格
+    private func animeEdgeFormCard(mode: AnimeEdgeMode) -> some View {
+        let selected = preferences.animeEdgeMode == mode
+        let corner: CGFloat = palette.isKawaii ? 13 : 8
+        return Button {
+            preferences.animeEdgeMode = mode
+        } label: {
+            VStack(alignment: .leading, spacing: 9) {
+                HStack {
+                    AnimeEdgeFormDiagramIcon(mode: mode, palette: palette, isSelected: selected)
+                    Spacer()
+                    if selected {
+                        Circle()
+                            .fill(palette.sealRed)
+                            .frame(width: 8, height: 8)
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(mode.shortTitle)
+                        .font(FuJianTypography.titleFont(13, mode: fontMode, weight: .bold))
+                        .foregroundStyle(palette.inkJiao)
+                    Text(mode.settingsDesc)
+                        .font(FuJianTypography.bodyFont(10.5, mode: fontMode))
+                        .foregroundStyle(palette.inkDan)
+                        .lineSpacing(1.5)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(11)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                    .fill(selected ? palette.seamBg : palette.inkWash.opacity(0.65))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                    .strokeBorder(
+                        selected ? (palette.isManga ? Color(hex: 0x111111) : palette.sealRed) : palette.boardBorder,
+                        lineWidth: selected ? (palette.isManga ? 2.0 : 1.4) : 0.9
+                    )
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func animePeekStyleCard(_ item: AnimePeekStyle) -> some View {
+        let selected = preferences.animePeekStyle == item
+        let corner: CGFloat = palette.isKawaii ? 12 : 8
+        return Button {
+            preferences.animePeekStyle = item
+        } label: {
+            HStack(spacing: 10) {
+                AnimePeekStyleDiagramIcon(style: item, palette: palette, isSelected: selected)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.title)
+                        .font(FuJianTypography.titleFont(13, mode: fontMode, weight: .bold))
+                        .foregroundStyle(palette.inkJiao)
+                    Text(item.subtitle)
+                        .font(FuJianTypography.bodyFont(10.5, mode: fontMode))
+                        .foregroundStyle(palette.inkDan)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 2)
+
+                if selected {
+                    Circle()
+                        .fill(palette.sealRed)
+                        .frame(width: 8, height: 8)
+                }
+            }
+            .padding(.horizontal, 11)
+            .padding(.vertical, 9)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                    .fill(selected ? palette.seamBg : palette.inkWash.opacity(0.65))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                    .strokeBorder(
+                        selected ? (palette.isManga ? Color(hex: 0x111111) : palette.sealRed) : palette.boardBorder,
+                        lineWidth: selected ? (palette.isManga ? 2.0 : 1.4) : 0.9
+                    )
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func animeDueAlertStyleCard(_ item: AnimeAlertStyle) -> some View {
+        let selected = preferences.animeAlertStyle == item
+        let corner: CGFloat = palette.isKawaii ? 12 : 8
+        return Button {
+            preferences.animeAlertStyle = item
+        } label: {
+            HStack(spacing: 10) {
+                AnimeAlertStyleDiagramIcon(style: item, palette: palette, isSelected: selected)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.title)
+                        .font(FuJianTypography.titleFont(13, mode: fontMode, weight: .bold))
+                        .foregroundStyle(palette.inkJiao)
+                    Text(item.subtitle)
+                        .font(FuJianTypography.bodyFont(10.5, mode: fontMode))
+                        .foregroundStyle(palette.inkDan)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 2)
+
+                if selected {
+                    Circle()
+                        .fill(palette.sealRed)
+                        .frame(width: 8, height: 8)
+                }
+            }
+            .padding(.horizontal, 11)
+            .padding(.vertical, 9)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                    .fill(selected ? palette.seamBg : palette.inkWash.opacity(0.65))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                    .strokeBorder(
+                        selected ? (palette.isManga ? Color(hex: 0x111111) : palette.sealRed) : palette.boardBorder,
+                        lineWidth: selected ? (palette.isManga ? 2.0 : 1.4) : 0.9
+                    )
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: - 3. 画境字格 / 主题与字体
 
     private var shanshuiFolio: some View {
         VStack(alignment: .leading, spacing: 18) {
+            // Top-level Master Visual World Switcher
             VStack(alignment: .leading, spacing: 10) {
-                Text("山水画境设色")
+                Text("主题视觉流派（全套联动切换）")
                     .font(FuJianTypography.titleFont(13, mode: fontMode))
                     .foregroundStyle(palette.inkJiao)
 
-                LazyVGrid(
-                    columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
-                    spacing: 10
-                ) {
-                    ForEach(ShanshuiThemeMode.allCases, id: \.self) { item in
-                        ThemeSwatchCard(
-                            mode: item,
-                            selected: preferences.themeMode == item,
-                            activePalette: palette,
-                            fontMode: fontMode
-                        ) {
-                            preferences.themeMode = item
+                HStack(spacing: 10) {
+                    ForEach(VisualStyle.allCases, id: \.self) { style in
+                        let selected = preferences.visualStyle == style
+                        let corner: CGFloat = palette.isKawaii ? 13 : 8.5
+                        Button {
+                            withAnimation(Theme.quickSpring) {
+                                preferences.selectVisualStyle(style)
+                            }
+                        } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: style == .shanshui ? "mountain.2.fill" : "sparkles")
+                                    .font(.system(size: 15, weight: .bold))
+                                    .foregroundStyle(selected ? palette.sealRed : palette.inkNong)
+                                    .frame(width: 30, height: 30)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                            .fill(selected ? palette.sealRedWash : palette.inkWash)
+                                    )
+
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(style.title)
+                                        .font(FuJianTypography.titleFont(13.5, mode: fontMode, weight: .bold))
+                                        .foregroundStyle(palette.inkJiao)
+                                    Text(style.subtitle)
+                                        .font(FuJianTypography.bodyFont(10.5, mode: fontMode))
+                                        .foregroundStyle(palette.inkDan)
+                                        .lineLimit(1)
+                                }
+                                Spacer(minLength: 2)
+                            }
+                            .padding(11)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(
+                                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                                    .fill(selected ? palette.seamBg : palette.inkWash.opacity(0.55))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                                    .strokeBorder(
+                                        selected ? (palette.isManga ? Color(hex: 0x111111) : palette.sealRed) : palette.boardBorder,
+                                        lineWidth: selected ? (palette.isManga ? 2.1 : 1.4) : 0.85
+                                    )
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+
+            WusilanRule(palette: palette)
+
+            if palette.isAnime {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("卡通动漫画风（A 萌宠手账 / B 波普漫画）")
+                        .font(FuJianTypography.titleFont(13, mode: fontMode))
+                        .foregroundStyle(palette.inkJiao)
+
+                    LazyVGrid(
+                        columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
+                        spacing: 10
+                    ) {
+                        ForEach(AnimeThemeMode.allCases, id: \.self) { item in
+                            AnimeThemeSwatchCard(
+                                mode: item,
+                                selected: preferences.animeThemeMode == item,
+                                activePalette: palette,
+                                fontMode: fontMode
+                            ) {
+                                withAnimation(Theme.quickSpring) {
+                                    preferences.selectAnimeTheme(item)
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("山水画境设色")
+                        .font(FuJianTypography.titleFont(13, mode: fontMode))
+                        .foregroundStyle(palette.inkJiao)
+
+                    LazyVGrid(
+                        columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
+                        spacing: 10
+                    ) {
+                        ForEach(ShanshuiThemeMode.allCases, id: \.self) { item in
+                            ThemeSwatchCard(
+                                mode: item,
+                                selected: preferences.themeMode == item,
+                                activePalette: palette,
+                                fontMode: fontMode
+                            ) {
+                                preferences.themeMode = item
+                            }
                         }
                     }
                 }
@@ -726,14 +1063,22 @@ struct SettingsView: View {
             WusilanRule(palette: palette)
 
             HStack {
-                Text("背景远山水墨浓淡")
+                Text(palette.isAnime ? "纸面插画与纹理细节" : "背景远山水墨浓淡")
                     .font(FuJianTypography.titleFont(13, mode: fontMode))
                     .foregroundStyle(palette.inkJiao)
                 Spacer()
                 HStack(spacing: 6) {
                     ForEach(ShanshuiMountainDensity.allCases, id: \.self) { item in
+                        let label: String = {
+                            guard palette.isAnime else { return item.title }
+                            switch item {
+                            case .mist: return palette.isManga ? "轻柔网点" : "柔和点阵"
+                            case .layered: return palette.isManga ? "速度网点" : "云朵猫爪"
+                            case .plain: return "纯净底纸"
+                            }
+                        }()
                         xuanSegmentChip(
-                            title: item.title,
+                            title: label,
                             selected: preferences.mountainDensity == item
                         ) {
                             preferences.mountainDensity = item
@@ -769,9 +1114,10 @@ struct SettingsView: View {
                             preferences.typographyMode = modeItem
                         } label: {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("溪山行旅")
-                                    .font(FuJianTypography.titleFont(14.5, mode: modeItem, weight: .bold))
+                                Text(palette.isAnime ? "浮笺好心情" : "溪山行旅")
+                                    .font(FuJianTypography.titleFont(13.8, mode: modeItem, weight: .bold))
                                     .foregroundStyle(palette.inkJiao)
+                                    .lineLimit(1)
                                 Text(modeItem.title)
                                     .font(FuJianTypography.bodyFont(10.5, mode: modeItem))
                                     .foregroundStyle(selected ? palette.sealRed : palette.inkDan)
@@ -913,7 +1259,7 @@ struct SettingsView: View {
                 Circle()
                     .fill(wash.capsuleColor)
                     .frame(width: 6.5, height: 6.5)
-                Text(grp.defaultColor.displayName)
+                Text(grp.defaultColor.displayName(for: preferences.visualStyle, animeMode: preferences.animeThemeMode))
                     .font(FuJianTypography.bodyFont(10.8, mode: fontMode))
                     .foregroundStyle(palette.inkDan)
             }

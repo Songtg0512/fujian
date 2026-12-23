@@ -173,5 +173,27 @@ final class FuJianCoreTests: XCTestCase {
         XCTAssertEqual(reloaded.typographyMode, .kaiTi)
         XCTAssertEqual(reloaded.dueAlertStyle, .sundialGnomon)
         XCTAssertEqual(DueAlertStyle.allCases.count, 5)
+
+        // Verify dual visual style switching (Song Shanshui <-> Cartoon/Anime Kawaii & Manga)
+        reloaded.selectVisualStyle(.anime)
+        XCTAssertEqual(reloaded.visualStyle, .anime)
+        reloaded.selectAnimeTheme(.manga)
+        XCTAssertEqual(reloaded.animeThemeMode, .manga)
+        XCTAssertEqual(reloaded.animeEdgeMode, .mangaSlash)
+        XCTAssertEqual(reloaded.animePeekStyle, .mangaSpeech)
+        XCTAssertEqual(reloaded.animeAlertStyle, .mangaAction)
+
+        reloaded.selectAnimeTheme(.kawaii)
+        XCTAssertEqual(reloaded.animeThemeMode, .kawaii)
+        XCTAssertEqual(reloaded.animeEdgeMode, .catEars)
+        XCTAssertEqual(reloaded.animePeekStyle, .washiSticker)
+        XCTAssertEqual(reloaded.animeAlertStyle, .kawaiiBell)
+
+        let persistedAnime = AppPreferences(defaults: defaults)
+        XCTAssertEqual(persistedAnime.visualStyle, .anime)
+        XCTAssertEqual(persistedAnime.animeThemeMode, .kawaii)
+        XCTAssertEqual(NoteColor.qianjiang.displayName(for: .anime, animeMode: .kawaii), "草莓奶昔")
+        XCTAssertEqual(NoteColor.qianjiang.displayName(for: .anime, animeMode: .manga), "热血绯红")
+        XCTAssertEqual(NoteColor.qianjiang.displayName(for: .shanshui), "富春浅绛")
     }
 }

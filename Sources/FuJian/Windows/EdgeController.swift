@@ -259,9 +259,11 @@ final class EdgeController: NSObject {
     // MARK: - Seam Setup & Sync
 
     func syncSeamState() {
-        let palette = ShanshuiPalette.current(for: preferences.themeMode)
+        let palette = ShanshuiPalette.current(for: preferences)
         seamState.edge = preferences.anchor.edge
+        seamState.visualStyle = preferences.visualStyle
         seamState.displayMode = preferences.seamDisplayMode
+        seamState.animeEdgeMode = preferences.animeEdgeMode
         seamState.themePalette = palette
         seamState.typographyMode = preferences.typographyMode
         seamState.isPositionLocked = preferences.isPositionLocked
@@ -302,7 +304,16 @@ final class EdgeController: NSObject {
     }
 
     private func currentSeamSize(for screen: NSScreen) -> CGSize {
-        SeamMetrics.panelSize(
+        if preferences.visualStyle == .anime {
+            return SeamMetrics.animePanelSize(
+                mode: preferences.animeEdgeMode,
+                edge: preferences.anchor.edge,
+                slipCount: seamState.slips.count,
+                overflowCount: seamState.overflowCount,
+                badgeCount: seamState.badges.count
+            )
+        }
+        return SeamMetrics.panelSize(
             mode: preferences.seamDisplayMode,
             edge: preferences.anchor.edge,
             slipCount: seamState.slips.count,
@@ -390,7 +401,7 @@ final class EdgeController: NSObject {
             refreshBoardSize(animated: false)
         }
         if peekVisible, let currentPeekID = peekNoteID {
-            if preferences.seamDisplayMode == .inkBadges || boardVisible || editor.isOpen {
+            if !preferences.supportsCurrentSingleNotePeek || boardVisible || editor.isOpen {
                 seamState.hoveredTabIndex = nil
                 hideSingleNotePeek(animated: false)
             } else if let updatedIdx = seamState.slips.firstIndex(where: { $0.id == currentPeekID }),
@@ -540,6 +551,36 @@ final class EdgeController: NSObject {
     private func resolveEdgeStripHit(at point: CGPoint, in size: CGSize) -> EdgeStripHitZone {
         let isVert = preferences.anchor.edge.isVertical
         let coord = isVert ? point.y : point.x
+
+        if preferences.visualStyle == .anime {
+            let mode = preferences.animeEdgeMode
+            if mode == .animeBadges {
+                let count = max(1, seamState.badges.count)
+                let stride = SeamMetrics.animeItemStride(mode: .animeBadges, isVertical: isVert)
+                let stackEnd = SeamMetrics.outerPad + SeamMetrics.animeItemsStackSpan(mode: .animeBadges, count: count, isVertical: isVert)
+                if coord <= stackEnd + 3 {
+                    let idx = min(max(0, Int(floor((coord - SeamMetrics.outerPad) / stride))), count - 1)
+                    return .badge(index: idx)
+                }
+                return .newNote
+            }
+            let count = max(1, seamState.slips.count)
+            let stride = SeamMetrics.animeItemStride(mode: mode, isVertical: isVert)
+            let stackEnd = SeamMetrics.outerPad + SeamMetrics.animeItemsStackSpan(mode: mode, count: count, isVertical: isVert)
+            if coord <= stackEnd + SeamMetrics.footerTopGap * 0.5 {
+                let idx = min(max(0, Int(floor((coord - SeamMetrics.outerPad) / stride))), count - 1)
+                return .slip(index: idx)
+            }
+            var cursor = stackEnd + SeamMetrics.footerTopGap
+            if seamState.overflowCount > 0 {
+                let ovEnd = cursor + SeamMetrics.sealButtonExtent + SeamMetrics.sealButtonGap * 0.5
+                if coord <= ovEnd { return .overflow }
+                cursor += SeamMetrics.sealButtonExtent + SeamMetrics.sealButtonGap
+            }
+            let boardEnd = cursor + SeamMetrics.sealButtonExtent + SeamMetrics.sealButtonGap * 0.5
+            if coord <= boardEnd { return .boardToggle }
+            return .newNote
+        }
 
         switch preferences.seamDisplayMode {
         case .capsuleToTabs, .plumBranch, .collectorSeals, .inkHalo, .riverSkiff:
@@ -720,7 +761,7 @@ final class EdgeController: NSObject {
 
     private func makePeekRootView(for note: StickyNote) -> AnyView {
         let group = store.resolvedGroup(for: note)
-        let palette = ShanshuiPalette.current(for: preferences.themeMode)
+        let palette = ShanshuiPalette.current(for: preferences)
         let noteID = note.id
         return AnyView(
             SingleNotePeekView(
@@ -728,6 +769,8 @@ final class EdgeController: NSObject {
                 group: group,
                 edge: preferences.anchor.edge,
                 peekStyle: preferences.notePeekStyle,
+                visualStyle: preferences.visualStyle,
+                animePeekStyle: preferences.animePeekStyle,
                 palette: palette,
                 fontMode: preferences.typographyMode,
                 fontSize: preferences.noteFontSize,
@@ -752,7 +795,7 @@ final class EdgeController: NSObject {
                     self.cardUndoToast.complete(
                         targetNote,
                         in: self.store,
-                        palette: ShanshuiPalette.current(for: self.preferences.themeMode),
+                        palette: ShanshuiPalette.current(for: self.preferences),
                         fontMode: self.preferences.typographyMode,
                         on: self.currentScreen
                     )
@@ -869,13 +912,19 @@ final class EdgeController: NSObject {
     }
 
     private func peekFrame(forSlipIndex index: Int, screen: NSScreen) -> CGRect {
-        let size = SeamMetrics.peekSize(for: preferences.notePeekStyle)
+        let size = preferences.visualStyle == .anime
+            ? SeamMetrics.animePeekSize(for: preferences.animePeekStyle)
+            : SeamMetrics.peekSize(for: preferences.notePeekStyle)
         let usable = screen.visibleFrame
         let seam = seamPanel.frame
         let gap = SeamMetrics.singlePeekGap
         let isVert = preferences.anchor.edge.isVertical
-        let stride = SeamMetrics.itemStride(mode: preferences.seamDisplayMode, isVertical: isVert)
-        let extent = SeamMetrics.itemExtent(mode: preferences.seamDisplayMode, isVertical: isVert)
+        let stride = preferences.visualStyle == .anime
+            ? SeamMetrics.animeItemStride(mode: preferences.animeEdgeMode, isVertical: isVert)
+            : SeamMetrics.itemStride(mode: preferences.seamDisplayMode, isVertical: isVert)
+        let extent = preferences.visualStyle == .anime
+            ? SeamMetrics.animeItemExtent(mode: preferences.animeEdgeMode, isVertical: isVert)
+            : SeamMetrics.itemExtent(mode: preferences.seamDisplayMode, isVertical: isVert)
 
         var x: CGFloat
         var y: CGFloat
@@ -972,13 +1021,14 @@ final class EdgeController: NSObject {
 
     private func handleSeamRightClick(at point: CGPoint, in size: CGSize, event: NSEvent, view: NSView) {
         hideSingleNotePeek(animated: false)
+        let palette = ShanshuiPalette.current(for: preferences)
         let menu = NSMenu()
 
         if case .slip(let idx) = resolveEdgeStripHit(at: point, in: size),
            seamState.slips.indices.contains(idx) {
             let slip = seamState.slips[idx]
             let completeItem = NSMenuItem(
-                title: "☑ 落印「已毕」（快捷完成）",
+                title: "☑ \(palette.copy.completeAction)（快捷完成）",
                 action: #selector(contextCompleteSlip(_:)),
                 keyEquivalent: ""
             )
@@ -987,7 +1037,7 @@ final class EdgeController: NSObject {
             menu.addItem(completeItem)
 
             let editItem = NSMenuItem(
-                title: "研墨编辑此笺",
+                title: palette.isAnime ? "编辑此便签" : "研墨编辑此笺",
                 action: #selector(contextEditSlip(_:)),
                 keyEquivalent: ""
             )
@@ -996,7 +1046,7 @@ final class EdgeController: NSObject {
             menu.addItem(editItem)
 
             let pinItem = NSMenuItem(
-                title: slip.isPinned ? "撤去镇纸置顶" : "镇纸置顶",
+                title: slip.isPinned ? palette.copy.unpinAction : palette.copy.pinAction,
                 action: #selector(contextPinSlip(_:)),
                 keyEquivalent: ""
             )
@@ -1005,7 +1055,7 @@ final class EdgeController: NSObject {
             menu.addItem(pinItem)
 
             let groupBoardItem = NSMenuItem(
-                title: "展开「\(slip.groupName)」卷笺匣",
+                title: "展开「\(slip.groupName)」分类",
                 action: #selector(contextOpenGroup(_:)),
                 keyEquivalent: ""
             )
@@ -1016,7 +1066,7 @@ final class EdgeController: NSObject {
             menu.addItem(.separator())
 
             let deleteItem = NSMenuItem(
-                title: "删除此笺",
+                title: "删除",
                 action: #selector(contextDeleteSlip(_:)),
                 keyEquivalent: ""
             )
@@ -1027,15 +1077,24 @@ final class EdgeController: NSObject {
         }
 
         let openAll = NSMenuItem(
-            title: boardVisible ? "收起山水笺匣" : "展开全部山水笺匣",
+            title: boardVisible ? palette.copy.closeBoardButton : palette.copy.openBoardButton,
             action: #selector(contextToggleBoard),
             keyEquivalent: ""
         )
         openAll.target = self
         menu.addItem(openAll)
 
+        let switchStyleTitle = preferences.visualStyle == .anime ? "切换为「宋韵水墨」风格" : "切换为「卡通动漫」风格"
+        let switchStyleItem = NSMenuItem(
+            title: switchStyleTitle,
+            action: #selector(contextToggleVisualStyle),
+            keyEquivalent: ""
+        )
+        switchStyleItem.target = self
+        menu.addItem(switchStyleItem)
+
         let settingsItem = NSMenuItem(
-            title: "偏好规制…",
+            title: "\(palette.copy.settingsTitle)…",
             action: #selector(contextOpenSettings),
             keyEquivalent: ""
         )
@@ -1043,6 +1102,11 @@ final class EdgeController: NSObject {
         menu.addItem(settingsItem)
 
         NSMenu.popUpContextMenu(menu, with: event, for: view)
+    }
+
+    @objc private func contextToggleVisualStyle() {
+        let next: VisualStyle = preferences.visualStyle == .shanshui ? .anime : .shanshui
+        preferences.selectVisualStyle(next)
     }
 
     @objc private func contextCompleteSlip(_ sender: NSMenuItem) {
@@ -1071,7 +1135,7 @@ final class EdgeController: NSObject {
         cardUndoToast.delete(
             note,
             from: store,
-            palette: ShanshuiPalette.current(for: preferences.themeMode),
+            palette: ShanshuiPalette.current(for: preferences),
             fontMode: preferences.typographyMode,
             on: currentScreen
         )
@@ -1284,9 +1348,11 @@ final class EdgeController: NSObject {
         dueReminder.sync(
             dueNotes: store.unacknowledgedOverdueNotes,
             store: store,
-            palette: ShanshuiPalette.current(for: preferences.themeMode),
+            palette: ShanshuiPalette.current(for: preferences),
             fontMode: preferences.typographyMode,
+            visualStyle: preferences.visualStyle,
             alertStyle: preferences.dueAlertStyle,
+            animeAlertStyle: preferences.animeAlertStyle,
             enablePopup: preferences.enableDueAlertPopup,
             enableSound: preferences.enableDueSound,
             silentMode: demoMode,
@@ -1300,9 +1366,11 @@ final class EdgeController: NSObject {
         guard !shuttingDown, let seamPanel else { return }
         dueReminder.showPreview(
             store: store,
-            palette: ShanshuiPalette.current(for: preferences.themeMode),
+            palette: ShanshuiPalette.current(for: preferences),
             fontMode: preferences.typographyMode,
+            visualStyle: preferences.visualStyle,
             alertStyle: preferences.dueAlertStyle,
+            animeAlertStyle: preferences.animeAlertStyle,
             enableSound: preferences.enableDueSound,
             edge: preferences.anchor.edge,
             seamFrame: seamPanel.frame,
@@ -1493,7 +1561,7 @@ final class EdgeController: NSObject {
                 self.cardUndoToast.delete(
                     note,
                     from: self.store,
-                    palette: ShanshuiPalette.current(for: self.preferences.themeMode),
+                    palette: ShanshuiPalette.current(for: self.preferences),
                     fontMode: self.preferences.typographyMode,
                     on: self.currentScreen
                 )
@@ -1559,7 +1627,7 @@ final class EdgeController: NSObject {
                     cardUndoToast.delete(
                         note,
                         from: store,
-                        palette: ShanshuiPalette.current(for: preferences.themeMode),
+                        palette: ShanshuiPalette.current(for: preferences),
                         fontMode: preferences.typographyMode,
                         on: currentScreen
                     )

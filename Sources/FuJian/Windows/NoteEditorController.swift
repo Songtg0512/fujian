@@ -165,7 +165,7 @@ final class NoteEditorController {
         undoToast.delete(
             note,
             from: store,
-            palette: ShanshuiPalette.current(for: preferences.themeMode),
+            palette: ShanshuiPalette.current(for: preferences),
             fontMode: preferences.typographyMode,
             on: targetScreen
         )

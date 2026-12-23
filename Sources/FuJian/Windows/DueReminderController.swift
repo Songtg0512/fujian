@@ -18,7 +18,9 @@ final class DueReminderViewModel: ObservableObject {
     @Published var selectedIndex: Int = 0
     @Published var palette: ShanshuiPalette = .xishan
     @Published var fontMode: TypographyMode = .songTitlePingBody
+    @Published var visualStyle: VisualStyle = .shanshui
     @Published var alertStyle: DueAlertStyle = .xishanFolio
+    @Published var animeAlertStyle: AnimeAlertStyle = .kawaiiBell
     @Published var isPreviewSample: Bool = false
 
     var currentItem: DueReminderItem? {
@@ -99,6 +101,14 @@ final class DueReminderController {
         }
     }
 
+    static func animeCardSize(for style: AnimeAlertStyle) -> CGSize {
+        switch style {
+        case .kawaiiBell: return CGSize(width: 356, height: 178)
+        case .mangaAction: return CGSize(width: 362, height: 182)
+        case .compactCapsule: return CGSize(width: 364, height: 108)
+        }
+    }
+
     private var panel: NSPanel?
     private var host: FirstMouseHostingView<DueReminderView>?
     private let viewModel = DueReminderViewModel()
@@ -132,7 +142,9 @@ final class DueReminderController {
         store: NoteStore,
         palette: ShanshuiPalette,
         fontMode: TypographyMode,
+        visualStyle: VisualStyle = .shanshui,
         alertStyle: DueAlertStyle,
+        animeAlertStyle: AnimeAlertStyle = .kawaiiBell,
         enableSound: Bool,
         edge: EdgeSide,
         seamFrame: CGRect,
@@ -142,12 +154,13 @@ final class DueReminderController {
             playGentleChime()
         }
 
+        let styleTitle = visualStyle == .anime ? animeAlertStyle.title : alertStyle.title
         if let sampleNote = store.activeNotes.first {
             let grp = store.resolvedGroup(for: sampleNote)
             samplePreviewItem = DueReminderItem(
                 id: sampleNote.id,
                 title: sampleNote.displayTitle,
-                bodyPreview: sampleNote.cardBodyText.isEmpty ? "此为「\(alertStyle.title)」司晨响笺预览效果" : sampleNote.cardBodyText,
+                bodyPreview: sampleNote.cardBodyText.isEmpty ? "此为「\(styleTitle)」到点提醒预览效果" : sampleNote.cardBodyText,
                 groupName: grp.name,
                 sealCharacter: grp.sealCharacter,
                 dueAt: sampleNote.dueAt ?? Date()
@@ -155,8 +168,8 @@ final class DueReminderController {
         } else {
             samplePreviewItem = DueReminderItem(
                 id: UUID(),
-                title: "春山试新茶",
-                bodyPreview: "备明前狮峰龙井二钱，取山泉初沸冲瀹。",
+                title: visualStyle == .anime ? "周末追番与手账整理" : "春山试新茶",
+                bodyPreview: visualStyle == .anime ? "记得买草莓大福，准点开启放松时刻！" : "备明前狮峰龙井二钱，取山泉初沸冲瀹。",
                 groupName: "灵感",
                 sealCharacter: "竹",
                 dueAt: Date()
@@ -168,7 +181,9 @@ final class DueReminderController {
             store: store,
             palette: palette,
             fontMode: fontMode,
+            visualStyle: visualStyle,
             alertStyle: alertStyle,
+            animeAlertStyle: animeAlertStyle,
             enablePopup: true,
             enableSound: false,
             silentMode: false,
@@ -183,7 +198,9 @@ final class DueReminderController {
         store: NoteStore,
         palette: ShanshuiPalette,
         fontMode: TypographyMode,
+        visualStyle: VisualStyle = .shanshui,
         alertStyle: DueAlertStyle,
+        animeAlertStyle: AnimeAlertStyle = .kawaiiBell,
         enablePopup: Bool,
         enableSound: Bool,
         silentMode: Bool,
@@ -257,11 +274,19 @@ final class DueReminderController {
         if viewModel.fontMode != fontMode {
             viewModel.fontMode = fontMode
         }
+        if viewModel.visualStyle != visualStyle {
+            viewModel.visualStyle = visualStyle
+        }
         if viewModel.alertStyle != alertStyle {
             viewModel.alertStyle = alertStyle
         }
+        if viewModel.animeAlertStyle != animeAlertStyle {
+            viewModel.animeAlertStyle = animeAlertStyle
+        }
 
-        let size = Self.cardSize(for: alertStyle)
+        let size = visualStyle == .anime
+            ? Self.animeCardSize(for: animeAlertStyle)
+            : Self.cardSize(for: alertStyle)
         let targetFrame = targetPanelFrame(size: size, edge: edge, seamFrame: seamFrame, screen: screen)
         if let existing = panel {
             host?.frame = NSRect(origin: .zero, size: size)
@@ -418,18 +443,213 @@ struct DueReminderView: View {
 
     var body: some View {
         if let item = viewModel.currentItem {
-            switch viewModel.alertStyle {
-            case .xishanFolio:
-                xishanFolioCard(for: item)
-            case .sundialGnomon:
-                sundialGnomonCard(for: item)
-            case .zhusilanLetter:
-                zhusilanLetterCard(for: item)
-            case .sunriseMountain:
-                sunriseMountainCard(for: item)
-            case .slimBanner:
-                slimBannerCard(for: item)
+            if viewModel.visualStyle == .anime {
+                switch viewModel.animeAlertStyle {
+                case .kawaiiBell:
+                    animeKawaiiBellCard(for: item)
+                case .mangaAction:
+                    animeMangaActionCard(for: item)
+                case .compactCapsule:
+                    animeCompactCapsuleCard(for: item)
+                }
+            } else {
+                switch viewModel.alertStyle {
+                case .xishanFolio:
+                    xishanFolioCard(for: item)
+                case .sundialGnomon:
+                    sundialGnomonCard(for: item)
+                case .zhusilanLetter:
+                    zhusilanLetterCard(for: item)
+                case .sunriseMountain:
+                    sunriseMountainCard(for: item)
+                case .slimBanner:
+                    slimBannerCard(for: item)
+                }
             }
+        }
+    }
+
+    // MARK: - Cartoon/Anime Due Reminder Cards (3 Forms)
+
+    private func animeKawaiiBellCard(for item: DueReminderItem) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        return ZStack(alignment: .topLeading) {
+            Color(hex: 0xFFFDF9)
+            KawaiiNotebookBackdrop(dotOpacity: 0.36, showCloudsAndPaw: true)
+
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 8) {
+                    HStack(spacing: 3.5) {
+                        Image(systemName: "bell.fill")
+                            .font(.system(size: 10.5, weight: .bold))
+                        Text("叮当提醒!")
+                            .font(.system(size: 11.2, weight: .heavy, design: .rounded))
+                    }
+                    .foregroundStyle(Color.white)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 3.5)
+                    .background(Capsule().fill(palette.sealRed))
+
+                    Text("✿ \(item.groupName) · \(DateText.dueFull(item.dueAt))")
+                        .font(.system(size: 11.0, weight: .semibold, design: .rounded))
+                        .foregroundStyle(palette.inkDan)
+                        .lineLimit(1)
+
+                    if viewModel.items.count > 1 {
+                        queuePagerBadge
+                    }
+                    Spacer(minLength: 2)
+                    dismissCircleButton(id: item.id)
+                }
+
+                noteContentArea(for: item, trailingPad: 0)
+                Spacer(minLength: 0)
+                actionRow(for: item)
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 14)
+            .padding(.bottom, 13)
+        }
+        .clipShape(shape)
+        .overlay(
+            ZStack {
+                shape.inset(by: 1.5).strokeBorder(Color.white, lineWidth: 2.5)
+                shape.strokeBorder(palette.sealRed.opacity(0.65), lineWidth: 1.7)
+            }
+        )
+    }
+
+    private func animeMangaActionCard(for item: DueReminderItem) -> some View {
+        let black = Color(hex: 0x111111)
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+
+        return ZStack(alignment: .topLeading) {
+            shape.fill(black).offset(x: 5, y: 5)
+
+            VStack(spacing: 0) {
+                HStack(spacing: 6) {
+                    Text("ALERT!")
+                        .font(.system(size: 10.2, weight: .black, design: .rounded))
+                        .foregroundStyle(black)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1.5)
+                        .background(Color(hex: 0xFFE600))
+
+                    Text("#\(item.groupName) · \(DateText.dueFull(item.dueAt))")
+                        .font(.system(size: 10.8, weight: .bold, design: .rounded))
+                        .foregroundStyle(Color.white)
+                        .lineLimit(1)
+
+                    if viewModel.items.count > 1 {
+                        queuePagerBadge
+                    }
+                    Spacer()
+                    dismissCircleButton(id: item.id)
+                }
+                .padding(.horizontal, 13)
+                .frame(height: 28)
+                .background(black)
+
+                ZStack(alignment: .topLeading) {
+                    Color(hex: 0xFFFDF6)
+                    MangaHalftoneBackdrop(accentColor: palette.sealRed, showSpeedLines: true)
+
+                    VStack(alignment: .leading, spacing: 9) {
+                        noteContentArea(for: item, trailingPad: 0)
+                        Spacer(minLength: 0)
+                        actionRow(for: item)
+                    }
+                    .padding(.horizontal, 15)
+                    .padding(.top, 11)
+                    .padding(.bottom, 12)
+                }
+            }
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(black, lineWidth: 2.4))
+        }
+        .padding(.trailing, 6)
+        .padding(.bottom, 6)
+    }
+
+    private func animeCompactCapsuleCard(for item: DueReminderItem) -> some View {
+        let radius: CGFloat = palette.isKawaii ? 18 : 10
+        return ShanshuiFrostedContainer(
+            palette: palette,
+            density: .plain,
+            cornerRadius: radius,
+            showCorners: false
+        ) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 7) {
+                    XilingSealStamp(
+                        text: palette.isManga ? "TIME!" : "闹钟",
+                        variant: .whiteCut,
+                        fontSize: 10.0,
+                        sealColor: palette.sealRed,
+                        palette: palette
+                    )
+
+                    Button {
+                        onOpen(item.id)
+                    } label: {
+                        HStack(spacing: 5) {
+                            Text(item.title)
+                                .font(FuJianTypography.titleFont(13.6, mode: fontMode, weight: .bold))
+                                .foregroundStyle(palette.inkJiao)
+                                .lineLimit(1)
+                            if !item.bodyPreview.isEmpty {
+                                Text("· \(item.bodyPreview)")
+                                    .font(FuJianTypography.bodyFont(11.6, mode: fontMode))
+                                    .foregroundStyle(palette.inkNong)
+                                    .lineLimit(1)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+
+                    if viewModel.items.count > 1 {
+                        queuePagerBadge
+                    }
+                    dismissCircleButton(id: item.id)
+                }
+
+                HStack(spacing: 6) {
+                    Text("\(item.groupName) · \(DateText.dueFull(item.dueAt))")
+                        .font(FuJianTypography.bodyFont(10.5, mode: fontMode))
+                        .foregroundStyle(palette.inkDan)
+                        .lineLimit(1)
+
+                    Spacer(minLength: 4)
+
+                    Button {
+                        onComplete(item.id)
+                    } label: {
+                        Text(palette.copy.dueAlertCompleteButton)
+                            .font(FuJianTypography.titleFont(11.0, mode: fontMode, weight: .bold))
+                            .foregroundStyle(palette.isManga ? Color(hex: 0x111111) : Color.white)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(
+                                RoundedRectangle(cornerRadius: palette.isKawaii ? 10 : 5, style: .continuous)
+                                    .fill(palette.isManga ? Color(hex: 0xFFE600) : palette.sealRed)
+                            )
+                            .overlay {
+                                if palette.isManga {
+                                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                        .strokeBorder(Color(hex: 0x111111), lineWidth: 1.5)
+                                }
+                            }
+                    }
+                    .buttonStyle(.plain)
+
+                    snoozeChip(title: "延10分", compact: true) { onSnooze(item.id, 600) }
+                    snoozeChip(title: "延1时", compact: true) { onSnooze(item.id, 3600) }
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
         }
     }
 
@@ -1009,19 +1229,26 @@ struct DueReminderView: View {
     }
 
     private func actionRow(for item: DueReminderItem) -> some View {
-        HStack(spacing: 7) {
+        let btnCorner: CGFloat = palette.isKawaii ? 11 : 5.5
+        return HStack(spacing: 7) {
             Button {
                 onComplete(item.id)
             } label: {
-                Text("✓ 记为已毕")
+                Text(palette.copy.dueAlertCompleteButton)
                     .font(FuJianTypography.titleFont(11.6, mode: fontMode, weight: .bold))
-                    .foregroundStyle(Color(hex: 0xFAF7F0))
+                    .foregroundStyle(palette.isManga ? Color(hex: 0x111111) : Color(hex: 0xFAF7F0))
                     .padding(.horizontal, 11)
                     .padding(.vertical, 5.5)
                     .background(
-                        RoundedRectangle(cornerRadius: 5.5, style: .continuous)
-                            .fill(palette.sealRed)
+                        RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
+                            .fill(palette.isManga ? Color(hex: 0xFFE600) : palette.sealRed)
                     )
+                    .overlay {
+                        if palette.isManga {
+                            RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
+                                .strokeBorder(Color(hex: 0x111111), lineWidth: 1.8)
+                        }
+                    }
             }
             .buttonStyle(.plain)
 
@@ -1038,7 +1265,7 @@ struct DueReminderView: View {
             Button {
                 onAcknowledge(item.id)
             } label: {
-                Text("知悉")
+                Text(palette.copy.dueAlertAckButton)
                     .font(FuJianTypography.bodyFont(11.2, mode: fontMode, weight: .medium))
                     .foregroundStyle(palette.inkDan)
                     .padding(.horizontal, 6)

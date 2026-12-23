@@ -72,14 +72,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func setupStatusItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: 26)
         if let button = statusItem.button {
-            button.image = MenuBarIcon.make()
+            button.image = MenuBarIcon.make(
+                style: preferences.visualStyle,
+                animeMode: preferences.animeThemeMode
+            )
             button.imagePosition = .imageOnly
-            button.toolTip = "浮笺 · 点击展开案头规制"
+            button.toolTip = "浮笺 · 点击展开快捷面板"
             button.setAccessibilityLabel("浮笺")
             button.target = self
             button.action = #selector(toggleStatusPopover(_:))
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         }
+
+        Publishers.CombineLatest(preferences.$visualStyle, preferences.$animeThemeMode)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] style, animeMode in
+                self?.statusItem?.button?.image = MenuBarIcon.make(style: style, animeMode: animeMode)
+            }
+            .store(in: &cancellables)
     }
 
     @objc private func toggleStatusPopover(_ sender: Any?) {

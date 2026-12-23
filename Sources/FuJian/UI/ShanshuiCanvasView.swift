@@ -30,6 +30,135 @@ struct VisualEffectView: NSViewRepresentable {
     }
 }
 
+/// Kawaii Pastel Notebook backdrop: creamy dot-grid paper + fluffy clouds + 4-point sparkles + cute cat-paw print.
+struct KawaiiNotebookBackdrop: View {
+    var dotOpacity: Double = 0.34
+    var showCloudsAndPaw: Bool = true
+
+    var body: some View {
+        Canvas { context, size in
+            guard size.width > 16, size.height > 16 else { return }
+            let w = size.width
+            let h = size.height
+
+            // 1. Creamy notebook dot-grid matrix
+            let step: CGFloat = 16
+            let dotColor = Color(hex: 0xF0C2D1, opacity: dotOpacity)
+            var y: CGFloat = 12
+            while y < h - 6 {
+                var x: CGFloat = 12
+                while x < w - 6 {
+                    let rect = CGRect(x: x - 1.0, y: y - 1.0, width: 2.0, height: 2.0)
+                    context.fill(Path(ellipseIn: rect), with: .color(dotColor))
+                    x += step
+                }
+                y += step
+            }
+
+            guard showCloudsAndPaw else { return }
+
+            // 2. Fluffy pastel pink & sky-blue corner clouds
+            var cloud = Path()
+            let cx = w - 64
+            let cy = h - 8
+            cloud.move(to: CGPoint(x: cx - 54, y: cy))
+            cloud.addCurve(
+                to: CGPoint(x: cx - 22, y: cy - 22),
+                control1: CGPoint(x: cx - 54, y: cy - 16),
+                control2: CGPoint(x: cx - 36, y: cy - 25)
+            )
+            cloud.addCurve(
+                to: CGPoint(x: cx + 22, y: cy - 24),
+                control1: CGPoint(x: cx - 12, y: cy - 42),
+                control2: CGPoint(x: cx + 14, y: cy - 40)
+            )
+            cloud.addCurve(
+                to: CGPoint(x: cx + 56, y: cy),
+                control1: CGPoint(x: cx + 38, y: cy - 26),
+                control2: CGPoint(x: cx + 56, y: cy - 14)
+            )
+            cloud.closeSubpath()
+            context.fill(cloud, with: .color(Color(hex: 0xFFE3EC, opacity: 0.65)))
+
+            // 3. Cute 4-point anime sparkle stars
+            for (sx, sy, r, col): (CGFloat, CGFloat, CGFloat, UInt32) in [
+                (w - 34, max(24, h - 54), 6.5, 0xFFD166),
+                (w - 86, max(22, h - 42), 5.0, 0x72C3F2),
+                (max(28, w * 0.14), h - 26, 4.5, 0xFF8FA3)
+            ] {
+                var star = Path()
+                star.move(to: CGPoint(x: sx, y: sy - r))
+                star.addQuadCurve(to: CGPoint(x: sx + r, y: sy), control: CGPoint(x: sx + r * 0.22, y: sy - r * 0.22))
+                star.addQuadCurve(to: CGPoint(x: sx, y: sy + r), control: CGPoint(x: sx + r * 0.22, y: sy + r * 0.22))
+                star.addQuadCurve(to: CGPoint(x: sx - r, y: sy), control: CGPoint(x: sx - r * 0.22, y: sy + r * 0.22))
+                star.addQuadCurve(to: CGPoint(x: sx, y: sy - r), control: CGPoint(x: sx - r * 0.22, y: sy - r * 0.22))
+                star.closeSubpath()
+                context.fill(star, with: .color(Color(hex: col, opacity: 0.72)))
+            }
+
+            // 4. Subtle cat-paw watermark when wide enough
+            if w >= 240 {
+                let px = w - 50
+                let py = max(34, h - 24)
+                let pawColor = Color(hex: 0xFF9EB5, opacity: 0.36)
+                context.fill(Path(ellipseIn: CGRect(x: px - 6.5, y: py - 4.5, width: 13, height: 10)), with: .color(pawColor))
+                for (ox, oy): (CGFloat, CGFloat) in [(-7.5, -7.5), (-2.5, -10.5), (3.0, -10.2), (7.6, -7.0)] {
+                    context.fill(Path(ellipseIn: CGRect(x: px + ox - 2.3, y: py + oy - 2.6, width: 4.6, height: 5.2)), with: .color(pawColor))
+                }
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// Pop Manga Halftone backdrop: corner comic screentone dots + subtle action speed-lines.
+struct MangaHalftoneBackdrop: View {
+    var accentColor: Color = Color(hex: 0xFF2E54)
+    var showSpeedLines: Bool = true
+
+    var body: some View {
+        Canvas { context, size in
+            guard size.width > 20, size.height > 20 else { return }
+            let w = size.width
+            let h = size.height
+
+            // 1. Bottom-right diagonal comic screentone halftone dot gradient
+            let step: CGFloat = 8.5
+            let zoneW = min(156, w * 0.52)
+            let zoneH = min(116, h * 0.56)
+            var y = h - zoneH
+            while y < h - 3 {
+                var x = w - zoneW
+                while x < w - 3 {
+                    let nx = (x - (w - zoneW)) / max(1, zoneW)
+                    let ny = (y - (h - zoneH)) / max(1, zoneH)
+                    let strength = (nx * 0.55 + ny * 0.65) - 0.35
+                    if strength > 0.05 {
+                        let r = min(2.3, 0.8 + strength * 1.9)
+                        let dot = CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)
+                        context.fill(Path(ellipseIn: dot), with: .color(accentColor.opacity(0.17)))
+                    }
+                    x += step
+                }
+                y += step
+            }
+
+            // 2. Crisp manga corner speed-lines
+            if showSpeedLines, w >= 240 {
+                let lineTone = Color.black.opacity(0.065)
+                for idx in 0..<4 {
+                    let offset = CGFloat(idx) * 11
+                    var slash = Path()
+                    slash.move(to: CGPoint(x: w - 18 - offset * 1.6, y: 0))
+                    slash.addLine(to: CGPoint(x: w, y: 14 + offset * 1.2))
+                    context.stroke(slash, with: .color(lineTone), lineWidth: idx == 1 ? 1.5 : 0.9)
+                }
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
 /// Multi-layered Shanshui ink-wash mountain backdrop with blank mist belt, solitary skiff, and distant wild geese.
 struct ShanshuiMountainBackdrop: View {
     let inkColor: Color
@@ -214,32 +343,66 @@ struct WusilanCornerOverlay: View {
     }
 }
 
-/// Calligraphic tapered ink brushstroke along the top edge of each Xuan paper card.
+/// Top accent bar adapting across Shanshui (ink brushstroke), Kawaii (candy washi stripe), and Manga (comic header strip).
 struct InkBrushTopBar: View {
     let startColor: Color
     let midColor: Color
     var height: CGFloat = 3.5
+    var palette: ShanshuiPalette? = nil
 
     var body: some View {
-        LinearGradient(
-            stops: [
-                .init(color: startColor, location: 0.0),
-                .init(color: midColor, location: 0.58),
-                .init(color: midColor.opacity(0.0), location: 1.0)
-            ],
-            startPoint: .leading,
-            endPoint: .trailing
-        )
-        .frame(height: height)
-        .allowsHitTesting(false)
+        if let palette, palette.isManga {
+            VStack(spacing: 0) {
+                HStack(spacing: 0) {
+                    startColor
+                    Color(hex: 0xFFE600)
+                        .frame(width: 44)
+                }
+                .frame(height: max(4.5, height + 1))
+                Rectangle()
+                    .fill(Color(hex: 0x111111))
+                    .frame(height: 1.6)
+            }
+            .allowsHitTesting(false)
+        } else if let palette, palette.isKawaii {
+            Canvas { context, size in
+                context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(midColor.opacity(0.35)))
+                let stripeW: CGFloat = 10
+                var x: CGFloat = -size.height
+                while x < size.width + size.height {
+                    var stripe = Path()
+                    stripe.move(to: CGPoint(x: x, y: size.height))
+                    stripe.addLine(to: CGPoint(x: x + stripeW * 0.55, y: size.height))
+                    stripe.addLine(to: CGPoint(x: x + size.height + stripeW * 0.55, y: 0))
+                    stripe.addLine(to: CGPoint(x: x + size.height, y: 0))
+                    stripe.closeSubpath()
+                    context.fill(stripe, with: .color(startColor.opacity(0.75)))
+                    x += stripeW * 1.35
+                }
+            }
+            .frame(height: max(5.0, height + 1.5))
+            .allowsHitTesting(false)
+        } else {
+            LinearGradient(
+                stops: [
+                    .init(color: startColor, location: 0.0),
+                    .init(color: midColor, location: 0.58),
+                    .init(color: midColor.opacity(0.0), location: 1.0)
+                ],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
+            .frame(height: height)
+            .allowsHitTesting(false)
+        }
     }
 }
 
-/// Traditional Xiling Cinnabar Seal Stamp (白文名章 / 朱文闲章).
+/// Multi-world Brand / Status Stamp: Xiling Cinnabar Seal in Shanshui, Pastel Sticker Pill in Kawaii, Pop Comic Badge in Manga.
 struct XilingSealStamp: View {
     enum Variant {
-        case whiteCut // 白文阳刻（实底红印白字，如「浮笺」）
-        case redCut   // 朱文阴刻（红框红字闲章，如「已毕」「逾时」「放开即删」）
+        case whiteCut // 实底主章（如「浮笺」）
+        case redCut   // 镂空副章（如「已毕」「已搞定」「★ K.O.!」）
     }
 
     let text: String
@@ -247,8 +410,101 @@ struct XilingSealStamp: View {
     var fontSize: CGFloat = 10.5
     var rotation: Double = -5
     var sealColor: Color = ShanshuiPalette.xishan.sealRed
+    var palette: ShanshuiPalette? = nil
 
     var body: some View {
+        if let palette, palette.isKawaii {
+            kawaiiBadge
+                .allowsHitTesting(false)
+        } else if let palette, palette.isManga {
+            mangaBadge
+                .allowsHitTesting(false)
+        } else {
+            shanshuiSeal
+                .allowsHitTesting(false)
+        }
+    }
+
+    private var kawaiiBadge: some View {
+        Group {
+            if variant == .whiteCut {
+                HStack(spacing: 3) {
+                    Text("✿")
+                        .font(.system(size: fontSize * 0.85, weight: .heavy, design: .rounded))
+                    Text(text)
+                        .font(.system(size: fontSize, weight: .heavy, design: .rounded))
+                }
+                .foregroundStyle(Color.white)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3.5)
+                .background(Capsule().fill(sealColor))
+                .overlay(Capsule().strokeBorder(Color.white, lineWidth: 1.6))
+                .shadow(color: sealColor.opacity(0.28), radius: 4, y: 1.5)
+            } else {
+                HStack(spacing: 3) {
+                    Image(systemName: "pawprint.fill")
+                        .font(.system(size: fontSize * 0.82, weight: .bold))
+                    Text(text)
+                        .font(.system(size: fontSize, weight: .heavy, design: .rounded))
+                }
+                .foregroundStyle(sealColor)
+                .padding(.horizontal, 8.5)
+                .padding(.vertical, 3.5)
+                .background(Capsule().fill(Color.white.opacity(0.92)))
+                .overlay(Capsule().strokeBorder(sealColor, lineWidth: 1.5))
+                .rotationEffect(.degrees(rotation))
+            }
+        }
+    }
+
+    private var mangaBadge: some View {
+        let black = Color(hex: 0x111111)
+        return Group {
+            if variant == .whiteCut {
+                Text(text)
+                    .font(.system(size: fontSize, weight: .black, design: .rounded))
+                    .foregroundStyle(black)
+                    .padding(.horizontal, 7.5)
+                    .padding(.vertical, 3)
+                    .background(
+                        RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                            .fill(Color(hex: 0xFFE600))
+                            .background(
+                                RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                                    .fill(black)
+                                    .offset(x: 2.2, y: 2.2)
+                            )
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                            .strokeBorder(black, lineWidth: 1.8)
+                    )
+                    .rotationEffect(.degrees(-2))
+            } else {
+                Text(text)
+                    .font(.system(size: fontSize, weight: .black, design: .rounded))
+                    .foregroundStyle(Color.white)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(
+                        RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                            .fill(sealColor)
+                            .background(
+                                RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                                    .fill(black)
+                                    .offset(x: 2.5, y: 2.5)
+                            )
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                            .strokeBorder(black, lineWidth: 2.0)
+                    )
+                    .rotationEffect(.degrees(rotation))
+            }
+        }
+    }
+
+    private var shanshuiSeal: some View {
         Group {
             if variant == .whiteCut {
                 Text(text)
@@ -284,11 +540,13 @@ struct XilingSealStamp: View {
                     .rotationEffect(.degrees(rotation))
             }
         }
-        .allowsHitTesting(false)
     }
 }
 
-/// Unified frosted raw-Xuan container with Shanshui mountain wash and Wusilan corners.
+/// Unified multi-world container:
+/// - `.shanshui`: Raw Xuan frosted paper + Shanshui mountain wash + Wusilan corners
+/// - `.anime (.kawaii)`: Creamy dot-grid + white die-cut sticker rim + pastel clouds/sparkles
+/// - `.anime (.manga)`: Manga manuscript + halftone screentone + 2.4pt G-pen black ink frame
 struct ShanshuiFrostedContainer<Content: View>: View {
     let palette: ShanshuiPalette
     let density: ShanshuiMountainDensity
@@ -297,7 +555,9 @@ struct ShanshuiFrostedContainer<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let effectiveRadius: CGFloat = palette.isKawaii ? max(cornerRadius + 4, 18) : (palette.isManga ? max(10, cornerRadius - 2) : cornerRadius)
+        let shape = RoundedRectangle(cornerRadius: effectiveRadius, style: .continuous)
+
         ZStack {
             VisualEffectView(
                 material: palette.isDark ? .hudWindow : .popover,
@@ -305,21 +565,53 @@ struct ShanshuiFrostedContainer<Content: View>: View {
                 isDark: palette.isDark
             )
             palette.boardBackground
-            ShanshuiMountainBackdrop(inkColor: palette.mountainInk, density: density)
-            if showCorners {
-                WusilanCornerOverlay(color: palette.inkDan)
+
+            if palette.isKawaii {
+                KawaiiNotebookBackdrop(
+                    dotOpacity: density == .plain ? 0.16 : 0.34,
+                    showCloudsAndPaw: density != .plain
+                )
+            } else if palette.isManga {
+                MangaHalftoneBackdrop(
+                    accentColor: palette.sealRed,
+                    showSpeedLines: density != .plain
+                )
+            } else {
+                ShanshuiMountainBackdrop(inkColor: palette.mountainInk, density: density)
+                if showCorners {
+                    WusilanCornerOverlay(color: palette.inkDan)
+                }
             }
+
             content()
         }
         .clipShape(shape)
-        .overlay(
-            shape.strokeBorder(palette.boardBorder, lineWidth: 1)
-        )
-        .overlay(
-            shape.inset(by: 3)
-                .strokeBorder(palette.wusilanLine, lineWidth: 0.75)
+        .overlay {
+            if palette.isKawaii {
+                ZStack {
+                    shape.inset(by: 1.6)
+                        .strokeBorder(Color.white.opacity(0.95), lineWidth: 2.6)
+                    shape.strokeBorder(palette.boardBorder, lineWidth: 1.5)
+                }
                 .allowsHitTesting(false)
-        )
+            } else if palette.isManga {
+                ZStack {
+                    shape.strokeBorder(Color(hex: 0x111111), lineWidth: 2.4)
+                    if showCorners {
+                        shape.inset(by: 4.5)
+                            .strokeBorder(Color(hex: 0x111111, opacity: 0.16), lineWidth: 1.0)
+                    }
+                }
+                .allowsHitTesting(false)
+            } else {
+                ZStack {
+                    shape.strokeBorder(palette.boardBorder, lineWidth: 1)
+                    shape.inset(by: 3)
+                        .strokeBorder(palette.wusilanLine, lineWidth: 0.75)
+                }
+                .allowsHitTesting(false)
+            }
+        }
     }
 }
 

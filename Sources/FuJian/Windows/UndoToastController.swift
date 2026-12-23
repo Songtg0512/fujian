@@ -19,7 +19,13 @@ final class UndoToastController {
         store.delete(id: note.id)
         store.saveNow()
         guard let screen else { return }
-        show(note: note, palette: palette, fontMode: fontMode, on: screen) { [weak store] restored in
+        show(
+            headline: palette.copy.toastDeletedHeadline,
+            note: note,
+            palette: palette,
+            fontMode: fontMode,
+            on: screen
+        ) { [weak store] restored in
             store?.restore(restored)
             store?.saveNow()
         }
@@ -37,7 +43,7 @@ final class UndoToastController {
         store.saveNow()
         guard targetCompleted, let screen else { return }
         show(
-            headline: "已落印「已毕」归档",
+            headline: palette.copy.toastCompletedHeadline,
             note: note,
             palette: palette,
             fontMode: fontMode,
@@ -191,14 +197,24 @@ struct UndoToastView: View {
         .padding(.horizontal, 16)
         .frame(width: 334, height: 58)
         .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
+            RoundedRectangle(cornerRadius: palette.isKawaii ? 16 : 8, style: .continuous)
                 .fill(palette.seamBg)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(palette.boardBorder, lineWidth: 1)
+                    RoundedRectangle(cornerRadius: palette.isKawaii ? 16 : 8, style: .continuous)
+                        .strokeBorder(
+                            palette.isManga ? Color(hex: 0x111111) : palette.boardBorder,
+                            lineWidth: palette.isManga ? 2.1 : 1.2
+                        )
                 )
         )
-        .shadow(color: palette.shadow.opacity(0.20), radius: 14, y: 6)
+        .background {
+            if palette.isManga {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Color(hex: 0x111111))
+                    .offset(x: 4, y: 4)
+            }
+        }
+        .shadow(color: palette.isManga ? .clear : palette.shadow.opacity(0.20), radius: 14, y: 6)
         .frame(width: 348, height: 74)
     }
 }

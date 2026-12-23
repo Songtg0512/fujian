@@ -20,6 +20,25 @@ public enum NoteColor: String, Codable, CaseIterable, Sendable {
         }
     }
 
+    public func displayName(for style: VisualStyle, animeMode: AnimeThemeMode = .kawaii) -> String {
+        guard style == .anime else { return displayName }
+        switch (animeMode, self) {
+        case (.kawaii, .nongmo): return "焦糖可可"
+        case (.kawaii, .yuanshan): return "晴空奶蓝"
+        case (.kawaii, .huaqing): return "海盐汽水"
+        case (.kawaii, .shilv): return "薄荷抹茶"
+        case (.kawaii, .qianjiang): return "草莓奶昔"
+        case (.kawaii, .sumo): return "芋泥波波"
+
+        case (.manga, .nongmo): return "原稿纯黑"
+        case (.manga, .yuanshan): return "闪电天青"
+        case (.manga, .huaqing): return "少年电蓝"
+        case (.manga, .shilv): return "奇袭薄荷"
+        case (.manga, .qianjiang): return "热血绯红"
+        case (.manga, .sumo): return "星漫紫灰"
+        }
+    }
+
     public init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
         let raw = try container.decode(String.self)

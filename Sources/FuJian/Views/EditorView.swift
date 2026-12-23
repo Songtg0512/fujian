@@ -37,7 +37,7 @@ struct EditorView: View {
     }
 
     private var palette: ShanshuiPalette {
-        ShanshuiPalette.current(for: preferences.themeMode)
+        ShanshuiPalette.current(for: preferences)
     }
     private var fontMode: TypographyMode { preferences.typographyMode }
     private var note: StickyNote? { store.note(with: noteID) }
@@ -66,44 +66,95 @@ struct EditorView: View {
         }
     }
 
-    /// Ebony/Inkstone paperweight drag handle (乌木镇纸拖拽把手) replacing gray scotch tape.
+    /// Multi-world top drag handle: Ebony paperweight (Shanshui), Strawberry Washi Tape (Kawaii), or Manga Clapper Bar (Manga).
     private var ebonyPaperweightHandle: some View {
         ZStack {
-            UnevenRoundedRectangle(
-                topLeadingRadius: 7,
-                bottomLeadingRadius: 0,
-                bottomTrailingRadius: 0,
-                topTrailingRadius: 7,
-                style: .continuous
-            )
-            .fill(palette.pillActiveBg)
-            .frame(width: 176, height: 15)
-            .overlay {
-                Capsule()
-                    .fill(palette.pillActiveText.opacity(0.42))
-                    .frame(width: 42, height: 2)
+            if palette.isKawaii {
+                Canvas { context, size in
+                    let rect = CGRect(origin: .zero, size: size)
+                    let wash = palette.cardStyle(for: currentColor)
+                    context.fill(Path(roundedRect: rect, cornerSize: CGSize(width: 3, height: 3)), with: .color(wash.tabFill))
+                    var x: CGFloat = -size.height
+                    while x < size.width + size.height {
+                        var s = Path()
+                        s.move(to: CGPoint(x: x, y: size.height))
+                        s.addLine(to: CGPoint(x: x + 7, y: size.height))
+                        s.addLine(to: CGPoint(x: x + size.height + 7, y: 0))
+                        s.addLine(to: CGPoint(x: x + size.height, y: 0))
+                        s.closeSubpath()
+                        context.fill(s, with: .color(wash.capsuleColor.opacity(0.45)))
+                        x += 14
+                    }
+                }
+                .frame(width: 148, height: 16)
+                .rotationEffect(.degrees(-1.2))
+                .offset(y: 4)
+                .allowsHitTesting(false)
+            } else if palette.isManga {
+                HStack(spacing: 6) {
+                    Circle().fill(Color(hex: 0xFFE600)).frame(width: 6, height: 6)
+                    Text("MANGA EPISODE")
+                        .font(.system(size: 9.5, weight: .black, design: .monospaced))
+                        .foregroundStyle(Color(hex: 0xFFE600))
+                }
+                .padding(.horizontal, 16)
+                .frame(width: 172, height: 17)
+                .background(Color(hex: 0x111111))
+                .allowsHitTesting(false)
+            } else {
+                UnevenRoundedRectangle(
+                    topLeadingRadius: 7,
+                    bottomLeadingRadius: 0,
+                    bottomTrailingRadius: 0,
+                    topTrailingRadius: 7,
+                    style: .continuous
+                )
+                .fill(palette.pillActiveBg)
+                .frame(width: 176, height: 15)
+                .overlay {
+                    Capsule()
+                        .fill(palette.pillActiveText.opacity(0.42))
+                        .frame(width: 42, height: 2)
+                }
+                .allowsHitTesting(false)
             }
-            .allowsHitTesting(false)
 
             WindowDragHandle(onDragEnded: onDragEnded)
                 .frame(width: 196, height: 26)
         }
-        .frame(height: 15)
-        .help("乌木镇纸：按住拖动整张宣笺")
+        .frame(height: 16)
+        .zIndex(5)
+        .help(palette.isAnime ? "按住拖动整张便签（推至屏幕边缘自动贴边收起）" : "乌木镇纸：按住拖动整张宣笺")
     }
 
     private var albumLeafPaper: some View {
         let wash = palette.cardStyle(for: currentColor)
         let isCompleted = note?.isCompleted == true
         let isPinned = note?.isPinned == true
+        let corner = palette.cardCornerRadius
 
         return ZStack(alignment: .topLeading) {
             wash.background
-            ShanshuiMountainBackdrop(
-                inkColor: palette.mountainInk,
-                density: preferences.mountainDensity == .plain ? .plain : .mist
-            )
-            .allowsHitTesting(false)
+
+            if palette.isKawaii {
+                KawaiiNotebookBackdrop(
+                    dotOpacity: preferences.mountainDensity == .plain ? 0.16 : 0.36,
+                    showCloudsAndPaw: preferences.mountainDensity != .plain
+                )
+                .allowsHitTesting(false)
+            } else if palette.isManga {
+                MangaHalftoneBackdrop(
+                    accentColor: wash.capsuleColor,
+                    showSpeedLines: preferences.mountainDensity != .plain
+                )
+                .allowsHitTesting(false)
+            } else {
+                ShanshuiMountainBackdrop(
+                    inkColor: palette.mountainInk,
+                    density: preferences.mountainDensity == .plain ? .plain : .mist
+                )
+                .allowsHitTesting(false)
+            }
 
             // Full-paper background drag surface (toolbar, margins, and footer all drag smoothly)
             WindowDragHandle(showHandCursor: false, onDragEnded: onDragEnded)
@@ -112,7 +163,8 @@ struct EditorView: View {
                 InkBrushTopBar(
                     startColor: wash.brushStart,
                     midColor: wash.brushMid,
-                    height: 4.5
+                    height: 4.5,
+                    palette: palette
                 )
 
                 // Editor Top Toolbar
@@ -127,12 +179,12 @@ struct EditorView: View {
                             .foregroundStyle(isPinned ? palette.sealRed : palette.inkDan)
                             .frame(width: 26, height: 26)
                             .background(
-                                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                RoundedRectangle(cornerRadius: palette.isKawaii ? 8 : 5, style: .continuous)
                                     .fill(isPinned ? palette.sealRedWash : Color.clear)
                             )
                     }
                     .buttonStyle(.plain)
-                    .help(isPinned ? "撤去镇纸置顶" : "镇纸置顶")
+                    .help(isPinned ? palette.copy.unpinAction : palette.copy.pinAction)
 
                     Spacer(minLength: 4)
 
@@ -140,20 +192,23 @@ struct EditorView: View {
                         store.toggleComplete(id: noteID)
                     } label: {
                         HStack(spacing: 4) {
-                            Image(systemName: isCompleted ? "checkmark.seal.fill" : "checkmark.seal")
+                            Image(systemName: isCompleted ? "checkmark.seal.fill" : (palette.isKawaii ? "pawprint.fill" : "checkmark.seal"))
                                 .font(.system(size: 11))
-                            Text(isCompleted ? "已毕" : "落印已毕")
+                            Text(isCompleted ? palette.copy.completedLabel : palette.copy.completeAction)
                                 .font(FuJianTypography.titleFont(11.2, mode: fontMode))
                         }
                         .foregroundStyle(isCompleted ? palette.sealRed : palette.inkNong)
-                        .padding(.horizontal, 9)
+                        .padding(.horizontal, 9.5)
                         .padding(.vertical, 4.5)
                         .background(
-                            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                .fill(isCompleted ? palette.sealRedWash : Color.clear)
+                            RoundedRectangle(cornerRadius: palette.isKawaii ? 10 : 5, style: .continuous)
+                                .fill(isCompleted ? palette.sealRedWash : (palette.isManga ? Color(hex: 0xFFE600, opacity: 0.45) : Color.clear))
                                 .overlay(
-                                    RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                        .strokeBorder(isCompleted ? palette.sealRed : palette.boardBorder, lineWidth: 0.85)
+                                    RoundedRectangle(cornerRadius: palette.isKawaii ? 10 : 5, style: .continuous)
+                                        .strokeBorder(
+                                            isCompleted ? palette.sealRed : palette.boardBorder,
+                                            lineWidth: palette.isManga ? 1.6 : 0.85
+                                        )
                                 )
                         )
                     }
@@ -166,21 +221,27 @@ struct EditorView: View {
                             .frame(width: 26, height: 26)
                     }
                     .buttonStyle(.plain)
-                    .help("删除此笺（可撤回）")
+                    .help("删除此便签（可撤回）")
 
                     Button(action: onClose) {
-                        Text("收卷")
+                        Text(palette.copy.closeShort)
                             .font(FuJianTypography.titleFont(11.5, mode: fontMode))
                             .foregroundStyle(palette.pillActiveText)
                             .padding(.horizontal, 11)
                             .padding(.vertical, 4.5)
                             .background(
-                                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                RoundedRectangle(cornerRadius: palette.isKawaii ? 10 : 5, style: .continuous)
                                     .fill(palette.pillActiveBg)
                             )
+                            .overlay {
+                                if palette.isManga {
+                                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                        .strokeBorder(Color(hex: 0x111111), lineWidth: 1.6)
+                                }
+                            }
                     }
                     .buttonStyle(.plain)
-                    .help("收起宣笺（Esc）")
+                    .help("收起（Esc）")
                 }
                 .padding(.horizontal, 18)
                 .padding(.top, 12)
@@ -208,10 +269,10 @@ struct EditorView: View {
 
                     if text.isEmpty {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text("首行题名，落笔生宣…")
+                            Text(palette.copy.editorPlaceholderTitle)
                                 .font(FuJianTypography.titleFont(preferences.noteFontSize.editorPointSize + 2, mode: fontMode))
                                 .foregroundStyle(palette.inkQing.opacity(0.75))
-                            Text("支持直接选择上方卷宗，亦可在文中书写 #卷名 归类")
+                            Text(palette.copy.editorPlaceholderHint)
                                 .font(FuJianTypography.bodyFont(11.5, mode: fontMode))
                                 .foregroundStyle(palette.inkQing.opacity(0.65))
                         }
@@ -222,14 +283,15 @@ struct EditorView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                // Bottom Mineral Ink Swatch Picker & Due Time
+                // Bottom Swatch Picker & Due Time
                 HStack(spacing: 7) {
-                    Text("设色")
+                    Text(palette.copy.colorPickerLabel)
                         .font(FuJianTypography.bodyFont(10.8, mode: fontMode))
                         .foregroundStyle(palette.inkDan)
 
                     ForEach(NoteColor.allCases, id: \.self) { colorOption in
                         let sw = palette.cardStyle(for: colorOption)
+                        let colorLabel = colorOption.displayName(for: preferences.visualStyle, animeMode: preferences.animeThemeMode)
                         Button {
                             store.setColor(id: noteID, color: colorOption)
                         } label: {
@@ -239,16 +301,18 @@ struct EditorView: View {
                                 .overlay(
                                     Circle()
                                         .strokeBorder(
-                                            currentColor == colorOption ? palette.sealRed : Color.clear,
-                                            lineWidth: 2
+                                            currentColor == colorOption
+                                                ? (palette.isManga ? Color(hex: 0x111111) : palette.sealRed)
+                                                : (palette.isManga ? Color(hex: 0x111111, opacity: 0.35) : Color.clear),
+                                            lineWidth: currentColor == colorOption ? 2.1 : 0.8
                                         )
                                 )
                         }
                         .buttonStyle(.plain)
-                        .help(colorOption.displayName)
+                        .help(colorLabel)
                     }
 
-                    Text(currentColor.displayName)
+                    Text(currentColor.displayName(for: preferences.visualStyle, animeMode: preferences.animeThemeMode))
                         .font(FuJianTypography.titleFont(10.5, mode: fontMode))
                         .foregroundStyle(palette.inkDan)
 
@@ -267,11 +331,12 @@ struct EditorView: View {
 
             if isCompleted {
                 XilingSealStamp(
-                    text: "已毕",
+                    text: palette.copy.completedLabel,
                     variant: .redCut,
                     fontSize: 13,
                     rotation: -7,
-                    sealColor: palette.sealRed
+                    sealColor: palette.sealRed,
+                    palette: palette
                 )
                 .padding(.trailing, 24)
                 .padding(.bottom, 52)
@@ -328,12 +393,35 @@ struct EditorView: View {
             }
         }
         .frame(width: Layout.paperSize.width, height: Layout.paperSize.height)
-        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .strokeBorder(wash.border, lineWidth: 1)
-        )
-        .shadow(color: palette.shadow.opacity(0.22), radius: 24, y: 12)
+        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+        .overlay {
+            if palette.isKawaii {
+                ZStack {
+                    RoundedRectangle(cornerRadius: corner, style: .continuous)
+                        .inset(by: 1.5)
+                        .strokeBorder(Color.white, lineWidth: 2.8)
+                    RoundedRectangle(cornerRadius: corner, style: .continuous)
+                        .strokeBorder(wash.border, lineWidth: 1.6)
+                }
+                .allowsHitTesting(false)
+            } else if palette.isManga {
+                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                    .strokeBorder(Color(hex: 0x111111), lineWidth: 2.5)
+                    .allowsHitTesting(false)
+            } else {
+                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                    .strokeBorder(wash.border, lineWidth: 1)
+                    .allowsHitTesting(false)
+            }
+        }
+        .background {
+            if palette.isManga {
+                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                    .fill(Color(hex: 0x111111))
+                    .offset(x: 6, y: 6)
+            }
+        }
+        .shadow(color: palette.isManga ? .clear : palette.shadow.opacity(0.22), radius: 24, y: 12)
     }
 
     private static func alignedToMinute(_ date: Date) -> Date {
@@ -367,7 +455,7 @@ struct EditorView: View {
                             .strokeBorder(groupWash.border, lineWidth: 0.8)
                     )
 
-                Text("\(currentGroup.name)卷")
+                Text("\(currentGroup.name)\(palette.copy.groupSuffix)")
                     .font(FuJianTypography.titleFont(11.6, mode: fontMode, weight: .semibold))
                     .foregroundStyle(palette.inkJiao)
 
@@ -423,7 +511,7 @@ struct EditorView: View {
                                         .strokeBorder(isSelected ? palette.sealRed : grpWash.border, lineWidth: 0.8)
                                 )
 
-                            Text("\(grp.name)卷")
+                            Text("\(grp.name)\(palette.copy.groupSuffix)")
                                 .font(FuJianTypography.titleFont(12.0, mode: fontMode, weight: isSelected ? .bold : .regular))
                                 .foregroundStyle(isSelected ? palette.inkJiao : palette.inkNong)
 
@@ -482,7 +570,7 @@ struct EditorView: View {
                             )
                     )
 
-                Text(dueAt.map { DateText.dueShort($0, isCompleted: note?.isCompleted == true) } ?? "提醒时辰")
+                Text(dueAt.map { DateText.dueShort($0, isCompleted: note?.isCompleted == true) } ?? palette.copy.dueButtonIdle)
                     .font(FuJianTypography.bodyFont(10.8, mode: fontMode, weight: active ? .medium : .regular))
             }
             .foregroundStyle(overdue ? palette.sealRed : (active ? palette.inkJiao : palette.inkDan))

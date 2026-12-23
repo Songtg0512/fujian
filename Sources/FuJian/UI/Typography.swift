@@ -20,7 +20,10 @@ enum FuJianTypography {
     private static let pingFangSemibold = "PingFangSC-Semibold"
     private static let pingFangRegular = "PingFangSC-Regular"
 
-    static func sealFont(_ size: CGFloat) -> Font {
+    static func sealFont(_ size: CGFloat, style: VisualStyle = .shanshui) -> Font {
+        if style == .anime {
+            return .system(size: size, weight: .heavy, design: .rounded)
+        }
         if NSFont(name: songName, size: size) != nil {
             return .custom(songName, size: size).weight(.bold)
         }
@@ -41,6 +44,8 @@ enum FuJianTypography {
                 return .custom(kaiName, size: size).weight(weight)
             }
             return .system(size: size, weight: weight, design: .serif)
+        case .roundedCartoon:
+            return .system(size: size, weight: weight == .regular ? .semibold : weight, design: .rounded)
         }
     }
 
@@ -58,11 +63,22 @@ enum FuJianTypography {
                 return .custom(kaiName, size: size).weight(weight)
             }
             return .system(size: size, weight: weight, design: .serif)
+        case .roundedCartoon:
+            return .system(size: size, weight: weight, design: .rounded)
         }
     }
 
     static func monoFont(_ size: CGFloat, weight: Font.Weight = .medium) -> Font {
         .system(size: size, weight: weight, design: .monospaced)
+    }
+
+    private static func nsRoundedFont(_ size: CGFloat, weight: NSFont.Weight) -> NSFont {
+        let sys = NSFont.systemFont(ofSize: size, weight: weight)
+        if let desc = sys.fontDescriptor.withDesign(.rounded),
+           let rounded = NSFont(descriptor: desc, size: size) {
+            return rounded
+        }
+        return NSFont(name: "Hiragino Maru Gothic ProN W4", size: size) ?? sys
     }
 
     static func nsTitleFont(_ size: CGFloat, mode: TypographyMode) -> NSFont {
@@ -79,6 +95,8 @@ enum FuJianTypography {
                 return NSFontManager.shared.convert(base, toHaveTrait: .boldFontMask)
             }
             return NSFont.systemFont(ofSize: size, weight: .semibold)
+        case .roundedCartoon:
+            return nsRoundedFont(size, weight: .bold)
         }
     }
 
@@ -90,6 +108,8 @@ enum FuJianTypography {
             return NSFont(name: songName, size: size) ?? NSFont.systemFont(ofSize: size, weight: .regular)
         case .kaiTi:
             return NSFont(name: kaiName, size: size) ?? NSFont.systemFont(ofSize: size, weight: .regular)
+        case .roundedCartoon:
+            return nsRoundedFont(size, weight: .regular)
         }
     }
 
