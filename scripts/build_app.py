@@ -49,28 +49,47 @@ def populate_bundle(app, binaries, resources, commit, dirty):
 
 
 def build(config, destination, identity="-", universal=False):
-    arguments = ["swift", "build", "-c", config]
-    if universal:
-        arguments += ["--arch", "arm64", "--arch", "x86_64"]
-    run(arguments)
-    binaries = Path(capture(arguments + ["--show-bin-path"]))
+    executables = ["FuJian", "fujian-cli"]
     try:
         commit = capture(["git", "rev-parse", "HEAD"])
     except subprocess.CalledProcessError:
         commit = "initial"
     dirty = bool(capture(["git", "status", "--porcelain"]))
     destination.parent.mkdir(parents=True, exist_ok=True)
+
     with tempfile.TemporaryDirectory(prefix=".fujian-build-", dir=destination.parent) as temporary:
-        app = Path(temporary) / "浮笺.app"
+        temp_path = Path(temporary)
+        if universal:
+            triples = ["arm64-apple-macosx14.0", "x86_64-apple-macosx14.0"]
+            slice_dirs = []
+            for triple in triples:
+                cmd = ["swift", "build", "-c", config, "--triple", triple]
+                run(cmd)
+                slice_dirs.append(Path(capture(cmd + ["--show-bin-path"])))
+            binaries = temp_path / "universal-bin"
+            binaries.mkdir(parents=True, exist_ok=True)
+            for exe in executables:
+                run([
+                    "lipo", "-create",
+                    slice_dirs[0] / exe,
+                    slice_dirs[1] / exe,
+                    "-output", binaries / exe,
+                ])
+        else:
+            arguments = ["swift", "build", "-c", config]
+            run(arguments)
+            binaries = Path(capture(arguments + ["--show-bin-path"]))
+
+        app = temp_path / "浮笺.app"
         populate_bundle(app, binaries, ROOT / "Resources", commit, dirty)
         if universal:
-            for executable in ["FuJian", "fujian-cli"]:
+            for executable in executables:
                 verify_universal(app / "Contents/MacOS" / executable)
         signing = signing_arguments(identity)
         run(["codesign", "--force", *signing, app / "Contents/MacOS/fujian-cli"])
         run(["codesign", "--force", *signing, app])
         run(["codesign", "--verify", "--deep", "--strict", app])
-        previous = Path(temporary) / "previous.app"
+        previous = temp_path / "previous.app"
         if destination.exists():
             destination.rename(previous)
         try:

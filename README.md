@@ -257,7 +257,7 @@ fujian/
 
 ### 方式一：直接下载安装包（推荐）
 
-前往 [**GitHub Releases**](https://github.com/Songtg0512/fujian/releases/latest) 下载最新版本的 **`FuJian-v1.1.0-macOS-arm64.dmg`**（或 `.zip` 压缩包）：
+前往 [**GitHub Releases**](https://github.com/Songtg0512/fujian/releases/latest) 下载最新通用版 **`FuJian-v1.1.1-macOS-universal.dmg`**（Universal 双架构通用包，同时原生支持 Apple Silicon M 系芯片与 Intel 芯片 Mac）：
 
 1. 双击打开 `.dmg` 镜像，将 **「浮笺.app」** 拖入右侧 **`Applications`** 文件夹；
 2. 由于应用采用开源本地签名（未经 Apple 商业公证），首次打开若提示「无法验证开发者」，在终端执行一次解除隔离属性即可正常启动：

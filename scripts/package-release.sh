@@ -2,17 +2,19 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-VERSION="${1:-v1.0.0}"
-ARCH="$(uname -m)"
+VERSION="${1:-v1.1.1}"
+ARCH="universal"
 
 cd "$ROOT"
-./scripts/build-app.sh release
+./scripts/build-app.sh release --universal
 
 APP_PATH="$ROOT/dist/浮笺.app"
 if [[ ! -d "$APP_PATH" ]]; then
   echo "Error: $APP_PATH not found" >&2
   exit 1
 fi
+
+lipo -info "$APP_PATH/Contents/MacOS/FuJian" "$APP_PATH/Contents/MacOS/fujian-cli"
 
 DMG_NAME="FuJian-${VERSION}-macOS-${ARCH}.dmg"
 ZIP_NAME="FuJian-${VERSION}-macOS-${ARCH}.zip"

@@ -6,8 +6,8 @@ cd "$ROOT"
 
 OWNER="Songtg0512"
 REPO="fujian"
-TAG="${1:-v1.0.0}"
-ARCH="$(uname -m)"
+TAG="${1:-v1.1.1}"
+ARCH="universal"
 
 DMG_FILE="$ROOT/dist/FuJian-${TAG}-macOS-${ARCH}.dmg"
 ZIP_FILE="$ROOT/dist/FuJian-${TAG}-macOS-${ARCH}.zip"
@@ -53,12 +53,12 @@ body = f"""## 浮笺 · FuJian {tag}
 
 ### 核心亮点
 - **六式屏缘微签**：`枯笔墨锋`（默认 18pt 飞白竖墨线）、`疏枝点梅`、`古画骑缝`、`水晕墨章`、`野渡扁舟`、`分类卷章`；
-- **五式单笺悬停抽展**：`烟岚云笺`、`立轴花笺`、`远山叠嶂`、`一叶浮竹`、`云破满月`（光标触一展一，8pt 净距零遮挡，原位一键落印「完」）；
+- **五式单笺悬停抽展**：`烟岚云笺`、`立轴花笺`、`远山叠嶂`、`一叶浮竹`、`云破满月`（光标触一展一，8pt 净距零遮挡，原位直接点击「`✓ 已毕`」一键完结并支持撤回）；
 - **宣纸编辑笺 & 宋刻司晨择时笺**：支持全纸面留白自由拖拽与推缘吸附换边，内置宋刻七列月历、更漏时分步进与十二时辰读数；
 - **五式司晨响笺主动提醒**：1 秒级准点巡检 + 无焦点打扰提醒笺 + 清磬提示音 + 系统通知双通道（`溪山司晨 / 日晷圭影 / 朱丝尺牍 / 破晓云山 / 素简横卷`）；
 - **居中山水笺匣总览 & 本地优先 CLI**：预置 `案头 / 待办 / 灵感 / 拾遗` 四卷，支持拖拽归卷、一键落印「已毕」及 `fujian-cli` JSON 自动化。
 
-### 下载与安装（macOS 14.0+ · {arch}）
+### 下载与安装（macOS 14.0+ · Universal 通用版：原生支持 Apple Silicon M 系芯片 + Intel 芯片）
 1. 下载 **`FuJian-{tag}-macOS-{arch}.dmg`**，双击打开并将 **「浮笺.app」** 拖入 `Applications`；
 2. 首次启动前若遇 macOS 未公证拦截，在终端执行一次解除隔离属性即可：
    ```bash
@@ -75,7 +75,7 @@ body = f"""## 浮笺 · FuJian {tag}
 payload = {
     "tag_name": tag,
     "target_commitish": "main",
-    "name": f"浮笺 FuJian {tag} — 宣纸水墨山水风 macOS 贴边便笺",
+    "name": f"浮笺 FuJian {tag} — Universal 通用版（支持 Apple Silicon + Intel Mac）",
     "body": body,
     "draft": False,
     "prerelease": False,
