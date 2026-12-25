@@ -188,62 +188,45 @@ struct FloatingBambooLeafShape: Shape {
     }
 }
 
-/// Upright hand-carved Xiling square Cinnabar seal button (`完` hollow red-cut -> `毕` solid white-cut).
+/// Action button on hover peek cards (`☐ 完结` neutral action -> `✓ 已毕` Cinnabar completed).
+/// Never displays `✓ 已毕` on an uncompleted note so users never mistake it for a completed status badge (需求 2).
 struct CarvedCompleteSealButton: View {
     let isCompleted: Bool
-    let sealRed: Color
+    let palette: ShanshuiPalette
+    let fontMode: TypographyMode
     let action: () -> Void
 
     @State private var isHovered = false
 
     var body: some View {
-        let filled = isCompleted || isHovered
-        let fgColor = filled ? Color(hex: 0xFAF8F2) : sealRed
+        let fgColor: Color = isCompleted
+            ? Color(hex: 0xFAF8F2)
+            : (isHovered ? palette.sealRed : palette.inkNong)
+        let bgFill: Color = isCompleted
+            ? palette.sealRed
+            : (isHovered ? palette.sealRedWash : palette.inkWash.opacity(0.65))
+        let strokeColor: Color = isCompleted
+            ? palette.sealRed
+            : (isHovered ? palette.sealRed.opacity(0.78) : palette.boardBorder)
 
-        ZStack {
-            if filled {
-                RoundedRectangle(cornerRadius: 4.5, style: .continuous)
-                    .fill(sealRed)
-                RoundedRectangle(cornerRadius: 3.2, style: .continuous)
-                    .strokeBorder(Color(hex: 0xFAF8F2, opacity: 0.55), lineWidth: 0.7)
-                    .padding(1.8)
-            } else {
-                RoundedRectangle(cornerRadius: 4.5, style: .continuous)
-                    .fill(sealRed.opacity(0.09))
-
-                // Hand-carved broken-frame Cinnabar seal border
-                Canvas { context, size in
-                    let w = size.width
-                    let h = size.height
-                    var seg1 = Path()
-                    seg1.move(to: CGPoint(x: w - 8.5, y: 1.2))
-                    seg1.addLine(to: CGPoint(x: 4.2, y: 1.2))
-                    seg1.addQuadCurve(to: CGPoint(x: 1.2, y: 4.2), control: CGPoint(x: 1.2, y: 1.2))
-                    seg1.addLine(to: CGPoint(x: 1.2, y: h - 4.2))
-                    seg1.addQuadCurve(to: CGPoint(x: 4.2, y: h - 1.2), control: CGPoint(x: 1.2, y: h - 1.2))
-                    seg1.addLine(to: CGPoint(x: w * 0.45, y: h - 1.2))
-                    context.stroke(seg1, with: .color(sealRed.opacity(0.86)), style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
-
-                    var seg2 = Path()
-                    seg2.move(to: CGPoint(x: w - 4.2, y: 1.2))
-                    seg2.addQuadCurve(to: CGPoint(x: w - 1.2, y: 4.2), control: CGPoint(x: w - 1.2, y: 1.2))
-                    seg2.addLine(to: CGPoint(x: w - 1.2, y: h - 4.2))
-                    seg2.addQuadCurve(to: CGPoint(x: w - 4.2, y: h - 1.2), control: CGPoint(x: w - 1.2, y: h - 1.2))
-                    seg2.addLine(to: CGPoint(x: w * 0.56, y: h - 1.2))
-                    context.stroke(seg2, with: .color(sealRed.opacity(0.86)), style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
-                }
-            }
-
-            HStack(spacing: 3) {
-                Image(systemName: isCompleted ? "checkmark.seal.fill" : "checkmark")
-                    .font(.system(size: 9.5, weight: .bold))
-                Text("已毕")
-                    .font(FuJianTypography.sealFont(11.0))
-            }
-            .foregroundStyle(fgColor)
+        HStack(spacing: 3.5) {
+            Image(systemName: isCompleted ? "checkmark.square.fill" : (isHovered ? "checkmark.square" : "square"))
+                .font(.system(size: 10.2, weight: .medium))
+            Text(isCompleted ? "已毕" : "完结")
+                .font(FuJianTypography.titleFont(10.6, mode: fontMode, weight: .semibold))
         }
-        .frame(width: 52, height: 23)
-        .scaleEffect(isHovered ? 1.04 : 1.0)
+        .foregroundStyle(fgColor)
+        .padding(.horizontal, 7.5)
+        .padding(.vertical, 3.5)
+        .background(
+            RoundedRectangle(cornerRadius: 4.5, style: .continuous)
+                .fill(bgFill)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 4.5, style: .continuous)
+                .strokeBorder(strokeColor, lineWidth: isHovered || isCompleted ? 1.0 : 0.8)
+        )
+        .scaleEffect(isHovered ? 1.03 : 1.0)
         .animation(Theme.quickSpring, value: isHovered)
         .animation(Theme.quickSpring, value: isCompleted)
         .overlay {
@@ -255,7 +238,7 @@ struct CarvedCompleteSealButton: View {
                 onTrigger: action
             )
         }
-        .help(isCompleted ? "已落印「已毕」（点击撤回为在办）" : "点击直接将此笺设为「已毕」")
+        .help(isCompleted ? "已落印「已毕」（点击撤回为待办）" : "点击将此笺标记为「已毕」")
     }
 }
 
@@ -292,23 +275,23 @@ private struct AnimeCompleteStickerButton: View {
     private var kawaiiButton: some View {
         let filled = isCompleted || isHovered
         return HStack(spacing: 3.5) {
-            Image(systemName: isCompleted ? "checkmark.circle.fill" : "pawprint.fill")
-                .font(.system(size: 10, weight: .bold))
-            Text(isCompleted ? "已搞定" : "搞定!")
-                .font(.system(size: 11.2, weight: .heavy, design: .rounded))
+            Image(systemName: isCompleted ? "checkmark.circle.fill" : (isHovered ? "checkmark.circle" : "square"))
+                .font(.system(size: 10.2, weight: .bold))
+            Text(isCompleted ? "已搞定" : "搞定")
+                .font(.system(size: 11.0, weight: .heavy, design: .rounded))
         }
-        .foregroundStyle(filled ? Color.white : palette.sealRed)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 4.5)
+        .foregroundStyle(filled ? Color.white : palette.inkNong)
+        .padding(.horizontal, 9.5)
+        .padding(.vertical, 4)
         .background(
             Capsule()
-                .fill(filled ? palette.sealRed : Color(hex: 0xFFF0F4))
+                .fill(filled ? palette.sealRed : Color.white.opacity(0.88))
         )
         .overlay(
             Capsule()
-                .strokeBorder(filled ? Color.white : palette.sealRed, lineWidth: 1.5)
+                .strokeBorder(filled ? Color.white : palette.boardBorder, lineWidth: 1.4)
         )
-        .shadow(color: palette.sealRed.opacity(0.22), radius: 3, y: 1.5)
+        .shadow(color: palette.shadow.opacity(0.14), radius: 2.5, y: 1)
     }
 
     private var mangaButton: some View {
@@ -316,25 +299,28 @@ private struct AnimeCompleteStickerButton: View {
         let bg = isCompleted ? palette.sealRed : (isHovered ? Color(hex: 0xFF3355) : Color(hex: 0xFFE600))
         let fg: Color = (isCompleted || isHovered) ? .white : black
 
-        return Text(isCompleted ? "★ K.O.!" : "★ 搞定!")
-            .font(.system(size: 11.0, weight: .black, design: .rounded))
-            .foregroundStyle(fg)
-            .padding(.horizontal, 9.5)
-            .padding(.vertical, 4)
-            .background(
-                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                    .fill(bg)
-                    .background(
-                        RoundedRectangle(cornerRadius: 4, style: .continuous)
-                            .fill(black)
-                            .offset(x: 2.4, y: 2.4)
-                    )
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                    .strokeBorder(black, lineWidth: 1.9)
-            )
-            .rotationEffect(.degrees(-2))
+        return HStack(spacing: 3) {
+            Image(systemName: isCompleted ? "checkmark.square.fill" : "square")
+                .font(.system(size: 10.0, weight: .black))
+            Text(isCompleted ? "K.O.!" : "完结")
+                .font(.system(size: 10.8, weight: .black, design: .rounded))
+        }
+        .foregroundStyle(fg)
+        .padding(.horizontal, 8.5)
+        .padding(.vertical, 3.5)
+        .background(
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .fill(bg)
+                .background(
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .fill(black)
+                        .offset(x: 2.2, y: 2.2)
+                )
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .strokeBorder(black, lineWidth: 1.8)
+        )
     }
 }
 
@@ -668,17 +654,49 @@ struct SingleNotePeekView: View {
 
                 if note.isPinned {
                     Text(palette.copy.pinBadge)
-                        .font(.system(size: 10, weight: .bold, design: .rounded))
-                        .foregroundStyle(palette.sealRed)
+                        .font(.system(size: 10.6, weight: .bold, design: .rounded))
+                        .foregroundStyle(isMangaStyle ? Color(hex: 0x111111) : palette.sealRed)
+                        .padding(.horizontal, 6.5)
+                        .padding(.vertical, 2)
+                        .background(
+                            RoundedRectangle(cornerRadius: isMangaStyle ? 3 : 8, style: .continuous)
+                                .fill(isMangaStyle ? Color(hex: 0xFFE600) : palette.sealRedWash)
+                        )
+                        .overlay {
+                            if isMangaStyle {
+                                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                    .strokeBorder(Color(hex: 0x111111), lineWidth: 1.3)
+                            }
+                        }
                 }
 
                 if let dueAt = note.dueAt {
-                    Text(DateText.dueShort(dueAt, isCompleted: note.isCompleted))
-                        .font(.system(size: 10.5, weight: note.isOverdue ? .heavy : .medium, design: .rounded))
-                        .foregroundStyle(note.isOverdue ? palette.sealRed : palette.inkDan)
+                    if note.isOverdue {
+                        if isMangaStyle {
+                            Text("! 已逾时")
+                                .font(.system(size: 10.6, weight: .black, design: .rounded))
+                                .foregroundStyle(Color.white)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2)
+                                .background(Color(hex: 0xFF2E54))
+                                .overlay(Rectangle().strokeBorder(Color(hex: 0x111111), lineWidth: 1.5))
+                        } else {
+                            Text("⏰ 已逾时")
+                                .font(.system(size: 10.6, weight: .heavy, design: .rounded))
+                                .foregroundStyle(palette.sealRed)
+                                .padding(.horizontal, 7.5)
+                                .padding(.vertical, 2.5)
+                                .background(Capsule().fill(palette.sealRedWash))
+                                .overlay(Capsule().strokeBorder(palette.sealRed.opacity(0.6), lineWidth: 1.1))
+                        }
+                    } else {
+                        Text(DateText.dueShort(dueAt, isCompleted: note.isCompleted))
+                            .font(.system(size: 10.6, weight: .semibold, design: .rounded))
+                            .foregroundStyle(palette.inkDan)
+                    }
                 } else {
                     Text(DateText.relative(note.updatedAt))
-                        .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                        .font(.system(size: 10.6, weight: .medium, design: .rounded))
                         .foregroundStyle(palette.inkDan)
                 }
 
@@ -828,7 +846,8 @@ struct SingleNotePeekView: View {
 
                     CarvedCompleteSealButton(
                         isCompleted: note.isCompleted,
-                        sealRed: palette.sealRed,
+                        palette: palette,
+                        fontMode: fontMode,
                         action: onToggleComplete
                     )
                     .padding(.top, 4)
@@ -943,7 +962,8 @@ struct SingleNotePeekView: View {
                         Spacer()
                         CarvedCompleteSealButton(
                             isCompleted: note.isCompleted,
-                            sealRed: palette.sealRed,
+                            palette: palette,
+                            fontMode: fontMode,
                             action: onToggleComplete
                         )
                     }
@@ -1085,7 +1105,8 @@ struct SingleNotePeekView: View {
 
                     CarvedCompleteSealButton(
                         isCompleted: note.isCompleted,
-                        sealRed: palette.sealRed,
+                        palette: palette,
+                        fontMode: fontMode,
                         action: onToggleComplete
                     )
                     .padding(.top, 2)
@@ -1203,7 +1224,8 @@ struct SingleNotePeekView: View {
 
                     CarvedCompleteSealButton(
                         isCompleted: note.isCompleted,
-                        sealRed: palette.sealRed,
+                        palette: palette,
+                        fontMode: fontMode,
                         action: onToggleComplete
                     )
                     .padding(.top, 4)
@@ -1334,7 +1356,8 @@ struct SingleNotePeekView: View {
                     Spacer()
                     CarvedCompleteSealButton(
                         isCompleted: note.isCompleted,
-                        sealRed: palette.sealRed,
+                        palette: palette,
+                        fontMode: fontMode,
                         action: onToggleComplete
                     )
                 }
@@ -1365,21 +1388,49 @@ struct SingleNotePeekView: View {
     // MARK: - Shared Typography Helpers
 
     private var rubricOnly: some View {
-        HStack(spacing: 4.5) {
+        HStack(spacing: 5) {
             Text("\(group.sealCharacter) · \(group.name)")
                 .font(FuJianTypography.titleFont(10.8, mode: fontMode, weight: .semibold))
                 .foregroundStyle(pigment)
 
             if note.isPinned {
-                Text("· 镇纸")
-                    .font(FuJianTypography.titleFont(10.2, mode: fontMode))
+                Text("镇纸")
+                    .font(FuJianTypography.titleFont(10.4, mode: fontMode, weight: .medium))
+                    .foregroundStyle(palette.inkNong)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1.5)
+                    .background(
+                        RoundedRectangle(cornerRadius: 3, style: .continuous)
+                            .fill(palette.inkWash)
+                    )
+            }
+
+            if note.hasImages {
+                Image(systemName: "photo")
+                    .font(.system(size: 9.5, weight: .semibold))
                     .foregroundStyle(palette.inkDan)
             }
 
             if let dueAt = note.dueAt {
-                Text("· \(DateText.dueShort(dueAt, isCompleted: note.isCompleted))")
-                    .font(FuJianTypography.bodyFont(10.0, mode: fontMode, weight: note.isOverdue ? .semibold : .regular))
-                    .foregroundStyle(note.isOverdue ? palette.sealRed : palette.inkDan)
+                if note.isOverdue {
+                    Text("已逾时")
+                        .font(FuJianTypography.titleFont(10.6, mode: fontMode, weight: .semibold))
+                        .foregroundStyle(palette.sealRed)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1.5)
+                        .background(
+                            RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                                .fill(palette.sealRedWash)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                                .strokeBorder(palette.sealRed.opacity(0.6), lineWidth: 0.85)
+                        )
+                } else {
+                    Text("· \(DateText.dueShort(dueAt, isCompleted: note.isCompleted))")
+                        .font(FuJianTypography.titleFont(10.6, mode: fontMode, weight: .medium))
+                        .foregroundStyle(palette.inkDan)
+                }
             }
         }
     }
@@ -1389,7 +1440,7 @@ struct SingleNotePeekView: View {
             rubricOnly
             if note.dueAt == nil {
                 Text("· \(DateText.relative(note.updatedAt))")
-                    .font(FuJianTypography.titleFont(10.0, mode: fontMode))
+                    .font(FuJianTypography.titleFont(10.6, mode: fontMode))
                     .foregroundStyle(palette.inkQing)
             }
         }

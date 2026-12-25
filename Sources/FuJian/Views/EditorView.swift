@@ -1,5 +1,7 @@
+import AppKit
 import FuJianCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct EditorView: View {
     @ObservedObject var store: NoteStore
@@ -13,6 +15,8 @@ struct EditorView: View {
 
     @State private var text: String
     @State private var dueDraft: Date
+    @State private var isPreviewMode = false
+    @State private var didCopyFeedback = false
 
     init(
         store: NoteStore,
@@ -32,7 +36,7 @@ struct EditorView: View {
         self.onClose = onClose
         self.onDelete = onDelete
         self.onDragEnded = onDragEnded
-        _text = State(initialValue: NoteText.plainText(from: note.content))
+        _text = State(initialValue: note.content)
         _dueDraft = State(initialValue: note.dueAt ?? Date().addingTimeInterval(3600))
     }
 
@@ -44,6 +48,9 @@ struct EditorView: View {
     private var currentColor: NoteColor { note?.color ?? .yuanshan }
     private var currentGroup: TagGroup {
         note.map { store.resolvedGroup(for: $0) } ?? store.inboxGroup
+    }
+    private var imageRefs: [NoteImageRef] {
+        NoteText.imageReferences(in: text)
     }
 
     var body: some View {
@@ -132,6 +139,8 @@ struct EditorView: View {
         let isCompleted = note?.isCompleted == true
         let isPinned = note?.isPinned == true
         let corner = palette.cardCornerRadius
+        let btnCorner: CGFloat = palette.isKawaii ? 9 : 5.5
+        let btnHeight: CGFloat = 26
 
         return ZStack(alignment: .topLeading) {
             wash.background
@@ -156,134 +165,261 @@ struct EditorView: View {
                 .allowsHitTesting(false)
             }
 
-            // Full-paper background drag surface (toolbar, margins, and footer all drag smoothly)
-            WindowDragHandle(showHandCursor: false, onDragEnded: onDragEnded)
-
             VStack(alignment: .leading, spacing: 0) {
-                InkBrushTopBar(
-                    startColor: wash.brushStart,
-                    midColor: wash.brushMid,
-                    height: 4.5,
-                    palette: palette
-                )
-
-                // Editor Top Toolbar
-                HStack(spacing: 8) {
-                    groupSelectorButton
-
-                    Button {
-                        store.togglePin(id: noteID)
-                    } label: {
-                        Image(systemName: isPinned ? "pin.fill" : "pin")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(isPinned ? palette.sealRed : palette.inkDan)
-                            .frame(width: 26, height: 26)
-                            .background(
-                                RoundedRectangle(cornerRadius: palette.isKawaii ? 8 : 5, style: .continuous)
-                                    .fill(isPinned ? palette.sealRedWash : Color.clear)
-                            )
-                    }
-                    .buttonStyle(.plain)
-                    .help(isPinned ? palette.copy.unpinAction : palette.copy.pinAction)
-
-                    Spacer(minLength: 4)
-
-                    Button {
-                        store.toggleComplete(id: noteID)
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: isCompleted ? "checkmark.seal.fill" : (palette.isKawaii ? "pawprint.fill" : "checkmark.seal"))
-                                .font(.system(size: 11))
-                            Text(isCompleted ? palette.copy.completedLabel : palette.copy.completeAction)
-                                .font(FuJianTypography.titleFont(11.2, mode: fontMode))
-                        }
-                        .foregroundStyle(isCompleted ? palette.sealRed : palette.inkNong)
-                        .padding(.horizontal, 9.5)
-                        .padding(.vertical, 4.5)
-                        .background(
-                            RoundedRectangle(cornerRadius: palette.isKawaii ? 10 : 5, style: .continuous)
-                                .fill(isCompleted ? palette.sealRedWash : (palette.isManga ? Color(hex: 0xFFE600, opacity: 0.45) : Color.clear))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: palette.isKawaii ? 10 : 5, style: .continuous)
-                                        .strokeBorder(
-                                            isCompleted ? palette.sealRed : palette.boardBorder,
-                                            lineWidth: palette.isManga ? 1.6 : 0.85
-                                        )
-                                )
-                        )
-                    }
-                    .buttonStyle(.plain)
-
-                    Button(action: onDelete) {
-                        Image(systemName: "trash")
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(palette.inkDan)
-                            .frame(width: 26, height: 26)
-                    }
-                    .buttonStyle(.plain)
-                    .help("删除此便签（可撤回）")
-
-                    Button(action: onClose) {
-                        Text(palette.copy.closeShort)
-                            .font(FuJianTypography.titleFont(11.5, mode: fontMode))
-                            .foregroundStyle(palette.pillActiveText)
-                            .padding(.horizontal, 11)
-                            .padding(.vertical, 4.5)
-                            .background(
-                                RoundedRectangle(cornerRadius: palette.isKawaii ? 10 : 5, style: .continuous)
-                                    .fill(palette.pillActiveBg)
-                            )
-                            .overlay {
-                                if palette.isManga {
-                                    RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                        .strokeBorder(Color(hex: 0x111111), lineWidth: 1.6)
-                                }
-                            }
-                    }
-                    .buttonStyle(.plain)
-                    .help("收起（Esc）")
-                }
-                .padding(.horizontal, 18)
-                .padding(.top, 12)
-                .padding(.bottom, 10)
-
-                Divider()
-                    .overlay(palette.wusilanLine)
-                    .padding(.horizontal, 18)
-
-                // Writing Surface
-                ZStack(alignment: .topLeading) {
-                    PaperTextEditor(
-                        text: $text,
-                        fontSize: preferences.noteFontSize.editorPointSize,
-                        fontMode: fontMode,
-                        titleColor: palette.nsInkJiao,
-                        bodyColor: palette.nsInkNong,
-                        tagColor: palette.nsInkDan,
-                        insertionColor: palette.nsSealRed,
-                        autoFocus: true,
-                        onWindowDragEnded: onDragEnded
+                // Header Chrome (Top Brush Bar + Action Toolbar + 1-Click Inline Group Tag Bar)
+                VStack(alignment: .leading, spacing: 0) {
+                    InkBrushTopBar(
+                        startColor: wash.brushStart,
+                        midColor: wash.brushMid,
+                        height: 4.5,
+                        palette: palette
                     )
-                    .padding(.horizontal, 22)
-                    .padding(.vertical, 12)
 
-                    if text.isEmpty {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(palette.copy.editorPlaceholderTitle)
-                                .font(FuJianTypography.titleFont(preferences.noteFontSize.editorPointSize + 2, mode: fontMode))
-                                .foregroundStyle(palette.inkQing.opacity(0.75))
-                            Text(palette.copy.editorPlaceholderHint)
-                                .font(FuJianTypography.bodyFont(11.5, mode: fontMode))
-                                .foregroundStyle(palette.inkQing.opacity(0.65))
+                    // 1. Top Action Toolbar (Unified Button Height)
+                    HStack(spacing: 6) {
+                        Button {
+                            store.togglePin(id: noteID)
+                        } label: {
+                            HStack(spacing: 3.5) {
+                                Image(systemName: isPinned ? "pin.fill" : "pin")
+                                    .font(.system(size: 10.5, weight: .semibold))
+                                Text(palette.copy.pinBadge)
+                                    .font(FuJianTypography.titleFont(11.0, mode: fontMode))
+                            }
+                            .foregroundStyle(isPinned ? palette.sealRed : palette.inkDan)
+                            .padding(.horizontal, 8)
+                            .frame(height: btnHeight)
+                            .background(
+                                RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
+                                    .fill(isPinned ? palette.sealRedWash : palette.inkWash.opacity(0.65))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
+                                    .strokeBorder(
+                                        isPinned ? palette.sealRed.opacity(0.65) : palette.boardBorder,
+                                        lineWidth: palette.isManga ? 1.4 : 0.8
+                                    )
+                            )
                         }
-                        .padding(.leading, 23)
-                        .padding(.top, 16)
-                        .allowsHitTesting(false)
+                        .buttonStyle(.plain)
+                        .pointingHandCursor()
+                        .help(isPinned ? palette.copy.unpinAction : palette.copy.pinAction)
+
+                        Button {
+                            withAnimation(Theme.quickSpring) {
+                                isPreviewMode.toggle()
+                            }
+                        } label: {
+                            HStack(spacing: 3.5) {
+                                Image(systemName: isPreviewMode ? "pencil" : "eye")
+                                    .font(.system(size: 10.5, weight: .semibold))
+                                Text(isPreviewMode ? "编辑" : "预览")
+                                    .font(FuJianTypography.titleFont(11.0, mode: fontMode))
+                            }
+                            .foregroundStyle(isPreviewMode ? palette.sealRed : palette.inkNong)
+                            .padding(.horizontal, 8.5)
+                            .frame(height: btnHeight)
+                            .background(
+                                RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
+                                    .fill(isPreviewMode ? palette.sealRedWash : palette.inkWash.opacity(0.65))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
+                                    .strokeBorder(
+                                        isPreviewMode ? palette.sealRed.opacity(0.75) : palette.boardBorder,
+                                        lineWidth: palette.isManga ? 1.4 : 0.8
+                                    )
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .pointingHandCursor()
+                        .help(isPreviewMode ? "切回编辑模式" : "渲染 Markdown 排版与插图预览")
+
+                        Button(action: pickAndInsertImages) {
+                            HStack(spacing: 3.5) {
+                                Image(systemName: "photo.badge.plus")
+                                    .font(.system(size: 10.5, weight: .medium))
+                                Text("插图")
+                                    .font(FuJianTypography.titleFont(11.0, mode: fontMode))
+                            }
+                            .foregroundStyle(palette.inkNong)
+                            .padding(.horizontal, 8)
+                            .frame(height: btnHeight)
+                            .background(
+                                RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
+                                    .fill(palette.inkWash.opacity(0.65))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
+                                    .strokeBorder(palette.boardBorder, lineWidth: palette.isManga ? 1.4 : 0.8)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .pointingHandCursor()
+                        .help("插入本地图片（亦可在编辑区直接 ⌘V 粘贴截图）")
+
+                        Spacer(minLength: 4)
+
+                        // One-Click Copy Button (需求 3)
+                        Button(action: copyNoteContent) {
+                            HStack(spacing: 3.5) {
+                                Image(systemName: didCopyFeedback ? "checkmark" : "doc.on.doc")
+                                    .font(.system(size: 10.2, weight: .semibold))
+                                Text(didCopyFeedback ? "已复制" : "复制")
+                                    .font(FuJianTypography.titleFont(11.0, mode: fontMode))
+                            }
+                            .foregroundStyle(didCopyFeedback ? palette.sealRed : palette.inkNong)
+                            .padding(.horizontal, 8.5)
+                            .frame(height: btnHeight)
+                            .background(
+                                RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
+                                    .fill(didCopyFeedback ? palette.sealRedWash : palette.inkWash.opacity(0.65))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
+                                    .strokeBorder(
+                                        didCopyFeedback ? palette.sealRed.opacity(0.75) : palette.boardBorder,
+                                        lineWidth: palette.isManga ? 1.4 : 0.8
+                                    )
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .pointingHandCursor()
+                        .help("一键复制此便签内容")
+
+                        Button {
+                            store.toggleComplete(id: noteID)
+                        } label: {
+                            HStack(spacing: 3.5) {
+                                Image(systemName: isCompleted ? "checkmark.seal.fill" : (palette.isKawaii ? "pawprint.fill" : "checkmark.seal"))
+                                    .font(.system(size: 10.5))
+                                Text(isCompleted ? palette.copy.completedLabel : palette.copy.completeAction)
+                                    .font(FuJianTypography.titleFont(11.0, mode: fontMode))
+                            }
+                            .foregroundStyle(isCompleted ? palette.sealRed : palette.inkNong)
+                            .padding(.horizontal, 9)
+                            .frame(height: btnHeight)
+                            .background(
+                                RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
+                                    .fill(isCompleted ? palette.sealRedWash : (palette.isManga ? Color(hex: 0xFFE600, opacity: 0.45) : Color.clear))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
+                                            .strokeBorder(
+                                                isCompleted ? palette.sealRed : palette.boardBorder,
+                                                lineWidth: palette.isManga ? 1.5 : 0.85
+                                            )
+                                    )
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .pointingHandCursor()
+
+                        Button(action: onDelete) {
+                            Image(systemName: "trash")
+                                .font(.system(size: 10.8, weight: .medium))
+                                .foregroundStyle(palette.inkDan)
+                                .frame(width: btnHeight, height: btnHeight)
+                                .background(
+                                    RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
+                                        .fill(palette.inkWash.opacity(0.5))
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
+                                        .strokeBorder(palette.boardBorder.opacity(0.75), lineWidth: palette.isManga ? 1.3 : 0.75)
+                                )
+                        }
+                        .buttonStyle(.plain)
+                        .pointingHandCursor()
+                        .help("删除此便签（可撤回）")
+
+                        Button(action: onClose) {
+                            Text(palette.copy.closeShort)
+                                .font(FuJianTypography.titleFont(11.2, mode: fontMode))
+                                .foregroundStyle(palette.pillActiveText)
+                                .padding(.horizontal, 10.5)
+                                .frame(height: btnHeight)
+                                .background(
+                                    RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
+                                        .fill(palette.pillActiveBg)
+                                )
+                                .overlay {
+                                    if palette.isManga {
+                                        RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
+                                            .strokeBorder(Color(hex: 0x111111), lineWidth: 1.6)
+                                    }
+                                }
+                        }
+                        .buttonStyle(.plain)
+                        .pointingHandCursor()
+                        .help("收起（Esc）")
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 10)
+                    .padding(.bottom, 7)
+
+                    // 2. 1-Click Inline Group Tag Bar (需求 9：单步点击归卷，免去两步下拉)
+                    inlineGroupTagBar
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 8)
+
+                    Divider()
+                        .overlay(palette.wusilanLine)
+                        .padding(.horizontal, 16)
+                }
+                .background(WindowDragHandle(showHandCursor: false, onDragEnded: onDragEnded))
+
+                // 3. Pure Writing / Preview Surface (100% Drag-to-Select Text, Never Drags Window!)
+                ZStack(alignment: .topLeading) {
+                    if isPreviewMode {
+                        MarkdownNotePreview(
+                            content: text,
+                            palette: palette,
+                            fontMode: fontMode,
+                            baseFontSize: preferences.noteFontSize.editorPointSize,
+                            resolveImageURL: { store.resolveAttachmentURL(for: $0) },
+                            onToggleCheckbox: { lineIdx in
+                                text = NoteText.toggleCheckbox(in: text, atLineIndex: lineIdx)
+                            }
+                        )
+                    } else {
+                        PaperTextEditor(
+                            text: $text,
+                            fontSize: preferences.noteFontSize.editorPointSize,
+                            fontMode: fontMode,
+                            titleColor: palette.nsInkJiao,
+                            bodyColor: palette.nsInkNong,
+                            tagColor: palette.nsInkDan,
+                            insertionColor: palette.nsSealRed,
+                            autoFocus: true,
+                            suppressCursorRects: overlayState.hasOpenOverlay,
+                            onSaveImageAttachment: { data, ext in
+                                store.saveImageAttachment(data, fileExtension: ext)
+                            }
+                        )
+
+                        if text.isEmpty {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(palette.copy.editorPlaceholderTitle)
+                                    .font(FuJianTypography.titleFont(preferences.noteFontSize.editorPointSize + 2, mode: fontMode))
+                                    .foregroundStyle(palette.inkQing.opacity(0.75))
+                                Text("支持 Markdown 排版、⌘V 直接粘贴截图或上方「插图」")
+                                    .font(FuJianTypography.bodyFont(11.5, mode: fontMode))
+                                    .foregroundStyle(palette.inkQing.opacity(0.65))
+                            }
+                            .padding(.leading, 23)
+                            .padding(.top, 16)
+                            .allowsHitTesting(false)
+                        }
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                // Bottom Swatch Picker & Due Time
+                // 4. Live Attached Image Thumbnail Strip in Edit Mode
+                if !isPreviewMode && !imageRefs.isEmpty {
+                    attachedImagesStrip
+                }
+
+                // 5. Bottom Color Swatch Picker & Due Time (Header/Footer draggable)
                 HStack(spacing: 7) {
                     Text(palette.copy.colorPickerLabel)
                         .font(FuJianTypography.bodyFont(10.8, mode: fontMode))
@@ -309,6 +445,7 @@ struct EditorView: View {
                                 )
                         }
                         .buttonStyle(.plain)
+                        .pointingHandCursor()
                         .help(colorLabel)
                     }
 
@@ -324,9 +461,14 @@ struct EditorView: View {
                         .font(FuJianTypography.monoFont(10))
                         .foregroundStyle(palette.inkQing)
                 }
-                .padding(.horizontal, 18)
-                .padding(.vertical, 11)
-                .background(palette.inkWash.opacity(0.45))
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .background(
+                    ZStack {
+                        palette.inkWash.opacity(0.45)
+                        WindowDragHandle(showHandCursor: false, onDragEnded: onDragEnded)
+                    }
+                )
             }
 
             if isCompleted {
@@ -341,25 +483,19 @@ struct EditorView: View {
                 .padding(.trailing, 24)
                 .padding(.bottom, 52)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                .allowsHitTesting(false)
             }
 
             if overlayState.hasOpenOverlay {
                 Color.black.opacity(palette.isDark ? 0.30 : 0.08)
                     .contentShape(Rectangle())
+                    .arrowCursorSurface()
                     .onTapGesture {
                         withAnimation(Theme.quickSpring) {
                             overlayState.dismissAll()
                         }
                     }
                     .transition(.opacity)
-            }
-
-            if overlayState.showGroupPicker {
-                groupPickerDropdown
-                    .padding(.leading, 18)
-                    .padding(.top, 46)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
             }
 
             if overlayState.showDuePicker {
@@ -424,122 +560,212 @@ struct EditorView: View {
         .shadow(color: palette.isManga ? .clear : palette.shadow.opacity(0.22), radius: 24, y: 12)
     }
 
+    // MARK: - 1-Click Inline Group Tag Bar (需求 9)
+
+    private var inlineGroupTagBar: some View {
+        let labelText = palette.isManga ? "分镜" : (palette.isKawaii ? "分类" : "归卷")
+        let chipCorner: CGFloat = palette.isKawaii ? 10 : 5
+
+        return HStack(spacing: 6) {
+            Text(labelText)
+                .font(FuJianTypography.bodyFont(10.6, mode: fontMode))
+                .foregroundStyle(palette.inkDan)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 5.5) {
+                    ForEach(store.orderedGroups) { grp in
+                        let isSelected = grp.id == currentGroup.id
+                        let grpWash = palette.cardStyle(for: grp.defaultColor)
+
+                        Button {
+                            store.setGroup(id: noteID, groupID: grp.id)
+                        } label: {
+                            HStack(spacing: 4) {
+                                Text(palette.isManga ? "#" : grp.sealCharacter)
+                                    .font(palette.isAnime ? .system(size: 9.8, weight: .black, design: .rounded) : FuJianTypography.sealFont(9.5))
+                                    .foregroundStyle(
+                                        isSelected
+                                            ? (palette.isManga ? Color(hex: 0x111111) : Color(hex: 0xFAF7F0))
+                                            : (palette.isKawaii ? grpWash.capsuleColor : palette.inkNong)
+                                    )
+                                    .frame(width: 14.5, height: 14.5)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: palette.isKawaii ? 5 : 2.8, style: .continuous)
+                                            .fill(
+                                                isSelected
+                                                    ? (palette.isManga ? Color(hex: 0xFFE600) : palette.sealRed)
+                                                    : grpWash.tabFill
+                                            )
+                                    )
+
+                                Text(grp.name)
+                                    .font(FuJianTypography.titleFont(11.0, mode: fontMode, weight: isSelected ? .bold : .regular))
+                                    .foregroundStyle(isSelected ? palette.inkJiao : palette.inkNong)
+                            }
+                            .padding(.leading, 4.5)
+                            .padding(.trailing, 7.5)
+                            .padding(.vertical, 3)
+                            .background(
+                                RoundedRectangle(cornerRadius: chipCorner, style: .continuous)
+                                    .fill(
+                                        isSelected
+                                            ? (palette.isManga ? grpWash.tabFill : palette.sealRedWash)
+                                            : palette.inkWash.opacity(0.6)
+                                    )
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: chipCorner, style: .continuous)
+                                    .strokeBorder(
+                                        isSelected
+                                            ? (palette.isManga ? Color(hex: 0x111111) : palette.sealRed.opacity(0.8))
+                                            : palette.boardBorder.opacity(0.85),
+                                        lineWidth: isSelected ? (palette.isManga ? 1.5 : 1.05) : 0.75
+                                    )
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .pointingHandCursor()
+                    }
+                }
+                .padding(.vertical, 1)
+            }
+        }
+    }
+
+    // MARK: - Live Attached Image Thumbnail Strip (Edit Mode)
+
+    private var attachedImagesStrip: some View {
+        VStack(spacing: 0) {
+            Divider()
+                .overlay(palette.wusilanLine)
+                .padding(.horizontal, 16)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(imageRefs) { ref in
+                        attachedImageThumbnail(ref)
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 7)
+            }
+            .background(palette.inkWash.opacity(0.24))
+        }
+    }
+
+    @ViewBuilder
+    private func attachedImageThumbnail(_ ref: NoteImageRef) -> some View {
+        let thumbCorner: CGFloat = palette.isKawaii ? 8 : 5
+        ZStack(alignment: .topTrailing) {
+            Button {
+                withAnimation(Theme.quickSpring) {
+                    isPreviewMode = true
+                }
+            } label: {
+                if let url = store.resolveAttachmentURL(for: ref.path),
+                   let nsImg = NSImage(contentsOf: url) {
+                    Image(nsImage: nsImg)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 54, height: 42)
+                        .clipShape(RoundedRectangle(cornerRadius: thumbCorner, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: thumbCorner, style: .continuous)
+                                .strokeBorder(palette.boardBorder, lineWidth: palette.isManga ? 1.4 : 0.85)
+                        )
+                } else {
+                    RoundedRectangle(cornerRadius: thumbCorner, style: .continuous)
+                        .fill(palette.inkWash)
+                        .frame(width: 54, height: 42)
+                        .overlay(Image(systemName: "photo").foregroundStyle(palette.inkQing))
+                }
+            }
+            .buttonStyle(.plain)
+            .pointingHandCursor()
+            .help("点击进入图文预览")
+
+            Button {
+                removeImageReference(ref)
+            } label: {
+                Image(systemName: "xmark.circle.fill")
+                    .font(.system(size: 12))
+                    .foregroundStyle(palette.sealRed, Color.white)
+            }
+            .buttonStyle(.plain)
+            .pointingHandCursor()
+            .offset(x: 4, y: -4)
+            .help("移除此插图")
+        }
+    }
+
+    // MARK: - Copy & Image Actions
+
+    private func copyNoteContent() {
+        let pb = NSPasteboard.general
+        pb.clearContents()
+
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if imageRefs.count == 1,
+           trimmed == imageRefs[0].markdownToken,
+           let url = store.resolveAttachmentURL(for: imageRefs[0].path),
+           let nsImg = NSImage(contentsOf: url) {
+            pb.writeObjects([nsImg])
+        } else {
+            pb.setString(text, forType: .string)
+        }
+
+        withAnimation(Theme.quickSpring) {
+            didCopyFeedback = true
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            withAnimation(Theme.quickSpring) {
+                didCopyFeedback = false
+            }
+        }
+    }
+
+    private func pickAndInsertImages() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = true
+        panel.allowedContentTypes = [.image, .png, .jpeg, .gif, .webP, .heic, .tiff, .bmp]
+        panel.prompt = "插入图片"
+
+        guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
+        var tokens: [String] = []
+        for url in panel.urls {
+            if let data = try? Data(contentsOf: url),
+               let rel = store.saveImageAttachment(data, fileExtension: url.pathExtension) {
+                let rawName = url.deletingPathExtension().lastPathComponent
+                let alt = rawName.isEmpty ? "图片" : rawName
+                tokens.append("![\(alt)](\(rel))")
+            }
+        }
+        guard !tokens.isEmpty else { return }
+        let addition = tokens.joined(separator: "\n")
+        if text.isEmpty {
+            text = addition + "\n"
+        } else if text.hasSuffix("\n") {
+            text += addition + "\n"
+        } else {
+            text += "\n" + addition + "\n"
+        }
+    }
+
+    private func removeImageReference(_ ref: NoteImageRef) {
+        if let range = text.range(of: ref.markdownToken + "\n") {
+            text.removeSubrange(range)
+        } else if let range = text.range(of: ref.markdownToken) {
+            text.removeSubrange(range)
+        }
+    }
+
     private static func alignedToMinute(_ date: Date) -> Date {
         let cal = Calendar.current
         var comps = cal.dateComponents([.year, .month, .day, .hour, .minute], from: date)
         comps.second = 0
         return cal.date(from: comps) ?? date
-    }
-
-    private var groupSelectorButton: some View {
-        let groupWash = palette.cardStyle(for: currentGroup.defaultColor)
-        let expanded = overlayState.showGroupPicker
-
-        return Button {
-            withAnimation(Theme.quickSpring) {
-                overlayState.showDuePicker = false
-                overlayState.showGroupPicker.toggle()
-            }
-        } label: {
-            HStack(spacing: 5.5) {
-                Text(currentGroup.sealCharacter)
-                    .font(FuJianTypography.sealFont(10.0))
-                    .foregroundStyle(palette.inkJiao)
-                    .frame(width: 16, height: 16)
-                    .background(
-                        RoundedRectangle(cornerRadius: 3, style: .continuous)
-                            .fill(groupWash.tabFill)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 3, style: .continuous)
-                            .strokeBorder(groupWash.border, lineWidth: 0.8)
-                    )
-
-                Text("\(currentGroup.name)\(palette.copy.groupSuffix)")
-                    .font(FuJianTypography.titleFont(11.6, mode: fontMode, weight: .semibold))
-                    .foregroundStyle(palette.inkJiao)
-
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 8.5, weight: .semibold))
-                    .foregroundStyle(expanded ? palette.sealRed : palette.inkDan)
-                    .rotationEffect(.degrees(expanded ? 180 : 0))
-            }
-            .padding(.horizontal, 8.5)
-            .padding(.vertical, 4.5)
-            .background(
-                RoundedRectangle(cornerRadius: 5.5, style: .continuous)
-                    .fill(expanded ? palette.seamBg : palette.inkWash)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 5.5, style: .continuous)
-                    .strokeBorder(expanded ? palette.sealRed : palette.boardBorder, lineWidth: 0.85)
-            )
-        }
-        .buttonStyle(.plain)
-        .help("切换此笺所属卷宗")
-    }
-
-    private var groupPickerDropdown: some View {
-        let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
-        return ShanshuiFrostedContainer(
-            palette: palette,
-            density: .plain,
-            cornerRadius: 9,
-            showCorners: false
-        ) {
-            VStack(alignment: .leading, spacing: 3) {
-                ForEach(store.orderedGroups) { grp in
-                    let isSelected = grp.id == currentGroup.id
-                    let grpWash = palette.cardStyle(for: grp.defaultColor)
-                    Button {
-                        store.setGroup(id: noteID, groupID: grp.id)
-                        withAnimation(Theme.quickSpring) {
-                            overlayState.showGroupPicker = false
-                        }
-                    } label: {
-                        HStack(spacing: 8) {
-                            Text(grp.sealCharacter)
-                                .font(FuJianTypography.sealFont(10.2))
-                                .foregroundStyle(isSelected ? Color(hex: 0xFAF7F0) : palette.inkJiao)
-                                .frame(width: 18, height: 18)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 3.2, style: .continuous)
-                                        .fill(isSelected ? palette.sealRed : grpWash.tabFill)
-                                )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 3.2, style: .continuous)
-                                        .strokeBorder(isSelected ? palette.sealRed : grpWash.border, lineWidth: 0.8)
-                                )
-
-                            Text("\(grp.name)\(palette.copy.groupSuffix)")
-                                .font(FuJianTypography.titleFont(12.0, mode: fontMode, weight: isSelected ? .bold : .regular))
-                                .foregroundStyle(isSelected ? palette.inkJiao : palette.inkNong)
-
-                            Spacer(minLength: 8)
-
-                            if isSelected {
-                                RoundedRectangle(cornerRadius: 1.8, style: .continuous)
-                                    .fill(palette.sealRed)
-                                    .frame(width: 6, height: 6)
-                            }
-                        }
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 6)
-                        .background(
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(isSelected ? palette.sealRedWash : Color.clear)
-                        )
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(6)
-        }
-        .frame(width: 158)
-        .clipShape(shape)
-        .overlay(shape.strokeBorder(palette.boardBorder, lineWidth: 1.0))
-        .shadow(color: palette.shadow.opacity(palette.isDark ? 0.42 : 0.22), radius: 14, y: 6)
     }
 
     private var dueButton: some View {
@@ -549,7 +775,6 @@ struct EditorView: View {
         return Button {
             dueDraft = dueAt ?? Self.alignedToMinute(Date().addingTimeInterval(3600))
             withAnimation(Theme.quickSpring) {
-                overlayState.showGroupPicker = false
                 overlayState.showDuePicker.toggle()
             }
         } label: {
@@ -589,5 +814,6 @@ struct EditorView: View {
             )
         }
         .buttonStyle(.plain)
+        .pointingHandCursor()
     }
 }

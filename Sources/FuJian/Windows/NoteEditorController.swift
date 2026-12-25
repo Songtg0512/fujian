@@ -5,15 +5,13 @@ import SwiftUI
 @MainActor
 final class EditorOverlayState: ObservableObject {
     @Published var showDuePicker = false
-    @Published var showGroupPicker = false
 
     var hasOpenOverlay: Bool {
-        showDuePicker || showGroupPicker
+        showDuePicker
     }
 
     func dismissAll() {
         showDuePicker = false
-        showGroupPicker = false
     }
 }
 

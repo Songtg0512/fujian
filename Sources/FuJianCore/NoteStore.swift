@@ -8,6 +8,7 @@ public final class NoteStore: ObservableObject {
 
     public let fileURL: URL
     public let groupsFileURL: URL
+    public let attachmentsDirectoryURL: URL
     public let seedIfMissing: Bool
 
     private var saveTask: Task<Void, Never>?
@@ -17,12 +18,54 @@ public final class NoteStore: ObservableObject {
 
     public init(fileURL: URL? = nil, seedIfMissing: Bool = true) {
         let resolvedNotesURL = fileURL ?? Self.defaultFileURL()
+        let baseDir = resolvedNotesURL.deletingLastPathComponent()
         self.fileURL = resolvedNotesURL
-        self.groupsFileURL = resolvedNotesURL
-            .deletingLastPathComponent()
-            .appendingPathComponent("groups.json")
+        self.groupsFileURL = baseDir.appendingPathComponent("groups.json")
+        self.attachmentsDirectoryURL = baseDir.appendingPathComponent("attachments", isDirectory: true)
         self.seedIfMissing = seedIfMissing
         load()
+    }
+
+    /// Saves pasted/imported image data into `<storeDir>/attachments/` and returns its relative Markdown path (`attachments/img-xxxx.png`).
+    @discardableResult
+    public func saveImageAttachment(_ data: Data, fileExtension: String = "png") -> String? {
+        guard !data.isEmpty else { return nil }
+        let safeExt = fileExtension
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+            .filter { $0.isLetter || $0.isNumber }
+        let ext = safeExt.isEmpty ? "png" : safeExt
+        let shortID = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased().prefix(10)
+        let fileName = "img-\(shortID).\(ext)"
+        let targetURL = attachmentsDirectoryURL.appendingPathComponent(fileName)
+
+        do {
+            try FileManager.default.createDirectory(at: attachmentsDirectoryURL, withIntermediateDirectories: true)
+            try data.write(to: targetURL, options: .atomic)
+            return "attachments/\(fileName)"
+        } catch {
+            NSLog("FuJian: failed to save image attachment: \(error.localizedDescription)")
+            return nil
+        }
+    }
+
+    /// Resolves a Markdown image path (`attachments/...`, absolute `/...`, `~/...`, or `file://...`) to a local file URL.
+    nonisolated public func resolveAttachmentURL(for rawPath: String) -> URL? {
+        let trimmed = rawPath.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let decoded = trimmed.removingPercentEncoding ?? trimmed
+        if decoded.hasPrefix("file://"), let url = URL(string: decoded) {
+            return url
+        }
+        if decoded.hasPrefix("~/") {
+            let expanded = (decoded as NSString).expandingTildeInPath
+            return URL(fileURLWithPath: expanded)
+        }
+        if decoded.hasPrefix("/") {
+            return URL(fileURLWithPath: decoded)
+        }
+        let baseDir = fileURL.deletingLastPathComponent()
+        return baseDir.appendingPathComponent(decoded)
     }
 
     nonisolated public static func defaultFileURL() -> URL {

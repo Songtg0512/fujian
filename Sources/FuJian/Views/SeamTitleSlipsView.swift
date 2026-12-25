@@ -122,24 +122,24 @@ struct SeamTitleSlipsView: View {
         let gap = SeamMetrics.animeItemGap(mode: mode)
 
         if state.edge.isVertical {
-            VStack(alignment: isRight ? .trailing : .leading, spacing: SeamMetrics.footerTopGap) {
+            VStack(alignment: isRight ? .trailing : .leading, spacing: SeamMetrics.animeFooterTopGap) {
                 VStack(alignment: isRight ? .trailing : .leading, spacing: gap) {
                     ForEach(resolvedSlips) { slip in
                         itemContent(slip, state.hoveredTabIndex == slip.index)
                     }
                 }
-                animeFooterButtons(vertical: true)
+                animeFooterButtons(vertical: true, panelThickness: SeamMetrics.animePanelThickness(mode: mode))
             }
             .padding(.vertical, SeamMetrics.outerPad)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isRight ? .trailing : .leading)
         } else {
-            HStack(alignment: isTop ? .top : .bottom, spacing: SeamMetrics.footerTopGap) {
+            HStack(alignment: isTop ? .top : .bottom, spacing: SeamMetrics.animeFooterTopGap) {
                 HStack(alignment: isTop ? .top : .bottom, spacing: gap) {
                     ForEach(resolvedSlips) { slip in
                         itemContent(slip, state.hoveredTabIndex == slip.index)
                     }
                 }
-                animeFooterButtons(vertical: false)
+                animeFooterButtons(vertical: false, panelThickness: SeamMetrics.animePanelThickness(mode: mode))
             }
             .padding(.horizontal, SeamMetrics.outerPad)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isTop ? .top : .bottom)
@@ -363,7 +363,7 @@ struct SeamTitleSlipsView: View {
         let radius: CGFloat = palette.isKawaii ? 8 : 4
 
         if state.edge.isVertical {
-            VStack(alignment: isRight ? .trailing : .leading, spacing: 6) {
+            VStack(alignment: isRight ? .trailing : .leading, spacing: SeamMetrics.animeFooterTopGap) {
                 VStack(alignment: isRight ? .trailing : .leading, spacing: 5) {
                     if state.badges.isEmpty {
                         animeCategoryTile(text: "浮", color: .yuanshan, hasOverdue: false, radius: radius)
@@ -374,12 +374,12 @@ struct SeamTitleSlipsView: View {
                     }
                 }
                 animeMicroButton(label: "＋", accent: true)
-                    .padding(isRight ? .trailing : .leading, 3)
+                    .frame(width: SeamMetrics.animePanelThickness(mode: .animeBadges), alignment: .center)
             }
             .padding(.vertical, SeamMetrics.outerPad)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isRight ? .trailing : .leading)
         } else {
-            HStack(alignment: isTop ? .top : .bottom, spacing: 6) {
+            HStack(alignment: isTop ? .top : .bottom, spacing: SeamMetrics.animeFooterTopGap) {
                 HStack(alignment: isTop ? .top : .bottom, spacing: 5) {
                     if state.badges.isEmpty {
                         animeCategoryTile(text: "浮", color: .yuanshan, hasOverdue: false, radius: radius)
@@ -390,6 +390,7 @@ struct SeamTitleSlipsView: View {
                     }
                 }
                 animeMicroButton(label: "＋", accent: true)
+                    .frame(height: SeamMetrics.animePanelThickness(mode: .animeBadges), alignment: .center)
             }
             .padding(.horizontal, SeamMetrics.outerPad)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isTop ? .top : .bottom)
@@ -414,52 +415,68 @@ struct SeamTitleSlipsView: View {
     }
 
     @ViewBuilder
-    private func animeFooterButtons(vertical: Bool) -> some View {
-        let isRight = state.edge == .right
+    private func animeFooterButtons(vertical: Bool, panelThickness: CGFloat) -> some View {
         if vertical {
-            VStack(spacing: SeamMetrics.sealButtonGap) {
+            VStack(spacing: SeamMetrics.animeActionButtonGap) {
                 if state.overflowCount > 0 {
                     animeMicroButton(label: "+\(state.overflowCount)", accent: false)
                 }
                 animeMicroButton(label: state.isBoardOpen ? "×" : "匣", accent: state.isBoardOpen)
                 animeMicroButton(label: "＋", accent: true)
             }
-            .padding(isRight ? .trailing : .leading, 5)
-            .opacity(state.isHovered || state.isBoardOpen ? 1.0 : 0.78)
+            .frame(width: panelThickness, alignment: .center)
+            .opacity(state.isHovered || state.isBoardOpen ? 1.0 : 0.90)
             .animation(Theme.quickSpring, value: state.isHovered)
         } else {
-            HStack(spacing: SeamMetrics.sealButtonGap) {
+            HStack(spacing: SeamMetrics.animeActionButtonGap) {
                 if state.overflowCount > 0 {
                     animeMicroButton(label: "+\(state.overflowCount)", accent: false)
                 }
                 animeMicroButton(label: state.isBoardOpen ? "×" : "匣", accent: state.isBoardOpen)
                 animeMicroButton(label: "＋", accent: true)
             }
-            .opacity(state.isHovered || state.isBoardOpen ? 1.0 : 0.78)
+            .frame(height: panelThickness, alignment: .center)
+            .opacity(state.isHovered || state.isBoardOpen ? 1.0 : 0.90)
             .animation(Theme.quickSpring, value: state.isHovered)
         }
     }
 
     private func animeMicroButton(label: String, accent: Bool) -> some View {
-        let radius: CGFloat = palette.isKawaii ? 7.5 : 3.5
+        let ext = SeamMetrics.animeActionButtonExtent
+        let radius: CGFloat = palette.isKawaii ? (ext * 0.42) : 5.5
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         let fill: Color = accent
             ? (palette.isManga ? Color(hex: 0xFFE600) : palette.sealRed)
-            : palette.seamBg
+            : (palette.isManga ? Color(hex: 0xFFFDF6) : Color.white)
         let fg: Color = accent
             ? (palette.isManga ? Color(hex: 0x111111) : Color.white)
             : palette.inkJiao
+        let fontSize: CGFloat = label.count > 1 ? 10.5 : (label == "＋" || label == "×" ? 13.8 : 12.2)
+
         return Text(label)
-            .font(.system(size: label.count > 1 ? 8.2 : 9.8, weight: .black, design: .rounded))
+            .font(.system(size: fontSize, weight: .black, design: .rounded))
             .foregroundStyle(fg)
-            .frame(width: SeamMetrics.sealButtonExtent, height: SeamMetrics.sealButtonExtent)
-            .background(fill)
-            .clipShape(shape)
+            .frame(width: ext, height: ext)
+            .background(
+                ZStack {
+                    if palette.isManga {
+                        shape
+                            .fill(Color(hex: 0x111111))
+                            .offset(x: state.edge == .right ? -2.0 : 2.0, y: 2.0)
+                    }
+                    shape.fill(fill)
+                }
+            )
             .overlay(
                 shape.strokeBorder(
-                    palette.isManga ? Color(hex: 0x111111) : (accent ? Color.white : palette.boardBorder),
-                    lineWidth: palette.isManga ? 1.4 : 1.1
+                    palette.isManga ? Color(hex: 0x111111) : (accent ? Color.white : palette.sealRed.opacity(0.45)),
+                    lineWidth: palette.isManga ? 1.9 : 2.0
                 )
+            )
+            .shadow(
+                color: palette.isManga ? .clear : palette.shadow.opacity(0.24),
+                radius: 3.5,
+                y: 1.5
             )
     }
 

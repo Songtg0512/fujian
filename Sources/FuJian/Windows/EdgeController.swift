@@ -155,8 +155,28 @@ final class EdgeController: NSObject {
             ignoreHoverUntilExit = true
             return
         }
+        openAllNotes(ensureHistoryVisible: false)
+    }
+
+    func toggleAllNotesShowingHistory() {
+        if boardVisible {
+            closeBoard(animated: true)
+            ignoreHoverUntilExit = true
+            return
+        }
+        openAllNotesShowingHistory()
+    }
+
+    func openAllNotesShowingHistory() {
+        openAllNotes(ensureHistoryVisible: true)
+    }
+
+    private func openAllNotes(ensureHistoryVisible: Bool) {
         if let activeScreen = screen(containing: currentMouseLocation()) {
             currentScreen = activeScreen
+        }
+        if ensureHistoryVisible && preferences.hideCompletedOnBoard {
+            preferences.hideCompletedOnBoard = false
         }
         seamState.hoveredTabIndex = nil
         hideSingleNotePeek(animated: false)
@@ -164,7 +184,11 @@ final class EdgeController: NSObject {
         cancelClose()
         boardViewState.selectedFilterID = TagGroup.allFilterID
         boardViewState.page = 0
-        showBoard()
+        if boardVisible {
+            refreshBoardSize(animated: true)
+        } else {
+            showBoard()
+        }
     }
 
     func openBoard(selectingFilterID filterID: String) {
@@ -554,11 +578,14 @@ final class EdgeController: NSObject {
 
         if preferences.visualStyle == .anime {
             let mode = preferences.animeEdgeMode
+            let actExt = SeamMetrics.animeActionButtonExtent
+            let actGap = SeamMetrics.animeActionButtonGap
+            let topGap = SeamMetrics.animeFooterTopGap
             if mode == .animeBadges {
                 let count = max(1, seamState.badges.count)
                 let stride = SeamMetrics.animeItemStride(mode: .animeBadges, isVertical: isVert)
                 let stackEnd = SeamMetrics.outerPad + SeamMetrics.animeItemsStackSpan(mode: .animeBadges, count: count, isVertical: isVert)
-                if coord <= stackEnd + 3 {
+                if coord <= stackEnd + topGap * 0.5 {
                     let idx = min(max(0, Int(floor((coord - SeamMetrics.outerPad) / stride))), count - 1)
                     return .badge(index: idx)
                 }
@@ -567,17 +594,17 @@ final class EdgeController: NSObject {
             let count = max(1, seamState.slips.count)
             let stride = SeamMetrics.animeItemStride(mode: mode, isVertical: isVert)
             let stackEnd = SeamMetrics.outerPad + SeamMetrics.animeItemsStackSpan(mode: mode, count: count, isVertical: isVert)
-            if coord <= stackEnd + SeamMetrics.footerTopGap * 0.5 {
+            if coord <= stackEnd + topGap * 0.5 {
                 let idx = min(max(0, Int(floor((coord - SeamMetrics.outerPad) / stride))), count - 1)
                 return .slip(index: idx)
             }
-            var cursor = stackEnd + SeamMetrics.footerTopGap
+            var cursor = stackEnd + topGap
             if seamState.overflowCount > 0 {
-                let ovEnd = cursor + SeamMetrics.sealButtonExtent + SeamMetrics.sealButtonGap * 0.5
+                let ovEnd = cursor + actExt + actGap * 0.5
                 if coord <= ovEnd { return .overflow }
-                cursor += SeamMetrics.sealButtonExtent + SeamMetrics.sealButtonGap
+                cursor += actExt + actGap
             }
-            let boardEnd = cursor + SeamMetrics.sealButtonExtent + SeamMetrics.sealButtonGap * 0.5
+            let boardEnd = cursor + actExt + actGap * 0.5
             if coord <= boardEnd { return .boardToggle }
             return .newNote
         }
@@ -633,6 +660,10 @@ final class EdgeController: NSObject {
             return nil
         }
 
+        let palette = ShanshuiPalette.current(for: preferences)
+        let copy = palette.copy
+        let unit = copy.noteUnit
+
         switch resolveEdgeStripHit(at: point, in: size) {
         case .slip(let idx):
             guard preferences.triggerMode != .hotkeyOnly else {
@@ -642,7 +673,10 @@ final class EdgeController: NSObject {
             if seamState.slips.isEmpty {
                 if seamState.hoveredTabIndex != 0 { seamState.hoveredTabIndex = 0 }
                 hideSingleNotePeek(animated: true)
-                return "暂无活跃便笺 · 点击研墨题新笺"
+                if !store.completedNotes.isEmpty {
+                    return palette.isAnime ? "暂无待办便签 · 点击查看历史记录" : "暂无在办便笺 · 点击展卷查看历史已毕"
+                }
+                return palette.isAnime ? "暂无待办便签 · 点击\(copy.newNoteShort)" : "暂无活跃便笺 · 点击研墨题新笺"
             }
             guard seamState.slips.indices.contains(idx) else { return nil }
             if seamState.hoveredTabIndex != idx {
@@ -665,27 +699,31 @@ final class EdgeController: NSObject {
             hideSingleNotePeek(animated: true)
             if seamState.badges.indices.contains(idx) {
                 let b = seamState.badges[idx]
-                return "\(b.sealCharacter)·\(b.name)（\(b.count) 笺）· 点击展开该卷"
+                return palette.isAnime
+                    ? "\(b.sealCharacter) \(b.name)（\(b.count) \(unit)）· 点击展开该分类"
+                    : "\(b.sealCharacter)·\(b.name)（\(b.count) 笺）· 点击展开该卷"
             }
-            return "点击展开山水笺匣"
+            return copy.openBoardButton
 
         case .overflow:
             cancelPeekOpen()
             if seamState.hoveredTabIndex != nil { seamState.hoveredTabIndex = nil }
             hideSingleNotePeek(animated: true)
-            return "余 \(seamState.overflowCount) 笺未露 · 点击展卷全览"
+            return palette.isAnime
+                ? "还有 \(seamState.overflowCount) \(unit)未展开 · 点击\(copy.openBoardButton)"
+                : "余 \(seamState.overflowCount) 笺未露 · 点击展卷全览"
 
         case .boardToggle:
             cancelPeekOpen()
             if seamState.hoveredTabIndex != nil { seamState.hoveredTabIndex = nil }
             hideSingleNotePeek(animated: true)
-            return boardVisible ? "收起山水笺匣" : "展开山水笺匣总览全卷"
+            return boardVisible ? copy.closeBoardButton : copy.openBoardButton
 
         case .newNote:
             cancelPeekOpen()
             if seamState.hoveredTabIndex != nil { seamState.hoveredTabIndex = nil }
             hideSingleNotePeek(animated: true)
-            return "研墨题新笺（\(preferences.newNoteHotKey.label)）"
+            return "\(copy.newNoteShort)（\(preferences.newNoteHotKey.label)）"
         }
     }
 
@@ -992,7 +1030,11 @@ final class EdgeController: NSObject {
 
         case .slip(let idx):
             if seamState.slips.isEmpty {
-                createNote()
+                if !store.completedNotes.isEmpty {
+                    openAllNotesShowingHistory()
+                } else {
+                    createNote()
+                }
                 return
             }
             guard seamState.slips.indices.contains(idx) else { return }
@@ -1008,10 +1050,7 @@ final class EdgeController: NSObject {
             if boardVisible {
                 collapseAllToEdge()
             } else {
-                hideSingleNotePeek(animated: false)
-                boardViewState.selectedFilterID = TagGroup.allFilterID
-                boardViewState.page = 0
-                showBoard()
+                openAllNotesShowingHistory()
             }
 
         case .newNote:

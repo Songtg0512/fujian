@@ -1202,7 +1202,7 @@ struct DueReminderView: View {
                 .background(Circle().fill(palette.inkWash.opacity(0.75)))
         }
         .buttonStyle(.plain)
-        .help("知悉并收起此提醒")
+        .help("\(palette.copy.dueAlertAckButton)并收起此提醒")
     }
 
     private func noteContentArea(for item: DueReminderItem, trailingPad: CGFloat) -> some View {

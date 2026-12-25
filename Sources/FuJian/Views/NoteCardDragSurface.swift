@@ -4,6 +4,7 @@ import SwiftUI
 
 struct NoteCardDragSurface: NSViewRepresentable {
     let noteID: UUID
+    var quickCompleteEnabled: Bool = true
     let palette: ShanshuiPalette
     let fontMode: TypographyMode
     let image: (Bool) -> NSImage?
@@ -20,6 +21,7 @@ struct NoteCardDragSurface: NSViewRepresentable {
 
     func updateNSView(_ view: NoteCardDragView, context: Context) {
         view.noteID = noteID
+        view.quickCompleteEnabled = quickCompleteEnabled
         view.palette = palette
         view.fontMode = fontMode
         view.image = image
@@ -32,6 +34,7 @@ struct NoteCardDragSurface: NSViewRepresentable {
 
 final class NoteCardDragView: NSView, NSDraggingSource {
     var noteID = UUID()
+    var quickCompleteEnabled = true
     var palette: ShanshuiPalette = .xishan
     var fontMode: TypographyMode = .songTitlePingBody
     var image: (Bool) -> NSImage? = { _ in nil }
@@ -68,7 +71,7 @@ final class NoteCardDragView: NSView, NSDraggingSource {
     override func hitTest(_ point: NSPoint) -> NSView? {
         let local = convert(point, from: superview)
         guard bounds.contains(local) else { return nil }
-        if Self.isInsideQuickCompleteZone(local, in: bounds) {
+        if quickCompleteEnabled, Self.isInsideQuickCompleteZone(local, in: bounds) {
             return nil
         }
         return self

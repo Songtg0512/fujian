@@ -45,11 +45,16 @@ enum SeamMetrics {
     static let microHorizontalWidth: CGFloat = 52
     static let microHorizontalStride: CGFloat = microHorizontalWidth + microTabGap
 
-    // Minimalist hollow carved micro-seals at the foot (卷 / ＋, 15x15pt)
+    // Minimalist hollow carved micro-seals at the foot (卷 / ＋, 15x15pt for Shanshui)
     static let footerTopGap: CGFloat = 8
     static let sealButtonExtent: CGFloat = 15
     static let sealButtonGap: CGFloat = 4
     static let outerPad: CGFloat = 6
+
+    // Dedicated Cartoon/Anime edge action buttons (匣 / ＋, 26x26pt harmonious with 32-34pt anime stickers)
+    static let animeFooterTopGap: CGFloat = 8
+    static let animeActionButtonExtent: CGFloat = 26
+    static let animeActionButtonGap: CGFloat = 6
 
     // Single-Note Peek dimensions per classical form (与贴边微签严格间隔 8pt 零重叠)
     static let singlePeekSize = CGSize(width: 368, height: 194)
@@ -89,7 +94,7 @@ enum SeamMetrics {
         case .pawPad: return 32
         case .mangaSlash: return 34
         case .comicBurst: return 34
-        case .animeBadges: return 28
+        case .animeBadges: return 30
         }
     }
 
@@ -136,14 +141,14 @@ enum SeamMetrics {
 
         if mode == .animeBadges {
             let stack = animeItemsStackSpan(mode: .animeBadges, count: badgeCount, isVertical: isVert)
-            let total = outerPad * 2 + stack + 6 + sealButtonExtent
+            let total = outerPad * 2 + stack + animeFooterTopGap + animeActionButtonExtent
             return isVert
                 ? CGSize(width: thickness, height: total)
                 : CGSize(width: total, height: thickness)
         }
 
-        let ov: CGFloat = overflowCount > 0 ? (sealButtonExtent + sealButtonGap) : 0
-        let footer = footerTopGap + ov + sealButtonExtent + sealButtonGap + sealButtonExtent
+        let ov: CGFloat = overflowCount > 0 ? (animeActionButtonExtent + animeActionButtonGap) : 0
+        let footer = animeFooterTopGap + ov + animeActionButtonExtent + animeActionButtonGap + animeActionButtonExtent
         let stack = animeItemsStackSpan(mode: mode, count: slipCount, isVertical: isVert)
         let total = outerPad * 2 + stack + footer
         return isVert

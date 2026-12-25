@@ -196,4 +196,33 @@ final class FuJianCoreTests: XCTestCase {
         XCTAssertEqual(NoteColor.qianjiang.displayName(for: .anime, animeMode: .manga), "热血绯红")
         XCTAssertEqual(NoteColor.qianjiang.displayName(for: .shanshui), "富春浅绛")
     }
+
+    func testMarkdownImagesCheckboxesAndAttachmentsPersistCleanly() throws {
+        let url = makeIsolatedNoteURL()
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+
+        let store = NoteStore(fileURL: url, seedIfMissing: false)
+        let savedRel = try XCTUnwrap(store.saveImageAttachment(Data([0x89, 0x50, 0x4E, 0x47]), fileExtension: "png"))
+        XCTAssertTrue(savedRel.hasPrefix("attachments/img-"))
+        let resolvedURL = try XCTUnwrap(store.resolveAttachmentURL(for: savedRel))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: resolvedURL.path))
+
+        let md = """
+        # 发布清单
+        - [ ] 核验 Intel 架构
+        - [x] 更新快捷面板
+        ![架构截图](\(savedRel))
+        """
+        let note = store.addNote(content: md, groupID: "work")
+        XCTAssertEqual(note.displayTitle, "发布清单")
+        XCTAssertTrue(note.hasImages)
+        XCTAssertEqual(note.imageReferences.count, 1)
+        XCTAssertEqual(note.imageReferences[0].path, savedRel)
+
+        let toggled = NoteText.toggleCheckbox(in: md, atLineIndex: 1)
+        XCTAssertTrue(toggled.contains("- [x] 核验 Intel 架构"))
+
+        let imageOnly = StickyNote(content: "![图片](\(savedRel))")
+        XCTAssertEqual(imageOnly.displayTitle, "图片便笺")
+    }
 }

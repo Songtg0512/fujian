@@ -132,6 +132,18 @@ class FuJianIntegrationTests(unittest.TestCase):
             self.assertEqual(notes[0]["groupID"], "todo")
             self.assertFalse(notes[0]["isCompleted"])
 
+            # Verify Markdown + image-only note titles and raw Markdown preservation via CLI
+            md_content = "# 方案纪要\n- [ ] 完成联调\n![架构图](attachments/img-demo.png)"
+            code, out, err = self.run_cli(
+                "create_note",
+                {"content": md_content, "groupID": "work"},
+                data_file=notes_path,
+            )
+            self.assertEqual(code, 0, err)
+            md_note = json.loads(out)
+            self.assertEqual(md_note["title"], "方案纪要")
+            self.assertIn("![架构图](attachments/img-demo.png)", md_note["content"])
+
     def test_04_settings_window_smoke_launch_with_isolated_store(self):
         with tempfile.TemporaryDirectory(prefix="fujian-settings-smoke-") as tmp:
             notes_path = Path(tmp) / "notes.json"

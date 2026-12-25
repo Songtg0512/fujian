@@ -1314,7 +1314,7 @@ struct SettingsView: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .help("移除此卷（卷内便笺将自动归入拾遗）")
+                    .help(palette.isAnime ? "移除此分类（分类内便签将自动归入拾遗）" : "移除此卷（卷内便笺将自动归入拾遗）")
                 } else {
                     Text("收容卷")
                         .font(FuJianTypography.bodyFont(10, mode: fontMode))
@@ -1383,7 +1383,7 @@ struct SettingsView: View {
                             )
                     }
                     .buttonStyle(.plain)
-                    .help(colorItem.displayName)
+                    .help(colorItem.displayName(for: preferences.visualStyle, animeMode: preferences.animeThemeMode))
                 }
             }
             .padding(.horizontal, 6)

@@ -2,130 +2,136 @@ import AppKit
 import FuJianCore
 import SwiftUI
 
-/// Custom `NSTextView` that preserves native text selection on written lines while allowing
-/// dragging the note window from any blank Xuan-paper area below the text (plain clicks still focus & place cursor).
-private final class DraggablePaperTextView: NSTextView {
-    var onWindowDragEnded: (() -> Void)?
+/// Dedicated writing-canvas `NSTextView` that:
+/// 1. Gives 100% of clicks and drags inside the paper body (including blank space below text) to native cursor placement & text selection,
+/// 2. Suppresses its `.iBeam` cursor rect whenever an overlay (such as `ShanshuiDuePickerCard`) sits above it,
+/// 3. Supports direct `Cmd+V` image pasting and image file drag-and-drop into Markdown (`![图片](attachments/...)`).
+private final class WritingPaperTextView: NSTextView {
+    private static let supportedImageExtensions: Set<String> = [
+        "png", "jpg", "jpeg", "gif", "webp", "heic", "heif", "tiff", "tif", "bmp"
+    ]
 
-    private struct BlankPaperDragSession {
-        let downEvent: NSEvent
-        let startScreen: NSPoint
-        let startOrigin: NSPoint
-        var didDrag: Bool
+    var suppressCursorRects = false {
+        didSet {
+            if suppressCursorRects != oldValue {
+                window?.invalidateCursorRects(for: self)
+            }
+        }
     }
 
-    private var blankSession: BlankPaperDragSession?
+    var onSaveImageAttachment: ((Data, String) -> String?)?
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
         true
     }
 
-    /// Returns true only when the pointer lands directly on rendered text glyphs (preserving native text selection),
-    /// while any blank Xuan-paper area (below lines OR to the right of short lines) can be dragged to move the window.
-    private func hitsRenderedTextGlyphs(_ event: NSEvent) -> Bool {
-        guard !string.isEmpty,
-              let layoutManager,
-              let textContainer else {
-            return false
+    override func resetCursorRects() {
+        if suppressCursorRects {
+            addCursorRect(visibleRect, cursor: .arrow)
+            return
         }
-        layoutManager.ensureLayout(for: textContainer)
-        guard layoutManager.numberOfGlyphs > 0 else { return false }
-
-        let used = layoutManager.usedRect(for: textContainer)
-        let local = convert(event.locationInWindow, from: nil)
-        let pt = NSPoint(
-            x: local.x - textContainerOrigin.x,
-            y: local.y - textContainerOrigin.y
-        )
-        guard pt.y >= -4, pt.y <= (used.maxY + 6) else {
-            return false
-        }
-
-        let glyphIdx = layoutManager.glyphIndex(for: pt, in: textContainer)
-        guard glyphIdx < layoutManager.numberOfGlyphs else {
-            return false
-        }
-        let lineUsed = layoutManager.lineFragmentUsedRect(forGlyphAt: glyphIdx, effectiveRange: nil)
-        return lineUsed.insetBy(dx: -10, dy: -4).contains(pt)
+        super.resetCursorRects()
     }
 
-    override func mouseDown(with event: NSEvent) {
-        blankSession = nil
-        if event.clickCount > 1 || hitsRenderedTextGlyphs(event) {
-            super.mouseDown(with: event)
+    override func paste(_ sender: Any?) {
+        let pb = NSPasteboard.general
+        if insertImagesFromPasteboardIfPresent(pb) {
             return
         }
-        guard let window else {
-            super.mouseDown(with: event)
-            return
-        }
-        blankSession = BlankPaperDragSession(
-            downEvent: event,
-            startScreen: window.convertPoint(toScreen: event.locationInWindow),
-            startOrigin: window.frame.origin,
-            didDrag: false
-        )
+        super.pasteAsPlainText(sender)
     }
 
-    override func mouseDragged(with event: NSEvent) {
-        guard var session = blankSession, let window else {
-            super.mouseDragged(with: event)
-            return
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        if pasteboardContainsImage(sender.draggingPasteboard) {
+            return .copy
         }
-        let currentScreen = window.convertPoint(toScreen: event.locationInWindow)
-        let dx = currentScreen.x - session.startScreen.x
-        let dy = currentScreen.y - session.startScreen.y
-
-        if !session.didDrag, hypot(dx, dy) >= 2.5 {
-            session.didDrag = true
-            NSCursor.closedHand.push()
-        }
-
-        if session.didDrag {
-            blankSession = session
-            window.setFrameOrigin(NSPoint(
-                x: session.startOrigin.x + dx,
-                y: session.startOrigin.y + dy
-            ))
-        }
+        return super.draggingEntered(sender)
     }
 
-    override func mouseUp(with event: NSEvent) {
-        guard let session = blankSession else {
-            super.mouseUp(with: event)
-            return
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        if insertImagesFromPasteboardIfPresent(sender.draggingPasteboard) {
+            return true
         }
-        blankSession = nil
+        return super.performDragOperation(sender)
+    }
 
-        if session.didDrag {
-            NSCursor.pop()
-            onWindowDragEnded?()
-        } else {
-            window?.makeFirstResponder(self)
-            if let layoutManager, let textContainer, !string.isEmpty {
-                let local = convert(session.downEvent.locationInWindow, from: nil)
-                let pt = NSPoint(
-                    x: local.x - textContainerOrigin.x,
-                    y: local.y - textContainerOrigin.y
-                )
-                var fraction: CGFloat = 0
-                var charIdx = layoutManager.characterIndex(
-                    for: pt,
-                    in: textContainer,
-                    fractionOfDistanceBetweenInsertionPoints: &fraction
-                )
-                let len = (string as NSString).length
-                if fraction > 0.5, charIdx < len {
-                    let ch = (string as NSString).character(at: charIdx)
-                    if ch != 10 && ch != 13 {
-                        charIdx += 1
+    private func pasteboardContainsImage(_ pb: NSPasteboard) -> Bool {
+        if let urls = pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL],
+           urls.contains(where: { Self.supportedImageExtensions.contains($0.pathExtension.lowercased()) }) {
+            return true
+        }
+        let hasPlainString = (pb.string(forType: .string)?.isEmpty == false)
+        if !hasPlainString, NSImage(pasteboard: pb) != nil {
+            return true
+        }
+        return false
+    }
+
+    private func insertImagesFromPasteboardIfPresent(_ pb: NSPasteboard) -> Bool {
+        guard let saveAttachment = onSaveImageAttachment else { return false }
+
+        // 1. Check copied/dragged local image file URLs first
+        if let urls = pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] {
+            let imageURLs = urls.filter { Self.supportedImageExtensions.contains($0.pathExtension.lowercased()) }
+            if !imageURLs.isEmpty {
+                var tokens: [String] = []
+                for url in imageURLs {
+                    if let data = try? Data(contentsOf: url),
+                       let rel = saveAttachment(data, url.pathExtension.lowercased()) {
+                        let name = url.deletingPathExtension().lastPathComponent
+                        let alt = name.isEmpty ? "图片" : name
+                        tokens.append("![\(alt)](\(rel))")
                     }
                 }
-                setSelectedRange(NSRange(location: min(charIdx, len), length: 0))
-            } else {
-                let end = (string as NSString).length
-                setSelectedRange(NSRange(location: end, length: 0))
+                if !tokens.isEmpty {
+                    insertMarkdownTokens(tokens)
+                    return true
+                }
             }
+        }
+
+        // 2. If pasteboard has plain text (e.g. copied rich text/code), prefer text paste; otherwise check bitmap image
+        if let plain = pb.string(forType: .string), !plain.isEmpty {
+            return false
+        }
+
+        if let pngData = pb.data(forType: .png),
+           let rel = saveAttachment(pngData, "png") {
+            insertMarkdownTokens(["![图片](\(rel))"])
+            return true
+        }
+
+        if let image = NSImage(pasteboard: pb),
+           let tiff = image.tiffRepresentation,
+           let rep = NSBitmapImageRep(data: tiff),
+           let pngData = rep.representation(using: .png, properties: [:]),
+           let rel = saveAttachment(pngData, "png") {
+            insertMarkdownTokens(["![图片](\(rel))"])
+            return true
+        }
+
+        return false
+    }
+
+    private func insertMarkdownTokens(_ tokens: [String]) {
+        guard !tokens.isEmpty else { return }
+        let current = string as NSString
+        let sel = selectedRange()
+        let safeLoc = min(sel.location, current.length)
+        let prefixNeedsNewline = safeLoc > 0 && current.character(at: safeLoc - 1) != 10
+        let endLoc = min(sel.location + sel.length, current.length)
+        let suffixNeedsNewline = endLoc < current.length && current.character(at: endLoc) != 10
+
+        let joined = (prefixNeedsNewline ? "\n" : "")
+            + tokens.joined(separator: "\n")
+            + (suffixNeedsNewline ? "\n" : "\n")
+
+        if shouldChangeText(in: sel, replacementString: joined) {
+            replaceCharacters(in: sel, with: joined)
+            didChangeText()
+            let newCursor = min((string as NSString).length, safeLoc + (joined as NSString).length)
+            setSelectedRange(NSRange(location: newCursor, length: 0))
+            scrollRangeToVisible(NSRange(location: newCursor, length: 0))
         }
     }
 }
@@ -139,7 +145,8 @@ struct PaperTextEditor: NSViewRepresentable {
     var tagColor: NSColor = NSColor(hex: 0x666E73)
     var insertionColor: NSColor = NSColor(hex: 0xB53826)
     var autoFocus: Bool = true
-    var onWindowDragEnded: (() -> Void)? = nil
+    var suppressCursorRects: Bool = false
+    var onSaveImageAttachment: ((Data, String) -> String?)? = nil
 
     func makeCoordinator() -> Coordinator {
         Coordinator(self)
@@ -156,8 +163,10 @@ struct PaperTextEditor: NSViewRepresentable {
         scrollView.focusRingType = .none
         scrollView.contentView.drawsBackground = false
 
-        let textView = DraggablePaperTextView()
-        textView.onWindowDragEnded = onWindowDragEnded
+        let textView = WritingPaperTextView()
+        textView.suppressCursorRects = suppressCursorRects
+        textView.onSaveImageAttachment = onSaveImageAttachment
+        textView.registerForDraggedTypes([.png, .tiff, .fileURL])
         textView.delegate = context.coordinator
         textView.isRichText = true
         textView.importsGraphics = false
@@ -176,7 +185,7 @@ struct PaperTextEditor: NSViewRepresentable {
         textView.isVerticallyResizable = true
         textView.isHorizontallyResizable = false
         textView.autoresizingMask = [.width]
-        textView.textContainerInset = NSSize(width: 0, height: 4)
+        textView.textContainerInset = NSSize(width: 22, height: 12)
         textView.textContainer?.lineFragmentPadding = 0
         textView.textContainer?.widthTracksTextView = true
         textView.textContainer?.containerSize = NSSize(
@@ -208,8 +217,9 @@ struct PaperTextEditor: NSViewRepresentable {
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         context.coordinator.parent = self
-        guard let textView = scrollView.documentView as? DraggablePaperTextView else { return }
-        textView.onWindowDragEnded = onWindowDragEnded
+        guard let textView = scrollView.documentView as? WritingPaperTextView else { return }
+        textView.suppressCursorRects = suppressCursorRects
+        textView.onSaveImageAttachment = onSaveImageAttachment
         textView.insertionPointColor = insertionColor
         guard !textView.hasMarkedText() else { return }
 

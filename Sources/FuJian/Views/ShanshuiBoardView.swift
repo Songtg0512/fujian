@@ -109,7 +109,10 @@ struct ShanshuiBoardView: View {
     // MARK: - Top Header Bar
 
     private var headerBar: some View {
-        let btnCorner: CGFloat = palette.isKawaii ? 10 : 6
+        let btnCorner: CGFloat = palette.isKawaii ? 9 : 6
+        let btnHeight: CGFloat = 30
+        let btnBorderWidth: CGFloat = palette.isManga ? 1.5 : 0.85
+
         return HStack(spacing: 8) {
             XilingSealStamp(
                 text: palette.copy.brandBadge,
@@ -139,40 +142,45 @@ struct ShanshuiBoardView: View {
                 if !store.completedNotes.isEmpty {
                     Button(action: actions.clearCompleted) {
                         Text("\(palette.copy.clearCompletedPrefix) (\(store.completedNotes.count))")
-                            .font(FuJianTypography.bodyFont(11.5, mode: fontMode))
+                            .font(FuJianTypography.titleFont(11.5, mode: fontMode))
                             .foregroundStyle(palette.sealRed)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 4.5)
+                            .padding(.horizontal, 11)
+                            .frame(height: btnHeight)
                             .background(
                                 RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
                                     .fill(palette.sealRedWash)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
-                                            .strokeBorder(palette.sealRed.opacity(0.45), lineWidth: 0.8)
-                                    )
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
+                                    .strokeBorder(palette.sealRed.opacity(0.55), lineWidth: btnBorderWidth)
                             )
                     }
                     .buttonStyle(.plain)
+                    .pointingHandCursor()
                 }
             } else {
                 Button {
                     preferences.hideCompletedOnBoard.toggle()
                 } label: {
                     Text(preferences.hideCompletedOnBoard ? palette.copy.hiddenCompletedLabel : palette.copy.hideCompletedLabel)
-                        .font(FuJianTypography.bodyFont(11.5, mode: fontMode))
-                        .foregroundStyle(palette.inkDan)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 4.5)
+                        .font(FuJianTypography.titleFont(11.5, mode: fontMode))
+                        .foregroundStyle(preferences.hideCompletedOnBoard ? palette.sealRed : palette.inkNong)
+                        .padding(.horizontal, 11)
+                        .frame(height: btnHeight)
                         .background(
                             RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
-                                .fill(preferences.hideCompletedOnBoard ? palette.inkWash : Color.clear)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
-                                        .strokeBorder(palette.boardBorder, lineWidth: palette.isManga ? 1.4 : 0.8)
+                                .fill(preferences.hideCompletedOnBoard ? palette.sealRedWash : palette.seamBg.opacity(0.75))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
+                                .strokeBorder(
+                                    preferences.hideCompletedOnBoard ? palette.sealRed.opacity(0.6) : palette.boardBorder,
+                                    lineWidth: btnBorderWidth
                                 )
                         )
                 }
                 .buttonStyle(.plain)
+                .pointingHandCursor()
             }
 
             Button {
@@ -184,60 +192,72 @@ struct ShanshuiBoardView: View {
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: "plus")
-                        .font(.system(size: 10, weight: .bold))
+                        .font(.system(size: 10.2, weight: .bold))
                     Text(palette.copy.newNoteShort)
-                        .font(FuJianTypography.titleFont(12, mode: fontMode))
+                        .font(FuJianTypography.titleFont(11.5, mode: fontMode))
                 }
                 .foregroundStyle(palette.pillActiveText)
-                .padding(.horizontal, 11)
-                .padding(.vertical, 5)
+                .padding(.horizontal, 12)
+                .frame(height: btnHeight)
                 .background(
                     RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
                         .fill(palette.pillActiveBg)
                 )
-                .overlay {
-                    if palette.isManga {
-                        RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
-                            .strokeBorder(Color(hex: 0x111111), lineWidth: 1.6)
-                    }
-                }
+                .overlay(
+                    RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
+                        .strokeBorder(
+                            palette.isManga ? Color(hex: 0x111111) : palette.pillActiveBg,
+                            lineWidth: palette.isManga ? 1.6 : 0.85
+                        )
+                )
             }
             .buttonStyle(.plain)
+            .pointingHandCursor()
 
             Button(action: actions.openSettings) {
-                HStack(spacing: 3) {
+                HStack(spacing: 4) {
                     Image(systemName: "slider.horizontal.3")
                         .font(.system(size: 10.5, weight: .medium))
                     Text(palette.copy.settingsShort)
                         .font(FuJianTypography.titleFont(11.5, mode: fontMode))
                 }
                 .foregroundStyle(palette.inkNong)
-                .padding(.horizontal, 8.5)
-                .padding(.vertical, 4.5)
+                .padding(.horizontal, 11)
+                .frame(height: btnHeight)
                 .background(
                     RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
-                        .strokeBorder(palette.boardBorder, lineWidth: palette.isManga ? 1.4 : 0.85)
+                        .fill(palette.seamBg.opacity(0.75))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
+                        .strokeBorder(palette.boardBorder, lineWidth: btnBorderWidth)
                 )
             }
             .buttonStyle(.plain)
+            .pointingHandCursor()
             .help("打开\(palette.copy.settingsTitle)")
 
             Button(action: actions.closeBoard) {
-                HStack(spacing: 3) {
+                HStack(spacing: 4) {
                     Text(palette.copy.closeShort)
                         .font(FuJianTypography.titleFont(11.5, mode: fontMode))
                     Image(systemName: "xmark")
-                        .font(.system(size: 9.5, weight: .bold))
+                        .font(.system(size: 9.8, weight: .bold))
                 }
-                .foregroundStyle(palette.inkDan)
-                .padding(.horizontal, 8.5)
-                .padding(.vertical, 4.5)
+                .foregroundStyle(palette.inkNong)
+                .padding(.horizontal, 11)
+                .frame(height: btnHeight)
                 .background(
                     RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
                         .fill(palette.inkWash)
                 )
+                .overlay(
+                    RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
+                        .strokeBorder(palette.boardBorder, lineWidth: btnBorderWidth)
+                )
             }
             .buttonStyle(.plain)
+            .pointingHandCursor()
             .help("收起（Esc）")
         }
         .frame(height: BoardMetrics.headerHeight - 6)

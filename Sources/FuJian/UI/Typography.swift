@@ -167,7 +167,7 @@ enum FuJianTypography {
         while searchIndex < nsString.length {
             let lineRange = nsString.lineRange(for: NSRange(location: searchIndex, length: 0))
             let lineText = nsString.substring(with: lineRange).trimmingCharacters(in: .whitespacesAndNewlines)
-            if !lineText.isEmpty {
+            if !lineText.isEmpty && !lineText.hasPrefix("![") {
                 storage.addAttributes(
                     [
                         .font: titleFont,
@@ -181,7 +181,48 @@ enum FuJianTypography {
             searchIndex = NSMaxRange(lineRange)
         }
 
-        if let regex = try? NSRegularExpression(pattern: "#[\\p{L}\\p{N}_\\-]{1,32}") {
+        // Live Markdown syntax highlighting (headings, inline code, bold, quotes, image tokens)
+        if let headingRegex = try? NSRegularExpression(pattern: "^#{1,6}\\s+.+$", options: [.anchorsMatchLines]) {
+            let headingFont = nsTitleFont(size + 1.5, mode: mode)
+            for match in headingRegex.matches(in: string, range: fullRange) {
+                storage.addAttributes([.font: headingFont, .foregroundColor: titleColor], range: match.range)
+            }
+        }
+
+        if let boldRegex = try? NSRegularExpression(pattern: "\\*\\*[^*\\n]+\\*\\*") {
+            let boldFont = nsTitleFont(size, mode: mode)
+            for match in boldRegex.matches(in: string, range: fullRange) {
+                storage.addAttributes([.font: boldFont, .foregroundColor: titleColor], range: match.range)
+            }
+        }
+
+        if let codeRegex = try? NSRegularExpression(pattern: "`[^`\\n]+`") {
+            let mono = NSFont.monospacedSystemFont(ofSize: max(12, size - 1.5), weight: .medium)
+            for match in codeRegex.matches(in: string, range: fullRange) {
+                storage.addAttributes(
+                    [
+                        .font: mono,
+                        .backgroundColor: tagColor.withAlphaComponent(0.12)
+                    ],
+                    range: match.range
+                )
+            }
+        }
+
+        if let quoteRegex = try? NSRegularExpression(pattern: "^>\\s*.+$", options: [.anchorsMatchLines]) {
+            for match in quoteRegex.matches(in: string, range: fullRange) {
+                storage.addAttribute(.foregroundColor, value: tagColor, range: match.range)
+            }
+        }
+
+        if let imageRegex = try? NSRegularExpression(pattern: #"!\[[^\]]*\]\([^)\s]+\)"#) {
+            let mono = NSFont.monospacedSystemFont(ofSize: max(11.5, size - 2.5), weight: .regular)
+            for match in imageRegex.matches(in: string, range: fullRange) {
+                storage.addAttributes([.font: mono, .foregroundColor: tagColor], range: match.range)
+            }
+        }
+
+        if let regex = try? NSRegularExpression(pattern: "(?<![#\\p{L}\\p{N}])#[\\p{L}\\p{N}_\\-]{1,32}") {
             for match in regex.matches(in: string, range: fullRange) {
                 let token = nsString.substring(with: match.range)
                 let body = token.dropFirst()

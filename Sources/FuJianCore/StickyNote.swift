@@ -122,7 +122,21 @@ public struct StickyNote: Identifiable, Codable, Equatable, Sendable {
 
     public var displayTitle: String {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? "空白宣笺" : trimmed
+        if !trimmed.isEmpty {
+            return trimmed
+        }
+        if hasImages {
+            return "图片便笺"
+        }
+        return "空白宣笺"
+    }
+
+    public var imageReferences: [NoteImageRef] {
+        NoteText.imageReferences(in: content)
+    }
+
+    public var hasImages: Bool {
+        !imageReferences.isEmpty
     }
 
     /// Concise title used on the edge title slip (宣纸题签耳).
@@ -177,12 +191,28 @@ public struct StickyNote: Identifiable, Codable, Equatable, Sendable {
     }
 }
 
+public struct NoteImageRef: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let alt: String
+    public let path: String
+    public let markdownToken: String
+
+    public init(id: String, alt: String, path: String, markdownToken: String) {
+        self.id = id
+        self.alt = alt
+        self.path = path
+        self.markdownToken = markdownToken
+    }
+}
+
 public enum NoteLineKind: Equatable, Sendable {
     case heading(Int)
     case checkbox(Bool)
     case bullet
+    case numbered(String)
     case quote
     case code
+    case image(alt: String, path: String)
     case divider
     case empty
     case text
@@ -230,8 +260,16 @@ public enum NoteText {
                 result.append(NoteLine(id: index, kind: .divider, text: ""))
                 continue
             }
+            if let img = standaloneImageParts(trimmed) {
+                result.append(NoteLine(id: index, kind: .image(alt: img.alt, path: img.path), text: img.alt))
+                continue
+            }
             if let checkbox = checkboxParts(trimmed) {
                 result.append(NoteLine(id: index, kind: .checkbox(checkbox.checked), text: checkbox.text))
+                continue
+            }
+            if let numbered = numberedParts(trimmed) {
+                result.append(NoteLine(id: index, kind: .numbered(numbered.prefix), text: numbered.text))
                 continue
             }
             if let bullet = bulletText(trimmed) {
@@ -255,10 +293,12 @@ public enum NoteText {
     private static func isMeaningfulContentLine(_ line: NoteLine) -> Bool {
         guard line.kind != .empty, line.kind != .divider else { return false }
         switch line.kind {
-        case .text, .bullet, .quote:
-            return !isOnlyTags(line.text)
+        case .image:
+            return false
+        case .text, .bullet, .numbered, .quote:
+            return !isOnlyTags(line.text) && !cleanInline(line.text).isEmpty
         default:
-            return true
+            return !cleanInline(line.text).isEmpty
         }
     }
 
@@ -267,7 +307,10 @@ public enum NoteText {
         if let first = parsed.first(where: isMeaningfulContentLine) {
             return cleanInline(first.text)
         }
-        if let fallback = parsed.first(where: { $0.kind != .empty && $0.kind != .divider }) {
+        if let fallback = parsed.first(where: {
+            if case .image = $0.kind { return false }
+            return $0.kind != .empty && $0.kind != .divider && !cleanInline($0.text).isEmpty
+        }) {
             return cleanInline(fallback.text)
         }
         return ""
@@ -276,7 +319,7 @@ public enum NoteText {
     public static func bodyLines(from content: String) -> [NoteLine] {
         let all = lines(from: content)
         guard let titleIndex = all.firstIndex(where: isMeaningfulContentLine) else {
-            return []
+            return all.filter { $0.kind != .empty }
         }
         var body = Array(all.dropFirst(titleIndex + 1))
         while body.first?.kind == .empty { body.removeFirst() }
@@ -286,7 +329,7 @@ public enum NoteText {
     public static func bodyLinesForDisplay(from content: String) -> [NoteLine] {
         var result = bodyLines(from: content).filter { line in
             switch line.kind {
-            case .text, .bullet, .quote:
+            case .text, .bullet, .numbered, .quote:
                 return !isOnlyTags(line.text)
             default:
                 return true
@@ -301,11 +344,17 @@ public enum NoteText {
         for line in bodyLinesForDisplay(from: content) {
             switch line.kind {
             case .heading, .text, .quote:
-                output.append(cleanInline(line.text))
+                let cleaned = cleanInline(line.text)
+                if !cleaned.isEmpty { output.append(cleaned) }
             case .checkbox(let checked):
                 output.append((checked ? "☑ " : "☐ ") + cleanInline(line.text))
             case .bullet:
                 output.append("• " + cleanInline(line.text))
+            case .numbered(let prefix):
+                output.append("\(prefix) " + cleanInline(line.text))
+            case .image(let alt, _):
+                let label = alt.trimmingCharacters(in: .whitespacesAndNewlines)
+                output.append(label.isEmpty || label == "图片" || label == "插图" ? "[图片]" : "[图片: \(label)]")
             case .divider, .empty:
                 continue
             case .code:
@@ -386,6 +435,12 @@ public enum NoteText {
             case .bullet:
                 guard !isOnlyTags(line.text) else { continue }
                 output.append("• " + cleanInline(line.text))
+            case .numbered(let prefix):
+                guard !isOnlyTags(line.text) else { continue }
+                output.append("\(prefix) " + cleanInline(line.text))
+            case .image(let alt, _):
+                let label = alt.trimmingCharacters(in: .whitespacesAndNewlines)
+                output.append(label.isEmpty ? "[图片]" : "[图片: \(label)]")
             case .divider, .empty:
                 output.append("")
             case .code:
@@ -506,12 +561,70 @@ public enum NoteText {
         return nil
     }
 
+    private static let imageMarkdownRegex = try? NSRegularExpression(
+        pattern: #"!\[([^\]]*)\]\(([^)\s]+)\)"#
+    )
+
+    public static func imageReferences(in content: String) -> [NoteImageRef] {
+        guard let regex = imageMarkdownRegex else { return [] }
+        let ns = content as NSString
+        let range = NSRange(location: 0, length: ns.length)
+        return regex.matches(in: content, range: range).enumerated().compactMap { idx, match in
+            guard match.numberOfRanges >= 3 else { return nil }
+            let token = ns.substring(with: match.range)
+            let alt = ns.substring(with: match.range(at: 1))
+            let rawPath = ns.substring(with: match.range(at: 2)).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !rawPath.isEmpty else { return nil }
+            return NoteImageRef(
+                id: "\(idx)-\(rawPath)",
+                alt: alt,
+                path: rawPath,
+                markdownToken: token
+            )
+        }
+    }
+
+    public static func toggleCheckbox(in content: String, atLineIndex lineIndex: Int) -> String {
+        var rawLines = content.components(separatedBy: "\n")
+        guard rawLines.indices.contains(lineIndex) else { return content }
+        let line = rawLines[lineIndex]
+        if let r = line.range(of: "[ ] ") {
+            rawLines[lineIndex].replaceSubrange(r, with: "[x] ")
+        } else if let r = line.range(of: "[x] ") {
+            rawLines[lineIndex].replaceSubrange(r, with: "[ ] ")
+        } else if let r = line.range(of: "[X] ") {
+            rawLines[lineIndex].replaceSubrange(r, with: "[ ] ")
+        }
+        return rawLines.joined(separator: "\n")
+    }
+
+    private static func standaloneImageParts(_ line: String) -> (alt: String, path: String)? {
+        guard let regex = imageMarkdownRegex else { return nil }
+        let ns = line as NSString
+        let full = NSRange(location: 0, length: ns.length)
+        guard let match = regex.firstMatch(in: line, range: full),
+              match.range.location == 0,
+              match.range.length == ns.length,
+              match.numberOfRanges >= 3 else {
+            return nil
+        }
+        let alt = ns.substring(with: match.range(at: 1))
+        let path = ns.substring(with: match.range(at: 2))
+        return (alt, path)
+    }
+
+    private static func numberedParts(_ line: String) -> (prefix: String, text: String)? {
+        guard let range = line.range(of: #"^\d{1,3}\.\s+"#, options: .regularExpression) else {
+            return nil
+        }
+        let prefix = String(line[..<range.upperBound]).trimmingCharacters(in: .whitespaces)
+        let text = String(line[range.upperBound...]).trimmingCharacters(in: .whitespaces)
+        return (prefix, text)
+    }
+
     private static func bulletText(_ line: String) -> String? {
         for marker in ["- ", "* ", "+ "] where line.hasPrefix(marker) {
             return String(line.dropFirst(marker.count)).trimmingCharacters(in: .whitespaces)
-        }
-        if let range = line.range(of: #"^\d{1,3}\.\s+"#, options: .regularExpression) {
-            return String(line[range.upperBound...]).trimmingCharacters(in: .whitespaces)
         }
         return nil
     }

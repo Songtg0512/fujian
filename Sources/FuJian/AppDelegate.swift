@@ -41,6 +41,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         false
     }
 
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        statusPopover.close(animated: false)
+        controller?.openAllNotesShowingHistory()
+        return true
+    }
+
     private func bindHotKeys() {
         preferences.$newNoteHotKey
             .receive(on: RunLoop.main)
@@ -77,22 +83,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 animeMode: preferences.animeThemeMode
             )
             button.imagePosition = .imageOnly
-            button.toolTip = "浮笺 · 点击展开快捷面板"
+            button.toolTip = statusItemToolTip(for: preferences.visualStyle, animeMode: preferences.animeThemeMode)
             button.setAccessibilityLabel("浮笺")
             button.target = self
-            button.action = #selector(toggleStatusPopover(_:))
+            button.action = #selector(handleStatusItemClick(_:))
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         }
 
         Publishers.CombineLatest(preferences.$visualStyle, preferences.$animeThemeMode)
             .receive(on: RunLoop.main)
             .sink { [weak self] style, animeMode in
-                self?.statusItem?.button?.image = MenuBarIcon.make(style: style, animeMode: animeMode)
+                guard let self else { return }
+                self.statusItem?.button?.image = MenuBarIcon.make(style: style, animeMode: animeMode)
+                self.statusItem?.button?.toolTip = self.statusItemToolTip(for: style, animeMode: animeMode)
             }
             .store(in: &cancellables)
     }
 
-    @objc private func toggleStatusPopover(_ sender: Any?) {
+    private func statusItemToolTip(for style: VisualStyle, animeMode: AnimeThemeMode) -> String {
+        if style == .anime {
+            let boardName = animeMode == .manga ? "漫格总览" : "手账总览"
+            return "浮笺 · 左键直接打开\(boardName)（含历史记录），右键打开快捷面板"
+        }
+        return "浮笺 · 左键直接展开山水笺匣（含历史已毕），右键打开快捷面板"
+    }
+
+    @objc private func handleStatusItemClick(_ sender: Any?) {
+        let event = NSApp.currentEvent
+        let isSecondaryClick = event?.type == .rightMouseUp
+            || event?.type == .rightMouseDown
+            || (event?.modifierFlags.contains(.control) == true)
+
+        if isSecondaryClick {
+            toggleStatusPopover()
+        } else {
+            statusPopover.close(animated: false)
+            controller?.toggleAllNotesShowingHistory()
+        }
+    }
+
+    private func toggleStatusPopover() {
         guard let button = statusItem?.button,
               let store,
               let preferences,
@@ -104,7 +134,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             preferences: preferences,
             seamState: controller.seamState,
             onNewNote: { [weak self] in self?.newNote() },
-            onToggleBoard: { [weak self] in self?.toggleAllNotes() },
+            onToggleBoard: { [weak self] in self?.controller?.toggleAllNotesShowingHistory() },
             onOpenSettings: { [weak self] in self?.openSettings() },
             onRevealStorage: { [weak self] in self?.revealNotes() },
             onResetPosition: { [weak self] in self?.resetPosition() },
