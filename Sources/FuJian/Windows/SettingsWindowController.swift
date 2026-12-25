@@ -13,9 +13,12 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     func show(
         store: NoteStore,
         preferences: AppPreferences,
+        updateManager: UpdateManager,
         onResetPosition: @escaping () -> Void,
         onRevealStorage: @escaping () -> Void,
-        onPreviewDueAlert: @escaping () -> Void = {}
+        onPreviewPeekStyle: @escaping () -> Void = {},
+        onPreviewDueAlert: @escaping () -> Void = {},
+        onCheckUpdates: @escaping () -> Void = {}
     ) {
         if let existing = window {
             if existing.isMiniaturized {
@@ -60,9 +63,12 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         let view = SettingsView(
             store: store,
             preferences: preferences,
+            updateManager: updateManager,
             onResetPosition: onResetPosition,
             onRevealStorage: onRevealStorage,
+            onPreviewPeekStyle: onPreviewPeekStyle,
             onPreviewDueAlert: onPreviewDueAlert,
+            onCheckUpdates: onCheckUpdates,
             onCloseWindow: { [weak self] in self?.close() },
             onMinimizeWindow: { [weak self] in self?.minimize() },
             onRecenterWindow: { [weak self] in self?.recenter() }

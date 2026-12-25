@@ -224,5 +224,32 @@ final class FuJianCoreTests: XCTestCase {
 
         let imageOnly = StickyNote(content: "![图片](\(savedRel))")
         XCTAssertEqual(imageOnly.displayTitle, "图片便笺")
+
+        let defaults = TagGroup.defaultGroups()
+        XCTAssertEqual(defaults.map { $0.displayName(for: .shanshui) }, ["案头", "待办", "灵感", "拾遗"])
+        XCTAssertEqual(defaults.map { $0.displayName(for: .anime, animeMode: .kawaii) }, ["日常", "打卡", "脑洞", "随手贴"])
+        XCTAssertEqual(defaults.map { $0.displayName(for: .anime, animeMode: .manga) }, ["主线", "任务", "脑洞", "速记"])
+
+        let animeTagged = store.addNote(content: "新番分镜构思 #脑洞")
+        XCTAssertEqual(store.resolvedGroup(for: animeTagged).id, "idea")
+    }
+
+    func testSemanticVersionAndGitHubReleaseChecksumParsing() throws {
+        let v130 = try XCTUnwrap(SemanticVersion(parsing: "v1.3.0"))
+        let v140 = try XCTUnwrap(SemanticVersion(parsing: "1.4.0"))
+        let v1100 = try XCTUnwrap(SemanticVersion(parsing: "v1.10.0"))
+        XCTAssertLessThan(v130, v140)
+        XCTAssertLessThan(v140, v1100)
+        XCTAssertEqual(v140.normalizedTag, "v1.4.0")
+
+        let sums = """
+        01d12d5819435463376a7b2fd535a476167f39d861e0ee046685d82e338cbf52  FuJian-v1.4.0-macOS-universal.dmg
+        2bc21035fc77c0dad170f094b91b76d26b8c8e2e16e5c61888381008c67476d7  FuJian-v1.4.0-macOS-universal.zip
+        """
+        let zipHash = GitHubReleaseManifest.parseSHA256Checksum(
+            from: sums,
+            forAssetName: "FuJian-v1.4.0-macOS-universal.zip"
+        )
+        XCTAssertEqual(zipHash, "2bc21035fc77c0dad170f094b91b76d26b8c8e2e16e5c61888381008c67476d7")
     }
 }

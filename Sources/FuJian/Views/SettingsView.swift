@@ -63,9 +63,12 @@ enum SettingsSection: String, CaseIterable, Identifiable {
 struct SettingsView: View {
     @ObservedObject var store: NoteStore
     @ObservedObject var preferences: AppPreferences
+    @ObservedObject var updateManager: UpdateManager
     let onResetPosition: () -> Void
     let onRevealStorage: () -> Void
+    var onPreviewPeekStyle: () -> Void = {}
     var onPreviewDueAlert: () -> Void = {}
+    var onCheckUpdates: () -> Void = {}
     var onCloseWindow: () -> Void = {}
     var onMinimizeWindow: () -> Void = {}
     var onRecenterWindow: () -> Void = {}
@@ -497,9 +500,18 @@ struct SettingsView: View {
 
                 if palette.isAnime {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("悬停展开气泡造型（四式可选）")
-                            .font(FuJianTypography.titleFont(13, mode: fontMode))
-                            .foregroundStyle(palette.inkJiao)
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("边缘悬停预览卡片（四式可选）")
+                                    .font(FuJianTypography.titleFont(13, mode: fontMode))
+                                    .foregroundStyle(palette.inkJiao)
+                                Text("鼠标移至屏幕边缘贴边微签时，在旁边单独弹出的便签预览造型（点击下方卡片即可真机试览）")
+                                    .font(FuJianTypography.bodyFont(10.8, mode: fontMode))
+                                    .foregroundStyle(palette.inkDan)
+                            }
+                            Spacer()
+                            previewTriggerButton(title: "试览悬停效果", action: onPreviewPeekStyle)
+                        }
 
                         LazyVGrid(
                             columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
@@ -512,9 +524,18 @@ struct SettingsView: View {
                     }
                 } else {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("单笺悬停展开形制（五式可选）")
-                            .font(FuJianTypography.titleFont(13, mode: fontMode))
-                            .foregroundStyle(palette.inkJiao)
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("边缘悬停预览卡片（五式可选）")
+                                    .font(FuJianTypography.titleFont(13, mode: fontMode))
+                                    .foregroundStyle(palette.inkJiao)
+                                Text("鼠标移至屏幕边缘贴边微签时，在旁边单独弹出的便签预览造型（点击下方卡片即可真机试览）")
+                                    .font(FuJianTypography.bodyFont(10.8, mode: fontMode))
+                                    .foregroundStyle(palette.inkDan)
+                            }
+                            Spacer()
+                            previewTriggerButton(title: "试览悬停效果", action: onPreviewPeekStyle)
+                        }
 
                         LazyVGrid(
                             columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
@@ -611,38 +632,21 @@ struct SettingsView: View {
             if preferences.enableDueAlertPopup {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
-                        Text(palette.isAnime ? "动漫提醒弹窗样式（三式可选）" : "司晨提醒形制（五式可选）")
-                            .font(FuJianTypography.titleFont(13, mode: fontMode))
-                            .foregroundStyle(palette.inkJiao)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(palette.isAnime ? "定时到点提醒弹窗（三式可选）" : "定时到点提醒弹窗（五式可选）")
+                                .font(FuJianTypography.titleFont(13, mode: fontMode))
+                                .foregroundStyle(palette.inkJiao)
+                            Text("为便签设定提醒时间后，到点时自动在屏幕角落弹出的主动提醒卡片（点击下方卡片即可真机试览）")
+                                .font(FuJianTypography.bodyFont(10.8, mode: fontMode))
+                                .foregroundStyle(palette.inkDan)
+                        }
 
                         Spacer()
 
-                        Button(action: onPreviewDueAlert) {
-                            HStack(spacing: 4) {
-                                Text("试")
-                                    .font(FuJianTypography.sealFont(9.5, style: palette.visualStyle))
-                                    .foregroundStyle(Color(hex: 0xFAF7F0))
-                                    .frame(width: 14, height: 14)
-                                    .background(
-                                        RoundedRectangle(cornerRadius: 2.5, style: .continuous)
-                                            .fill(palette.sealRed)
-                                    )
-                                Text(palette.isAnime ? "试览提醒效果" : "试览响笺效果")
-                                    .font(FuJianTypography.bodyFont(11.2, mode: fontMode, weight: .medium))
-                                    .foregroundStyle(palette.sealRed)
-                            }
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 4)
-                            .background(
-                                RoundedRectangle(cornerRadius: palette.isKawaii ? 8 : 5, style: .continuous)
-                                    .fill(palette.sealRedWash)
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: palette.isKawaii ? 8 : 5, style: .continuous)
-                                    .strokeBorder(palette.sealRed.opacity(0.45), lineWidth: 0.8)
-                            )
-                        }
-                        .buttonStyle(.plain)
+                        previewTriggerButton(
+                            title: palette.isAnime ? "试览提醒效果" : "试览响笺效果",
+                            action: onPreviewDueAlert
+                        )
                     }
 
                     if palette.isAnime {
@@ -728,10 +732,41 @@ struct SettingsView: View {
         .buttonStyle(.plain)
     }
 
+    private func previewTriggerButton(title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Text("试")
+                    .font(FuJianTypography.sealFont(9.5, style: palette.visualStyle))
+                    .foregroundStyle(Color(hex: 0xFAF7F0))
+                    .frame(width: 14, height: 14)
+                    .background(
+                        RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                            .fill(palette.sealRed)
+                    )
+                Text(title)
+                    .font(FuJianTypography.bodyFont(11.2, mode: fontMode, weight: .medium))
+                    .foregroundStyle(palette.sealRed)
+            }
+            .padding(.horizontal, 9)
+            .padding(.vertical, 4)
+            .background(
+                RoundedRectangle(cornerRadius: palette.isKawaii ? 8 : 5, style: .continuous)
+                    .fill(palette.sealRedWash)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: palette.isKawaii ? 8 : 5, style: .continuous)
+                    .strokeBorder(palette.sealRed.opacity(0.45), lineWidth: 0.8)
+            )
+        }
+        .buttonStyle(.plain)
+        .pointingHandCursor()
+    }
+
     private func peekStyleCard(_ item: NotePeekStyle) -> some View {
         let selected = preferences.notePeekStyle == item
         return Button {
             preferences.notePeekStyle = item
+            DispatchQueue.main.async { onPreviewPeekStyle() }
         } label: {
             HStack(spacing: 10) {
                 PeekStyleDiagramIcon(style: item, palette: palette, isSelected: selected)
@@ -776,6 +811,7 @@ struct SettingsView: View {
         let selected = preferences.dueAlertStyle == item
         return Button {
             preferences.dueAlertStyle = item
+            DispatchQueue.main.async { onPreviewDueAlert() }
         } label: {
             HStack(spacing: 10) {
                 DueAlertStyleDiagramIcon(style: item, palette: palette, isSelected: selected)
@@ -866,6 +902,7 @@ struct SettingsView: View {
         let corner: CGFloat = palette.isKawaii ? 12 : 8
         return Button {
             preferences.animePeekStyle = item
+            DispatchQueue.main.async { onPreviewPeekStyle() }
         } label: {
             HStack(spacing: 10) {
                 AnimePeekStyleDiagramIcon(style: item, palette: palette, isSelected: selected)
@@ -911,6 +948,7 @@ struct SettingsView: View {
         let corner: CGFloat = palette.isKawaii ? 12 : 8
         return Button {
             preferences.animeAlertStyle = item
+            DispatchQueue.main.async { onPreviewDueAlert() }
         } label: {
             HStack(spacing: 10) {
                 AnimeAlertStyleDiagramIcon(style: item, palette: palette, isSelected: selected)
@@ -1155,14 +1193,15 @@ struct SettingsView: View {
     // MARK: - 4. 卷宗热键（无任何 Agent Skill 冗余项）
 
     private var groupsAndKeysFolio: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        let inboxTitle = palette.groupName(store.inboxGroup)
+        return VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Text("分类卷宗名录")
+                    Text(palette.isAnime ? (palette.isManga ? "分镜分类列表" : "手账分类列表") : "分类卷宗名录")
                         .font(FuJianTypography.titleFont(13, mode: fontMode))
                         .foregroundStyle(palette.inkJiao)
                     Spacer()
-                    Text("未指定分类的随手记自动归入「拾遗」")
+                    Text("未指定分类的随手记自动归入「\(inboxTitle)」")
                         .font(FuJianTypography.bodyFont(10.8, mode: fontMode))
                         .foregroundStyle(palette.inkDan)
                 }
@@ -1199,8 +1238,8 @@ struct SettingsView: View {
                     .foregroundStyle(palette.inkJiao)
 
                 hotKeyRow(
-                    title: "研墨题新笺",
-                    subtitle: "在任意应用中即刻唤出宣纸题笺窗",
+                    title: palette.isAnime ? palette.copy.newNoteShort : "研墨题新笺",
+                    subtitle: palette.isAnime ? "在任意应用中即刻唤出便签编辑窗" : "在任意应用中即刻唤出宣纸题笺窗",
                     binding: preferences.newNoteHotKey,
                     isRecording: recordingTarget == .newNote,
                     onRecord: { startRecording(.newNote) },
@@ -1208,8 +1247,8 @@ struct SettingsView: View {
                 )
 
                 hotKeyRow(
-                    title: "展卷 / 收卷",
-                    subtitle: "一键铺开或收拢全局山水笺匣",
+                    title: palette.isAnime ? "打开 / 收起总览" : "展卷 / 收卷",
+                    subtitle: palette.isAnime ? "一键展开或收起全局总览面板" : "一键铺开或收拢全局山水笺匣",
                     binding: preferences.toggleBoardHotKey,
                     isRecording: recordingTarget == .toggleBoard,
                     onRecord: { startRecording(.toggleBoard) },
@@ -1230,28 +1269,133 @@ struct SettingsView: View {
                     }
                 )
             )
+
+            WusilanRule(palette: palette)
+
+            updatePushSettingsBlock
+        }
+    }
+
+    private var updatePushSettingsBlock: some View {
+        let btnCorner: CGFloat = palette.isKawaii ? 9 : 5.5
+        let hasNew = updateManager.availableUpdate
+        return VStack(alignment: .leading, spacing: 11) {
+            folioSwitchRow(
+                title: "自动检查并推送新版本更新",
+                subtitle: "后台静默检测 GitHub Releases 新版本，有更新时自动弹出升级提醒并支持一键替换重启",
+                isOn: $preferences.autoCheckUpdates
+            )
+
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text("当前版本 v\(updateManager.currentVersionString)")
+                            .font(FuJianTypography.titleFont(12.5, mode: fontMode, weight: .semibold))
+                            .foregroundStyle(palette.inkJiao)
+
+                        if let info = hasNew {
+                            Text("新版本 \(info.tag) 可更新")
+                                .font(FuJianTypography.bodyFont(10.5, mode: fontMode, weight: .semibold))
+                                .foregroundStyle(palette.sealRed)
+                                .padding(.horizontal, 6.5)
+                                .padding(.vertical, 1.5)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                        .fill(palette.sealRedWash)
+                                )
+                        }
+                    }
+
+                    Text(updateStatusCaption)
+                        .font(FuJianTypography.bodyFont(10.8, mode: fontMode))
+                        .foregroundStyle(palette.inkDan)
+                }
+
+                Spacer()
+
+                Button(action: onCheckUpdates) {
+                    HStack(spacing: 4.5) {
+                        Image(systemName: hasNew != nil ? "arrow.down.circle.fill" : "arrow.triangle.2.circlepath")
+                            .font(.system(size: 10.5, weight: .semibold))
+                        Text(hasNew.map { "查看并升级 \($0.tag)" } ?? "检查更新")
+                            .font(FuJianTypography.titleFont(11.4, mode: fontMode, weight: .semibold))
+                    }
+                    .foregroundStyle(
+                        hasNew != nil
+                            ? (palette.isManga ? Color(hex: 0x111111) : Color(hex: 0xFAF7F0))
+                            : palette.inkJiao
+                    )
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 5.5)
+                    .background(
+                        RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
+                            .fill(
+                                hasNew != nil
+                                    ? (palette.isManga ? Color(hex: 0xFFE600) : palette.sealRed)
+                                    : palette.seamBg
+                            )
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
+                            .strokeBorder(
+                                hasNew != nil
+                                    ? (palette.isManga ? Color(hex: 0x111111) : palette.sealRed)
+                                    : palette.boardBorder,
+                                lineWidth: palette.isManga ? 1.4 : 0.85
+                            )
+                    )
+                }
+                .buttonStyle(.plain)
+                .pointingHandCursor()
+            }
+        }
+    }
+
+    private var updateStatusCaption: String {
+        switch updateManager.phase {
+        case .checking:
+            return "正在连接 GitHub Releases 检查更新…"
+        case .upToDate(let ver, _):
+            return "已是最新版本（v\(ver)）"
+        case .updateAvailable(let info):
+            return "已发布 \(info.tag)，支持 SHA-256 校验后一键自动替换重启"
+        case .downloading(_, let pct, _, _):
+            return String(format: "正在下载更新包（%.0f%%）…", pct * 100)
+        case .verifying:
+            return "正在校验安装包 SHA-256 摘要…"
+        case .installing:
+            return "正在安装更新并准备重启…"
+        case .manualReplaceReady(let info, _):
+            return "\(info.tag) 已下载完成，请在访达中拖入应用程序覆盖"
+        case .error(let msg, _):
+            return msg
+        case .idle:
+            return "点击右侧「检查更新」可立即向 GitHub 查询最新发行包"
         }
     }
 
     private func groupLedgerRow(_ grp: TagGroup, isFirst: Bool, isLast: Bool) -> some View {
         let wash = palette.cardStyle(for: grp.defaultColor)
         let activeNotesInGroup = store.activeNotes.filter { store.resolvedGroup(for: $0).id == grp.id }.count
+        let gName = palette.groupName(grp)
+        let gSeal = palette.groupSeal(grp)
+        let inboxTitle = palette.groupName(store.inboxGroup)
 
         return HStack(spacing: 10) {
-            Text(grp.sealCharacter)
-                .font(FuJianTypography.sealFont(11.5))
+            Text(gSeal)
+                .font(FuJianTypography.sealFont(11.5, style: palette.visualStyle))
                 .frame(width: 23, height: 23)
                 .background(
-                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    RoundedRectangle(cornerRadius: palette.isKawaii ? 6 : 4, style: .continuous)
                         .fill(wash.tabFill)
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 4, style: .continuous)
-                        .strokeBorder(wash.border, lineWidth: 0.85)
+                    RoundedRectangle(cornerRadius: palette.isKawaii ? 6 : 4, style: .continuous)
+                        .strokeBorder(palette.isManga ? Color(hex: 0x111111) : wash.border, lineWidth: palette.isManga ? 1.3 : 0.85)
                 )
                 .foregroundStyle(palette.inkJiao)
 
-            Text(grp.name)
+            Text(gName)
                 .font(FuJianTypography.titleFont(12.8, mode: fontMode, weight: .semibold))
                 .foregroundStyle(palette.inkJiao)
 
@@ -1271,7 +1415,7 @@ struct SettingsView: View {
             )
 
             if activeNotesInGroup > 0 {
-                Text("\(activeNotesInGroup) 笺")
+                Text("\(activeNotesInGroup) \(palette.copy.noteUnit)")
                     .font(FuJianTypography.monoFont(10.2))
                     .foregroundStyle(palette.inkQing)
             }
@@ -1314,12 +1458,12 @@ struct SettingsView: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .help(palette.isAnime ? "移除此分类（分类内便签将自动归入拾遗）" : "移除此卷（卷内便笺将自动归入拾遗）")
+                    .help(palette.isAnime ? "移除此分类（分类内便签将自动归入\(inboxTitle)）" : "移除此卷（卷内便笺将自动归入拾遗）")
                 } else {
-                    Text("收容卷")
+                    Text(palette.isAnime ? "默认收容" : "收容卷")
                         .font(FuJianTypography.bodyFont(10, mode: fontMode))
                         .foregroundStyle(palette.inkQing)
-                        .frame(width: 36, alignment: .trailing)
+                        .frame(width: 48, alignment: .trailing)
                 }
             }
         }
@@ -1330,7 +1474,7 @@ struct SettingsView: View {
         let canCreate = !newGroupName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
 
         return HStack(spacing: 8) {
-            TextField("新卷宗名（如：读书）", text: $newGroupName)
+            TextField(palette.isAnime ? "新分类名（如：追番）" : "新卷宗名（如：读书）", text: $newGroupName)
                 .textFieldStyle(.plain)
                 .font(FuJianTypography.bodyFont(12, mode: fontMode))
                 .foregroundStyle(palette.inkJiao)
@@ -1346,9 +1490,9 @@ struct SettingsView: View {
                         .strokeBorder(palette.boardBorder, lineWidth: 0.85)
                 )
 
-            TextField("印字", text: $newGroupSeal)
+            TextField(palette.isAnime ? "徽字" : "印字", text: $newGroupSeal)
                 .textFieldStyle(.plain)
-                .font(FuJianTypography.sealFont(12))
+                .font(FuJianTypography.sealFont(12, style: palette.visualStyle))
                 .foregroundStyle(palette.inkJiao)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 6)
@@ -1395,7 +1539,7 @@ struct SettingsView: View {
                 newGroupName = ""
                 newGroupSeal = ""
             } label: {
-                Text("＋ 添设新卷")
+                Text(palette.isAnime ? "＋ 新建分类" : "＋ 添设新卷")
                     .font(FuJianTypography.titleFont(11.8, mode: fontMode, weight: .bold))
                     .foregroundStyle(canCreate ? Color(hex: 0xF7F6F1) : palette.inkQing)
                     .padding(.horizontal, 12)

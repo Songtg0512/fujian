@@ -303,6 +303,14 @@ struct ShanshuiPalette: Equatable, Sendable {
     var nsInkDan: NSColor { NSColor(hex: inkDanHex) }
     var nsSealRed: NSColor { NSColor(hex: sealRedHex) }
 
+    func groupName(_ group: TagGroup) -> String {
+        group.displayName(for: visualStyle, animeMode: animeMode)
+    }
+
+    func groupSeal(_ group: TagGroup) -> String {
+        group.displaySeal(for: visualStyle, animeMode: animeMode)
+    }
+
     func cardStyle(for color: NoteColor) -> CardWashStyle {
         if isKawaii {
             switch color {

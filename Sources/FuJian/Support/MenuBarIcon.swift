@@ -6,11 +6,32 @@ enum MenuBarIcon {
     /// - `.shanshui`: hand-carved Xiling square seal stamp ("浮")
     /// - `.anime (.kawaii)`: cute cat-eared rounded sticky note with smile/whiskers
     /// - `.anime (.manga)`: bold tilted comic speech bubble with `!`
-    static func make(style: VisualStyle = .shanshui, animeMode: AnimeThemeMode = .kawaii) -> NSImage {
+    static func make(
+        style: VisualStyle = .shanshui,
+        animeMode: AnimeThemeMode = .kawaii,
+        hasUpdate: Bool = false
+    ) -> NSImage {
+        let base: NSImage
         if style == .anime {
-            return animeMode == .manga ? makeMangaIcon() : makeKawaiiIcon()
+            base = animeMode == .manga ? makeMangaIcon() : makeKawaiiIcon()
+        } else {
+            base = makeShanshuiIcon()
         }
-        return makeShanshuiIcon()
+        guard hasUpdate else { return base }
+
+        let badged = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
+            base.draw(in: rect)
+            // Punch a clean halo and draw a crisp top-right update dot within the template mask
+            NSGraphicsContext.current?.cgContext.setBlendMode(.clear)
+            NSBezierPath(ovalIn: NSRect(x: 12.2, y: 12.2, width: 5.8, height: 5.8)).fill()
+            NSGraphicsContext.current?.cgContext.setBlendMode(.normal)
+            NSColor.black.setFill()
+            NSBezierPath(ovalIn: NSRect(x: 13.4, y: 13.4, width: 3.8, height: 3.8)).fill()
+            return true
+        }
+        badged.isTemplate = true
+        badged.accessibilityDescription = "浮笺（有新版本可更新）"
+        return badged
     }
 
     private static func makeKawaiiIcon() -> NSImage {

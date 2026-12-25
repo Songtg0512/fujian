@@ -20,11 +20,16 @@ final class StatusPopoverController: NSObject {
         store: NoteStore,
         preferences: AppPreferences,
         seamState: SeamState,
+        updateManager: UpdateManager,
         onNewNote: @escaping () -> Void,
         onToggleBoard: @escaping () -> Void,
         onOpenSettings: @escaping () -> Void,
         onRevealStorage: @escaping () -> Void,
         onResetPosition: @escaping () -> Void,
+        onPreviewPeekStyle: @escaping () -> Void = {},
+        onPreviewDueAlert: @escaping () -> Void = {},
+        onCheckUpdates: @escaping () -> Void = {},
+        onOpenUpdateAlert: @escaping () -> Void = {},
         onShowAbout: @escaping () -> Void,
         onQuit: @escaping () -> Void
     ) {
@@ -40,6 +45,7 @@ final class StatusPopoverController: NSObject {
             store: store,
             preferences: preferences,
             seamState: seamState,
+            updateManager: updateManager,
             onNewNote: { [weak self] in
                 self?.close(animated: false)
                 onNewNote()
@@ -58,6 +64,20 @@ final class StatusPopoverController: NSObject {
             },
             onResetPosition: {
                 onResetPosition()
+            },
+            onPreviewPeekStyle: {
+                onPreviewPeekStyle()
+            },
+            onPreviewDueAlert: {
+                onPreviewDueAlert()
+            },
+            onCheckUpdates: { [weak self] in
+                self?.close(animated: false)
+                onCheckUpdates()
+            },
+            onOpenUpdateAlert: { [weak self] in
+                self?.close(animated: false)
+                onOpenUpdateAlert()
             },
             onShowAbout: { [weak self] in
                 self?.close(animated: false)

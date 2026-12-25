@@ -76,9 +76,18 @@ struct NoteCardView: View {
             }
             Button {
                 NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(note.content, forType: .string)
+                let clean = note.plainText
+                NSPasteboard.general.setString(clean.isEmpty ? note.content : clean, forType: .string)
             } label: {
                 Label("复制内容", systemImage: "doc.on.doc")
+            }
+            if RichMarkdownCodec.containsMarkdownSyntax(note.content) {
+                Button {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(note.content, forType: .string)
+                } label: {
+                    Label("复制 Markdown 源码", systemImage: "chevron.left.forwardslash.chevron.right")
+                }
             }
             Button(action: onTogglePin) {
                 Label(note.isPinned ? palette.copy.unpinAction : palette.copy.pinAction, systemImage: "pin")
@@ -86,10 +95,12 @@ struct NoteCardView: View {
 
             Menu {
                 ForEach(allGroups) { candidate in
+                    let cSeal = palette.groupSeal(candidate)
+                    let cName = palette.groupName(candidate)
                     Button {
                         onSelectGroup(candidate.id)
                     } label: {
-                        Text("\(candidate.sealCharacter) · \(candidate.name)" + (candidate.id == group.id ? " ✓" : ""))
+                        Text("\(cSeal) · \(cName)" + (candidate.id == group.id ? " ✓" : ""))
                     }
                 }
             } label: {
@@ -183,7 +194,9 @@ struct NoteCardAlbumLeaf: View {
                                 )
                         }
 
-                        Text(palette.isKawaii ? "✿ \(group.name)" : (palette.isManga ? "#\(group.name)" : "\(group.sealCharacter)·\(group.name)"))
+                        let gName = palette.groupName(group)
+                        let gSeal = palette.groupSeal(group)
+                        Text(palette.isKawaii ? "✿ \(gName)" : (palette.isManga ? "#\(gName)" : "\(gSeal)·\(gName)"))
                             .font(FuJianTypography.titleFont(10.2, mode: fontMode))
                             .foregroundStyle(palette.isKawaii ? wash.capsuleColor : (palette.isManga ? Color(hex: 0x111111) : palette.inkDan))
                             .padding(.horizontal, 5.5)

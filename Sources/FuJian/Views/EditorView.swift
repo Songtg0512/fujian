@@ -12,10 +12,10 @@ struct EditorView: View {
     let onClose: () -> Void
     let onDelete: () -> Void
     let onDragEnded: () -> Void
+    var onSwitchNote: ((StickyNote) -> Void)? = nil
 
     @State private var text: String
     @State private var dueDraft: Date
-    @State private var isPreviewMode = false
     @State private var didCopyFeedback = false
 
     init(
@@ -26,7 +26,8 @@ struct EditorView: View {
         isNew: Bool,
         onClose: @escaping () -> Void,
         onDelete: @escaping () -> Void,
-        onDragEnded: @escaping () -> Void
+        onDragEnded: @escaping () -> Void,
+        onSwitchNote: ((StickyNote) -> Void)? = nil
     ) {
         self.store = store
         self.preferences = preferences
@@ -36,6 +37,7 @@ struct EditorView: View {
         self.onClose = onClose
         self.onDelete = onDelete
         self.onDragEnded = onDragEnded
+        self.onSwitchNote = onSwitchNote
         _text = State(initialValue: note.content)
         _dueDraft = State(initialValue: note.dueAt ?? Date().addingTimeInterval(3600))
     }
@@ -51,6 +53,15 @@ struct EditorView: View {
     }
     private var imageRefs: [NoteImageRef] {
         NoteText.imageReferences(in: text)
+    }
+    private var visibleCharacterCount: Int {
+        NoteText.plainText(from: text).filter { !$0.isNewline }.count
+    }
+    private var onboardingContext: (steps: [StickyNote], index: Int)? {
+        guard note?.effectiveOnboardingStep != nil else { return nil }
+        let steps = store.onboardingNotes
+        guard steps.count > 1, let idx = steps.firstIndex(where: { $0.id == noteID }) else { return nil }
+        return (steps, idx)
     }
 
     var body: some View {
@@ -186,6 +197,7 @@ struct EditorView: View {
                                 Text(palette.copy.pinBadge)
                                     .font(FuJianTypography.titleFont(11.0, mode: fontMode))
                             }
+                            .fixedSize(horizontal: true, vertical: false)
                             .foregroundStyle(isPinned ? palette.sealRed : palette.inkDan)
                             .padding(.horizontal, 8)
                             .frame(height: btnHeight)
@@ -205,36 +217,6 @@ struct EditorView: View {
                         .pointingHandCursor()
                         .help(isPinned ? palette.copy.unpinAction : palette.copy.pinAction)
 
-                        Button {
-                            withAnimation(Theme.quickSpring) {
-                                isPreviewMode.toggle()
-                            }
-                        } label: {
-                            HStack(spacing: 3.5) {
-                                Image(systemName: isPreviewMode ? "pencil" : "eye")
-                                    .font(.system(size: 10.5, weight: .semibold))
-                                Text(isPreviewMode ? "编辑" : "预览")
-                                    .font(FuJianTypography.titleFont(11.0, mode: fontMode))
-                            }
-                            .foregroundStyle(isPreviewMode ? palette.sealRed : palette.inkNong)
-                            .padding(.horizontal, 8.5)
-                            .frame(height: btnHeight)
-                            .background(
-                                RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
-                                    .fill(isPreviewMode ? palette.sealRedWash : palette.inkWash.opacity(0.65))
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
-                                    .strokeBorder(
-                                        isPreviewMode ? palette.sealRed.opacity(0.75) : palette.boardBorder,
-                                        lineWidth: palette.isManga ? 1.4 : 0.8
-                                    )
-                            )
-                        }
-                        .buttonStyle(.plain)
-                        .pointingHandCursor()
-                        .help(isPreviewMode ? "切回编辑模式" : "渲染 Markdown 排版与插图预览")
-
                         Button(action: pickAndInsertImages) {
                             HStack(spacing: 3.5) {
                                 Image(systemName: "photo.badge.plus")
@@ -242,6 +224,7 @@ struct EditorView: View {
                                 Text("插图")
                                     .font(FuJianTypography.titleFont(11.0, mode: fontMode))
                             }
+                            .fixedSize(horizontal: true, vertical: false)
                             .foregroundStyle(palette.inkNong)
                             .padding(.horizontal, 8)
                             .frame(height: btnHeight)
@@ -268,6 +251,7 @@ struct EditorView: View {
                                 Text(didCopyFeedback ? "已复制" : "复制")
                                     .font(FuJianTypography.titleFont(11.0, mode: fontMode))
                             }
+                            .fixedSize(horizontal: true, vertical: false)
                             .foregroundStyle(didCopyFeedback ? palette.sealRed : palette.inkNong)
                             .padding(.horizontal, 8.5)
                             .frame(height: btnHeight)
@@ -285,17 +269,16 @@ struct EditorView: View {
                         }
                         .buttonStyle(.plain)
                         .pointingHandCursor()
-                        .help("一键复制此便签内容")
+                        .help("一键复制内容（按住 ⌥ 点击可复制 Markdown 源码）")
 
-                        Button {
-                            store.toggleComplete(id: noteID)
-                        } label: {
+                        Button(action: handleCompleteButtonTap) {
                             HStack(spacing: 3.5) {
                                 Image(systemName: isCompleted ? "checkmark.seal.fill" : (palette.isKawaii ? "pawprint.fill" : "checkmark.seal"))
                                     .font(.system(size: 10.5))
                                 Text(isCompleted ? palette.copy.completedLabel : palette.copy.completeAction)
                                     .font(FuJianTypography.titleFont(11.0, mode: fontMode))
                             }
+                            .fixedSize(horizontal: true, vertical: false)
                             .foregroundStyle(isCompleted ? palette.sealRed : palette.inkNong)
                             .padding(.horizontal, 9)
                             .frame(height: btnHeight)
@@ -335,6 +318,7 @@ struct EditorView: View {
                         Button(action: onClose) {
                             Text(palette.copy.closeShort)
                                 .font(FuJianTypography.titleFont(11.2, mode: fontMode))
+                                .fixedSize(horizontal: true, vertical: false)
                                 .foregroundStyle(palette.pillActiveText)
                                 .padding(.horizontal, 10.5)
                                 .frame(height: btnHeight)
@@ -368,58 +352,44 @@ struct EditorView: View {
                 }
                 .background(WindowDragHandle(showHandCursor: false, onDragEnded: onDragEnded))
 
-                // 3. Pure Writing / Preview Surface (100% Drag-to-Select Text, Never Drags Window!)
+                // 3. WYSIWYG Writing & Rich Markdown Surface (100% Drag-to-Select Text, Never Drags Window!)
                 ZStack(alignment: .topLeading) {
-                    if isPreviewMode {
-                        MarkdownNotePreview(
-                            content: text,
-                            palette: palette,
-                            fontMode: fontMode,
-                            baseFontSize: preferences.noteFontSize.editorPointSize,
-                            resolveImageURL: { store.resolveAttachmentURL(for: $0) },
-                            onToggleCheckbox: { lineIdx in
-                                text = NoteText.toggleCheckbox(in: text, atLineIndex: lineIdx)
-                            }
-                        )
-                    } else {
-                        PaperTextEditor(
-                            text: $text,
-                            fontSize: preferences.noteFontSize.editorPointSize,
-                            fontMode: fontMode,
-                            titleColor: palette.nsInkJiao,
-                            bodyColor: palette.nsInkNong,
-                            tagColor: palette.nsInkDan,
-                            insertionColor: palette.nsSealRed,
-                            autoFocus: true,
-                            suppressCursorRects: overlayState.hasOpenOverlay,
-                            onSaveImageAttachment: { data, ext in
-                                store.saveImageAttachment(data, fileExtension: ext)
-                            }
-                        )
-
-                        if text.isEmpty {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(palette.copy.editorPlaceholderTitle)
-                                    .font(FuJianTypography.titleFont(preferences.noteFontSize.editorPointSize + 2, mode: fontMode))
-                                    .foregroundStyle(palette.inkQing.opacity(0.75))
-                                Text("支持 Markdown 排版、⌘V 直接粘贴截图或上方「插图」")
-                                    .font(FuJianTypography.bodyFont(11.5, mode: fontMode))
-                                    .foregroundStyle(palette.inkQing.opacity(0.65))
-                            }
-                            .padding(.leading, 23)
-                            .padding(.top, 16)
-                            .allowsHitTesting(false)
+                    PaperTextEditor(
+                        text: $text,
+                        palette: palette,
+                        fontSize: preferences.noteFontSize.editorPointSize,
+                        fontMode: fontMode,
+                        autoFocus: true,
+                        suppressCursorRects: overlayState.hasOpenOverlay,
+                        onSaveImageAttachment: { data, ext in
+                            store.saveImageAttachment(data, fileExtension: ext)
+                        },
+                        onResolveImageURL: { path in
+                            store.resolveAttachmentURL(for: path)
                         }
+                    )
+
+                    if text.isEmpty {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(palette.copy.editorPlaceholderTitle)
+                                .font(FuJianTypography.titleFont(preferences.noteFontSize.editorPointSize + 2, mode: fontMode))
+                                .foregroundStyle(palette.inkQing.opacity(0.75))
+                            Text("粘贴或输入 Markdown 自动转为富文本排版，支持 ⌘V 直接贴图")
+                                .font(FuJianTypography.bodyFont(11.5, mode: fontMode))
+                                .foregroundStyle(palette.inkQing.opacity(0.65))
+                        }
+                        .padding(.leading, 23)
+                        .padding(.top, 16)
+                        .allowsHitTesting(false)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                // 4. Live Attached Image Thumbnail Strip in Edit Mode
-                if !isPreviewMode && !imageRefs.isEmpty {
-                    attachedImagesStrip
+                if let flow = onboardingContext {
+                    onboardingStepperBar(steps: flow.steps, index: flow.index)
                 }
 
-                // 5. Bottom Color Swatch Picker & Due Time (Header/Footer draggable)
+                // 4. Bottom Color Swatch Picker & Due Time (Header/Footer draggable)
                 HStack(spacing: 7) {
                     Text(palette.copy.colorPickerLabel)
                         .font(FuJianTypography.bodyFont(10.8, mode: fontMode))
@@ -457,7 +427,7 @@ struct EditorView: View {
 
                     dueButton
 
-                    Text("\(text.count) 字")
+                    Text("\(visibleCharacterCount) 字")
                         .font(FuJianTypography.monoFont(10))
                         .foregroundStyle(palette.inkQing)
                 }
@@ -576,12 +546,14 @@ struct EditorView: View {
                     ForEach(store.orderedGroups) { grp in
                         let isSelected = grp.id == currentGroup.id
                         let grpWash = palette.cardStyle(for: grp.defaultColor)
+                        let gName = palette.groupName(grp)
+                        let gSeal = palette.groupSeal(grp)
 
                         Button {
                             store.setGroup(id: noteID, groupID: grp.id)
                         } label: {
                             HStack(spacing: 4) {
-                                Text(palette.isManga ? "#" : grp.sealCharacter)
+                                Text(palette.isManga ? "#" : gSeal)
                                     .font(palette.isAnime ? .system(size: 9.8, weight: .black, design: .rounded) : FuJianTypography.sealFont(9.5))
                                     .foregroundStyle(
                                         isSelected
@@ -598,7 +570,7 @@ struct EditorView: View {
                                             )
                                     )
 
-                                Text(grp.name)
+                                Text(gName)
                                     .font(FuJianTypography.titleFont(11.0, mode: fontMode, weight: isSelected ? .bold : .regular))
                                     .foregroundStyle(isSelected ? palette.inkJiao : palette.inkNong)
                             }
@@ -632,69 +604,104 @@ struct EditorView: View {
         }
     }
 
-    // MARK: - Live Attached Image Thumbnail Strip (Edit Mode)
+    // MARK: - Onboarding In-Place Stepper Bar
 
-    private var attachedImagesStrip: some View {
-        VStack(spacing: 0) {
+    private func onboardingStepperBar(steps: [StickyNote], index: Int) -> some View {
+        let total = steps.count
+        let isLast = index >= total - 1
+        let btnCorner: CGFloat = palette.isKawaii ? 9 : 5.5
+
+        return VStack(spacing: 0) {
             Divider()
                 .overlay(palette.wusilanLine)
                 .padding(.horizontal, 16)
 
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(imageRefs) { ref in
-                        attachedImageThumbnail(ref)
+            HStack(spacing: 8) {
+                HStack(spacing: 5) {
+                    Text("新手引导 \(index + 1)/\(total)")
+                        .font(FuJianTypography.titleFont(11.0, mode: fontMode, weight: .bold))
+                        .foregroundStyle(palette.sealRed)
+
+                    HStack(spacing: 4) {
+                        ForEach(0..<total, id: \.self) { dotIdx in
+                            Circle()
+                                .fill(dotIdx == index ? palette.sealRed : palette.boardBorder)
+                                .frame(width: dotIdx == index ? 6 : 4.8, height: dotIdx == index ? 6 : 4.8)
+                        }
                     }
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 7)
+
+                Spacer(minLength: 6)
+
+                if index > 0 {
+                    Button {
+                        onSwitchNote?(steps[index - 1])
+                    } label: {
+                        Text("← 上一步")
+                            .font(FuJianTypography.bodyFont(11.0, mode: fontMode, weight: .medium))
+                            .foregroundStyle(palette.inkNong)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(
+                                RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
+                                    .fill(palette.seamBg)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
+                                    .strokeBorder(palette.boardBorder, lineWidth: palette.isManga ? 1.3 : 0.8)
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .pointingHandCursor()
+                }
+
+                Button {
+                    if isLast {
+                        store.completeAllOnboardingNotes()
+                        onClose()
+                    } else {
+                        store.setCompleted(id: noteID, completed: true)
+                        onSwitchNote?(steps[index + 1])
+                    }
+                } label: {
+                    Text(isLast ? "✓ 完成引导" : "下一步 (\(index + 2)/\(total)) →")
+                        .font(FuJianTypography.titleFont(11.0, mode: fontMode, weight: .bold))
+                        .foregroundStyle(palette.isManga ? Color(hex: 0x111111) : Color(hex: 0xFAF7F0))
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 4.5)
+                        .background(
+                            RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
+                                .fill(palette.isManga ? Color(hex: 0xFFE600) : palette.sealRed)
+                        )
+                        .overlay {
+                            if palette.isManga {
+                                RoundedRectangle(cornerRadius: btnCorner, style: .continuous)
+                                    .strokeBorder(Color(hex: 0x111111), lineWidth: 1.5)
+                            }
+                        }
+                }
+                .buttonStyle(.plain)
+                .pointingHandCursor()
             }
-            .background(palette.inkWash.opacity(0.24))
+            .padding(.horizontal, 16)
+            .padding(.vertical, 7.5)
+            .background(palette.sealRedWash.opacity(0.6))
         }
     }
 
-    @ViewBuilder
-    private func attachedImageThumbnail(_ ref: NoteImageRef) -> some View {
-        let thumbCorner: CGFloat = palette.isKawaii ? 8 : 5
-        ZStack(alignment: .topTrailing) {
-            Button {
-                withAnimation(Theme.quickSpring) {
-                    isPreviewMode = true
-                }
-            } label: {
-                if let url = store.resolveAttachmentURL(for: ref.path),
-                   let nsImg = NSImage(contentsOf: url) {
-                    Image(nsImage: nsImg)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: 54, height: 42)
-                        .clipShape(RoundedRectangle(cornerRadius: thumbCorner, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: thumbCorner, style: .continuous)
-                                .strokeBorder(palette.boardBorder, lineWidth: palette.isManga ? 1.4 : 0.85)
-                        )
-                } else {
-                    RoundedRectangle(cornerRadius: thumbCorner, style: .continuous)
-                        .fill(palette.inkWash)
-                        .frame(width: 54, height: 42)
-                        .overlay(Image(systemName: "photo").foregroundStyle(palette.inkQing))
-                }
-            }
-            .buttonStyle(.plain)
-            .pointingHandCursor()
-            .help("点击进入图文预览")
+    private func handleCompleteButtonTap() {
+        let wasCompleted = note?.isCompleted == true
+        store.toggleComplete(id: noteID)
 
-            Button {
-                removeImageReference(ref)
-            } label: {
-                Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 12))
-                    .foregroundStyle(palette.sealRed, Color.white)
+        // When marking an onboarding note completed, automatically advance in-place to the next unread guide note
+        if !wasCompleted, let flow = onboardingContext, let onSwitchNote {
+            let remainingAfterCurrent = flow.steps.dropFirst(flow.index + 1).first(where: { !$0.isCompleted })
+                ?? flow.steps.first(where: { $0.id != noteID && !$0.isCompleted })
+            if let nextGuide = remainingAfterCurrent {
+                onSwitchNote(nextGuide)
+            } else {
+                onClose()
             }
-            .buttonStyle(.plain)
-            .pointingHandCursor()
-            .offset(x: 4, y: -4)
-            .help("移除此插图")
         }
     }
 
@@ -704,14 +711,36 @@ struct EditorView: View {
         let pb = NSPasteboard.general
         pb.clearContents()
 
+        let copyRawMarkdown = NSEvent.modifierFlags.contains(.option)
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if imageRefs.count == 1,
+        if !copyRawMarkdown,
+           imageRefs.count == 1,
            trimmed == imageRefs[0].markdownToken,
            let url = store.resolveAttachmentURL(for: imageRefs[0].path),
            let nsImg = NSImage(contentsOf: url) {
             pb.writeObjects([nsImg])
-        } else {
+        } else if copyRawMarkdown {
             pb.setString(text, forType: .string)
+        } else {
+            let style = RichMarkdownStyle(
+                palette: palette,
+                fontSize: preferences.noteFontSize.editorPointSize,
+                fontMode: fontMode
+            )
+            let rendered = RichMarkdownCodec.attributedString(
+                from: text,
+                style: style,
+                resolveImageURL: { store.resolveAttachmentURL(for: $0) }
+            )
+            let tempStorage = NSTextStorage(attributedString: rendered)
+            let readable = RichMarkdownCodec.plainReadableText(from: tempStorage)
+            if let rtf = try? rendered.data(
+                from: NSRange(location: 0, length: rendered.length),
+                documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf]
+            ) {
+                pb.setData(rtf, forType: .rtf)
+            }
+            pb.setString(readable.isEmpty ? text : readable, forType: .string)
         }
 
         withAnimation(Theme.quickSpring) {
@@ -750,14 +779,6 @@ struct EditorView: View {
             text += addition + "\n"
         } else {
             text += "\n" + addition + "\n"
-        }
-    }
-
-    private func removeImageReference(_ ref: NoteImageRef) {
-        if let range = text.range(of: ref.markdownToken + "\n") {
-            text.removeSubrange(range)
-        } else if let range = text.range(of: ref.markdownToken) {
-            text.removeSubrange(range)
         }
     }
 

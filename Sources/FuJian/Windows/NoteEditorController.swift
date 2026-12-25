@@ -18,9 +18,11 @@ final class EditorOverlayState: ObservableObject {
 @MainActor
 final class NoteEditorController {
     private var panel: NSPanel?
+    private var host: FirstMouseHostingView<AnyView>?
     private var noteID: UUID?
     private var isNew = false
     private var store: NoteStore?
+    private var preferences: AppPreferences?
     private var previousApp: NSRunningApplication?
     private var onDismiss: (() -> Void)?
     private var onSnapToEdge: ((EdgeAnchor, NSScreen) -> Void)?
@@ -30,6 +32,40 @@ final class NoteEditorController {
 
     var isOpen: Bool { panel?.isVisible == true }
     var editingNoteID: UUID? { isOpen ? noteID : nil }
+
+    private func makeRootEditorView(note: StickyNote, isNew: Bool, store: NoteStore, preferences: AppPreferences) -> AnyView {
+        AnyView(
+            EditorView(
+                store: store,
+                preferences: preferences,
+                overlayState: overlayState,
+                note: note,
+                isNew: isNew,
+                onClose: { [weak self] in self?.close() },
+                onDelete: { [weak self] in self?.deleteCurrentNote(preferences: preferences) },
+                onDragEnded: { [weak self] in self?.clampPanelToScreen() },
+                onSwitchNote: { [weak self] target in self?.switchNote(to: target) }
+            )
+            .id(note.id)
+        )
+    }
+
+    func switchNote(to target: StickyNote) {
+        guard isOpen, let host, let store, let preferences else { return }
+        if let currentID = noteID {
+            if isNew {
+                store.finishDraft(id: currentID)
+            } else {
+                store.saveNow()
+            }
+        }
+        overlayState.dismissAll()
+        self.noteID = target.id
+        self.isNew = false
+        withAnimation(Theme.quickSpring) {
+            host.rootView = makeRootEditorView(note: target, isNew: false, store: store, preferences: preferences)
+        }
+    }
 
     func open(
         note: StickyNote,
@@ -67,26 +103,19 @@ final class NoteEditorController {
         panel.level = .statusBar
         panel.isMovableByWindowBackground = false
 
-        let view = EditorView(
-            store: store,
-            preferences: preferences,
-            overlayState: overlayState,
-            note: note,
-            isNew: isNew,
-            onClose: { [weak self] in self?.close() },
-            onDelete: { [weak self] in self?.deleteCurrentNote(preferences: preferences) },
-            onDragEnded: { [weak self] in self?.clampPanelToScreen() }
-        )
-        let host = FirstMouseHostingView(rootView: view)
+        let root = makeRootEditorView(note: note, isNew: isNew, store: store, preferences: preferences)
+        let host = FirstMouseHostingView(rootView: root)
         host.frame = NSRect(origin: .zero, size: size)
         host.autoresizingMask = [.width, .height]
         panel.contentView = host
         panel.alphaValue = 0
 
         self.panel = panel
+        self.host = host
         self.noteID = note.id
         self.isNew = isNew
         self.store = store
+        self.preferences = preferences
         self.onSnapToEdge = onSnapToEdge
         self.onDismiss = onDismiss
         self.screen = screen
@@ -172,8 +201,10 @@ final class NoteEditorController {
 
     private func tearDownPanel(_ panel: NSPanel) {
         self.panel = nil
+        self.host = nil
         self.noteID = nil
         self.store = nil
+        self.preferences = nil
         self.onSnapToEdge = nil
         self.onDismiss = nil
         self.previousApp = nil

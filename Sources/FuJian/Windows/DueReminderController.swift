@@ -33,6 +33,7 @@ final class DueReminderViewModel: ObservableObject {
 /// Bridges macOS `UNUserNotificationCenterDelegate` callbacks back onto `@MainActor`.
 final class SystemNotificationBridge: NSObject, UNUserNotificationCenterDelegate {
     var onOpenNote: ((UUID) -> Void)?
+    var onOpenUpdateAlert: (() -> Void)?
     private var didRequestAuth = false
 
     private var isBundledApp: Bool {
@@ -78,7 +79,15 @@ final class SystemNotificationBridge: NSObject, UNUserNotificationCenterDelegate
         didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
-        let rawID = response.notification.request.content.userInfo["noteID"] as? String
+        let req = response.notification.request
+        if req.identifier.hasPrefix("fujian.update.") || req.content.userInfo["updateTag"] != nil {
+            completionHandler()
+            DispatchQueue.main.async { [weak self] in
+                self?.onOpenUpdateAlert?()
+            }
+            return
+        }
+        let rawID = req.content.userInfo["noteID"] as? String
         completionHandler()
         guard let rawID, let uuid = UUID(uuidString: rawID) else { return }
         DispatchQueue.main.async { [weak self] in
@@ -115,9 +124,13 @@ final class DueReminderController {
     private let notificationBridge = SystemNotificationBridge()
     private var announcedSignatures = Set<String>()
     private var samplePreviewItem: DueReminderItem?
+    private var previewAutoDismissWork: DispatchWorkItem?
 
     var onOpenNote: ((UUID) -> Void)? {
         didSet { notificationBridge.onOpenNote = onOpenNote }
+    }
+    var onOpenUpdateAlert: (() -> Void)? {
+        didSet { notificationBridge.onOpenUpdateAlert = onOpenUpdateAlert }
     }
     var onCompleteNote: ((UUID) -> Void)?
     var onSnoozeNote: ((UUID, TimeInterval) -> Void)?
@@ -131,13 +144,17 @@ final class DueReminderController {
         panel?.isVisible == true
     }
 
+    var isShowingPreviewSample: Bool {
+        viewModel.isPreviewSample
+    }
+
     func orderFrontIfVisible() {
         if let panel, !viewModel.items.isEmpty {
             panel.orderFrontRegardless()
         }
     }
 
-    /// Triggers an interactive live preview of the currently selected `DueAlertStyle` from Preferences.
+    /// Triggers an interactive live preview of the currently selected `DueAlertStyle` from Preferences or Quick Popover.
     func showPreview(
         store: NoteStore,
         palette: ShanshuiPalette,
@@ -148,33 +165,26 @@ final class DueReminderController {
         enableSound: Bool,
         edge: EdgeSide,
         seamFrame: CGRect,
-        screen: NSScreen
+        screen: NSScreen,
+        autoDismissAfter: TimeInterval? = 3.8
     ) {
+        previewAutoDismissWork?.cancel()
+        previewAutoDismissWork = nil
+
         if enableSound {
             playGentleChime()
         }
 
         let styleTitle = visualStyle == .anime ? animeAlertStyle.title : alertStyle.title
-        if let sampleNote = store.activeNotes.first {
-            let grp = store.resolvedGroup(for: sampleNote)
-            samplePreviewItem = DueReminderItem(
-                id: sampleNote.id,
-                title: sampleNote.displayTitle,
-                bodyPreview: sampleNote.cardBodyText.isEmpty ? "此为「\(styleTitle)」到点提醒预览效果" : sampleNote.cardBodyText,
-                groupName: grp.name,
-                sealCharacter: grp.sealCharacter,
-                dueAt: sampleNote.dueAt ?? Date()
-            )
-        } else {
-            samplePreviewItem = DueReminderItem(
-                id: UUID(),
-                title: visualStyle == .anime ? "周末追番与手账整理" : "春山试新茶",
-                bodyPreview: visualStyle == .anime ? "记得买草莓大福，准点开启放松时刻！" : "备明前狮峰龙井二钱，取山泉初沸冲瀹。",
-                groupName: "灵感",
-                sealCharacter: "竹",
-                dueAt: Date()
-            )
-        }
+        let todoGroup = store.group(withID: "todo") ?? store.inboxGroup
+        samplePreviewItem = DueReminderItem(
+            id: UUID(),
+            title: "定时到点弹窗示意 · \(styleTitle)",
+            bodyPreview: "当便签抵达设定的提醒时间时，将在屏幕角落弹出此提醒卡片，支持一键完结或延后。",
+            groupName: palette.groupName(todoGroup),
+            sealCharacter: palette.groupSeal(todoGroup),
+            dueAt: Date()
+        )
 
         sync(
             dueNotes: store.unacknowledgedOverdueNotes,
@@ -191,6 +201,18 @@ final class DueReminderController {
             seamFrame: seamFrame,
             screen: screen
         )
+
+        if let delay = autoDismissAfter {
+            let work = DispatchWorkItem { [weak self] in
+                guard let self else { return }
+                self.previewAutoDismissWork = nil
+                if self.viewModel.isPreviewSample {
+                    self.hide(immediately: false)
+                }
+            }
+            previewAutoDismissWork = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+        }
     }
 
     func sync(
@@ -215,8 +237,8 @@ final class DueReminderController {
                 id: note.id,
                 title: note.displayTitle,
                 bodyPreview: note.cardBodyText,
-                groupName: grp.name,
-                sealCharacter: grp.sealCharacter,
+                groupName: palette.groupName(grp),
+                sealCharacter: palette.groupSeal(grp),
                 dueAt: dueAt
             )
         }
@@ -304,6 +326,8 @@ final class DueReminderController {
     }
 
     func hide(immediately: Bool = false) {
+        previewAutoDismissWork?.cancel()
+        previewAutoDismissWork = nil
         samplePreviewItem = nil
         viewModel.items = []
         viewModel.selectedIndex = 0

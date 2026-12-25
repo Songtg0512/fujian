@@ -11,6 +11,8 @@ final class EdgeController: NSObject {
     let editor = NoteEditorController()
     let settings = SettingsWindowController()
     let boardViewState = BoardViewState()
+    let updateManager = UpdateManager()
+    private let updateAlert = UpdateAlertController()
 
     private var currentScreen: NSScreen
     private var seamPanel: NSPanel!
@@ -34,6 +36,9 @@ final class EdgeController: NSObject {
     private var peekForceHiding = false
     private var peekOpenWork: DispatchWorkItem?
     private var peekHideWork: DispatchWorkItem?
+    private var peekPreviewUntil = Date.distantPast
+    private var peekPreviewAutoHideWork: DispatchWorkItem?
+    private var peekPreviewSampleNote: StickyNote?
 
     private var cancellables = Set<AnyCancellable>()
     private var mouseTimer: Timer?
@@ -112,6 +117,7 @@ final class EdgeController: NSObject {
             return event
         }
         startTimers()
+        configureUpdateMonitoring()
         applyDebugLaunchOptions()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
             self?.evaluateDueReminders()
@@ -143,10 +149,56 @@ final class EdgeController: NSObject {
         settings.show(
             store: store,
             preferences: preferences,
+            updateManager: updateManager,
             onResetPosition: { [weak self] in self?.resetPosition() },
             onRevealStorage: { [weak self] in self?.revealNotesFile() },
-            onPreviewDueAlert: { [weak self] in self?.previewDueReminder() }
+            onPreviewPeekStyle: { [weak self] in self?.previewSingleNotePeek() },
+            onPreviewDueAlert: { [weak self] in self?.previewDueReminder(playSound: true) },
+            onCheckUpdates: { [weak self] in self?.checkForUpdatesManually() }
         )
+    }
+
+    func checkForUpdatesManually() {
+        updateAlert.present(
+            updateManager: updateManager,
+            preferences: preferences,
+            activateApp: true
+        )
+        updateManager.checkForUpdates(userInitiated: true)
+    }
+
+    func presentAvailableUpdateWindow(activateApp: Bool = true) {
+        updateAlert.present(
+            updateManager: updateManager,
+            preferences: preferences,
+            activateApp: activateApp
+        )
+    }
+
+    private func configureUpdateMonitoring() {
+        dueReminder.onOpenUpdateAlert = { [weak self] in
+            self?.presentAvailableUpdateWindow(activateApp: true)
+        }
+        updateManager.onPrepareForQuit = { [weak self] in
+            self?.store.saveNow()
+        }
+        updateManager.onPushUpdateDiscovered = { [weak self] _ in
+            guard let self, !self.shuttingDown else { return }
+            self.updateAlert.present(
+                updateManager: self.updateManager,
+                preferences: self.preferences,
+                activateApp: false
+            )
+        }
+        updateManager.onManualCheckResult = { [weak self] _ in
+            guard let self, !self.shuttingDown else { return }
+            self.updateAlert.present(
+                updateManager: self.updateManager,
+                preferences: self.preferences,
+                activateApp: true
+            )
+        }
+        updateManager.startMonitoring(preferences: preferences)
     }
 
     func toggleAllNotes() {
@@ -268,6 +320,8 @@ final class EdgeController: NSObject {
         closeBoard(animated: false)
         editor.close(restoreFocus: false, callDismiss: false)
         settings.close()
+        updateAlert.close(animated: false)
+        updateManager.shutdown()
         cardUndoToast.hide(immediately: true)
         dueReminder.hide(immediately: true)
         store.saveNow()
@@ -303,8 +357,8 @@ final class EdgeController: NSObject {
             return EdgeSlipItem(
                 id: note.id,
                 groupID: grp.id,
-                groupName: grp.name,
-                sealCharacter: grp.sealCharacter,
+                groupName: palette.groupName(grp),
+                sealCharacter: palette.groupSeal(grp),
                 title: note.displayTitle,
                 microGlyphs: parsed.glyphs,
                 color: note.color,
@@ -318,8 +372,8 @@ final class EdgeController: NSObject {
             .map { resolved in
                 EdgeBadgeItem(
                     id: resolved.group.id,
-                    name: resolved.group.name,
-                    sealCharacter: resolved.group.sealCharacter,
+                    name: palette.groupName(resolved.group),
+                    sealCharacter: palette.groupSeal(resolved.group),
                     count: resolved.activeCount,
                     color: resolved.group.defaultColor,
                     hasOverdue: resolved.hasOverdue
@@ -425,7 +479,9 @@ final class EdgeController: NSObject {
             refreshBoardSize(animated: false)
         }
         if peekVisible, let currentPeekID = peekNoteID {
-            if !preferences.supportsCurrentSingleNotePeek || boardVisible || editor.isOpen {
+            if let sample = peekPreviewSampleNote, sample.id == currentPeekID, Date() < peekPreviewUntil {
+                previewSingleNotePeek()
+            } else if !preferences.supportsCurrentSingleNotePeek || boardVisible || editor.isOpen {
                 seamState.hoveredTabIndex = nil
                 hideSingleNotePeek(animated: false)
             } else if let updatedIdx = seamState.slips.firstIndex(where: { $0.id == currentPeekID }),
@@ -434,9 +490,18 @@ final class EdgeController: NSObject {
                 refreshPeekContent(for: updatedNote)
                 presentSingleNotePeek(slipIndex: updatedIdx, animated: true)
             } else if let completedNote = store.note(with: currentPeekID), completedNote.isCompleted {
-                seamState.hoveredTabIndex = nil
-                refreshPeekContent(for: completedNote)
-                schedulePeekHide(after: 0.36, force: true)
+                // If user just completed an onboarding guide note on the edge peek card, auto-advance in-place to the next active guide slip!
+                if completedNote.effectiveOnboardingStep != nil,
+                   let nextGuideSlipIdx = seamState.slips.firstIndex(where: { slip in
+                       store.note(with: slip.id)?.effectiveOnboardingStep != nil
+                   }) {
+                    seamState.hoveredTabIndex = nextGuideSlipIdx
+                    presentSingleNotePeek(slipIndex: nextGuideSlipIdx, animated: true)
+                } else {
+                    seamState.hoveredTabIndex = nil
+                    refreshPeekContent(for: completedNote)
+                    schedulePeekHide(after: 0.36, force: true)
+                }
             } else {
                 seamState.hoveredTabIndex = nil
                 hideSingleNotePeek(animated: false)
@@ -769,6 +834,9 @@ final class EdgeController: NSObject {
                 return
             }
             if !force {
+                if Date() < self.peekPreviewUntil {
+                    return
+                }
                 let mouse = self.currentMouseLocation()
                 let insidePeek = self.peekPanel?.frame.insetBy(dx: -12, dy: -10).contains(mouse) ?? false
                 if self.peekHovered || insidePeek {
@@ -797,10 +865,34 @@ final class EdgeController: NSObject {
         peekHideWork = nil
     }
 
+    private func makePeekOnboardingContext(for note: StickyNote) -> PeekOnboardingContext? {
+        guard note.effectiveOnboardingStep != nil else { return nil }
+        let steps = store.onboardingNotes
+        guard steps.count > 1, let idx = steps.firstIndex(where: { $0.id == note.id }) else { return nil }
+        let activeGuideCount = steps.filter { !$0.isCompleted }.count
+        let isLast = activeGuideCount <= 1 && !note.isCompleted || idx >= steps.count - 1
+        let noteID = note.id
+        return PeekOnboardingContext(
+            currentStep: idx + 1,
+            totalSteps: steps.count,
+            isLastStep: isLast,
+            onNext: { [weak self] in
+                guard let self else { return }
+                NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+                if isLast {
+                    self.store.completeAllOnboardingNotes()
+                } else {
+                    self.store.setCompleted(id: noteID, completed: true)
+                }
+            }
+        )
+    }
+
     private func makePeekRootView(for note: StickyNote) -> AnyView {
         let group = store.resolvedGroup(for: note)
         let palette = ShanshuiPalette.current(for: preferences)
         let noteID = note.id
+        let onboardingCtx = makePeekOnboardingContext(for: note)
         return AnyView(
             SingleNotePeekView(
                 note: note,
@@ -813,6 +905,7 @@ final class EdgeController: NSObject {
                 fontMode: preferences.typographyMode,
                 fontSize: preferences.noteFontSize,
                 mountainDensity: preferences.mountainDensity,
+                onboardingContext: onboardingCtx,
                 onHover: { [weak self] hovering in
                     guard let self else { return }
                     self.peekHovered = hovering
@@ -825,18 +918,29 @@ final class EdgeController: NSObject {
                 onOpenEditor: { [weak self] in
                     guard let self else { return }
                     self.hideSingleNotePeek(animated: false)
-                    self.openEditor(noteID: noteID, isNew: false)
+                    if self.store.note(with: noteID) != nil {
+                        self.openEditor(noteID: noteID, isNew: false)
+                    }
                 },
                 onToggleComplete: { [weak self] in
-                    guard let self, let targetNote = self.store.note(with: noteID) else { return }
+                    guard let self else { return }
+                    if self.peekPreviewSampleNote?.id == noteID {
+                        self.hideSingleNotePeek(animated: true)
+                        return
+                    }
+                    guard let targetNote = self.store.note(with: noteID) else { return }
                     NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
-                    self.cardUndoToast.complete(
-                        targetNote,
-                        in: self.store,
-                        palette: ShanshuiPalette.current(for: self.preferences),
-                        fontMode: self.preferences.typographyMode,
-                        on: self.currentScreen
-                    )
+                    if targetNote.effectiveOnboardingStep != nil {
+                        self.store.setCompleted(id: targetNote.id, completed: true)
+                    } else {
+                        self.cardUndoToast.complete(
+                            targetNote,
+                            in: self.store,
+                            palette: ShanshuiPalette.current(for: self.preferences),
+                            fontMode: self.preferences.typographyMode,
+                            on: self.currentScreen
+                        )
+                    }
                 }
             )
         )
@@ -920,6 +1024,10 @@ final class EdgeController: NSObject {
 
     private func hideSingleNotePeek(animated: Bool) {
         peekForceHiding = false
+        peekPreviewUntil = .distantPast
+        peekPreviewAutoHideWork?.cancel()
+        peekPreviewAutoHideWork = nil
+        peekPreviewSampleNote = nil
         cancelPeekOpen()
         cancelPeekHide()
         peekHovered = false
@@ -1351,7 +1459,7 @@ final class EdgeController: NSObject {
             )
             _ = handleSeamHoverPoint(local, in: seamPanel.frame.size)
         } else if peekVisible {
-            if insideSeam || insidePeek || peekHovered {
+            if insideSeam || insidePeek || peekHovered || Date() < peekPreviewUntil {
                 cancelPeekHide()
             } else {
                 schedulePeekHide(after: 0.15)
@@ -1401,8 +1509,11 @@ final class EdgeController: NSObject {
         )
     }
 
-    private func previewDueReminder() {
+    func previewDueReminder(playSound: Bool = false) {
         guard !shuttingDown, let seamPanel else { return }
+        if peekPreviewSampleNote != nil {
+            hideSingleNotePeek(animated: false)
+        }
         dueReminder.showPreview(
             store: store,
             palette: ShanshuiPalette.current(for: preferences),
@@ -1410,11 +1521,97 @@ final class EdgeController: NSObject {
             visualStyle: preferences.visualStyle,
             alertStyle: preferences.dueAlertStyle,
             animeAlertStyle: preferences.animeAlertStyle,
-            enableSound: preferences.enableDueSound,
+            enableSound: playSound && preferences.enableDueSound,
             edge: preferences.anchor.edge,
             seamFrame: seamPanel.frame,
-            screen: currentScreen
+            screen: currentScreen,
+            autoDismissAfter: 3.8
         )
+    }
+
+    /// Pops out a live 2.8-second preview of the edge hover card (`SingleNotePeekView`) right next to the docked edge strip
+    /// so users immediately see what changing the hover card style affects on screen.
+    func previewSingleNotePeek() {
+        guard !shuttingDown, seamPanel != nil else { return }
+        if dueReminder.isShowingPreviewSample {
+            dueReminder.hide(immediately: true)
+        }
+        if boardVisible {
+            closeBoard(animated: false)
+        }
+
+        let styleTitle = preferences.visualStyle == .anime
+            ? preferences.animePeekStyle.title
+            : preferences.notePeekStyle.title
+
+        let sampleNote = StickyNote(
+            id: peekPreviewSampleNote?.id ?? UUID(),
+            content: "边缘悬停预览 · \(styleTitle)\n鼠标移至屏幕边缘贴边条时，将以当前所选造型展开此卡片。",
+            color: .yuanshan,
+            groupID: "work",
+            isPinned: false
+        )
+        peekPreviewSampleNote = sampleNote
+        peekPreviewUntil = Date().addingTimeInterval(2.8)
+        peekPreviewAutoHideWork?.cancel()
+
+        let destination = peekFrame(forSlipIndex: 0, screen: currentScreen)
+        peekForceHiding = false
+        cancelPeekHide()
+
+        if peekVisible, let panel = peekPanel, let host = peekHost {
+            peekNoteID = sampleNote.id
+            peekSlipIndex = 0
+            host.rootView = makePeekRootView(for: sampleNote)
+            host.frame = NSRect(origin: .zero, size: destination.size)
+            panel.orderFrontRegardless()
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.14
+                context.timingFunction = CAMediaTimingFunction(controlPoints: 0.18, 1.0, 0.3, 1.0)
+                panel.animator().setFrame(destination, display: true)
+                panel.animator().alphaValue = 1
+            } completionHandler: {
+                panel.invalidateShadow()
+            }
+        } else {
+            peekPanel?.orderOut(nil)
+            let start = peekStartFrame(destination: destination)
+            let panel = PanelFactory.make(frame: start, keyable: false)
+            panel.hasShadow = true
+            panel.level = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue + 1)
+
+            let host = FirstMouseHostingView(rootView: makePeekRootView(for: sampleNote))
+            host.frame = NSRect(origin: .zero, size: destination.size)
+            host.autoresizingMask = [.width, .height]
+            panel.contentView = host
+            panel.alphaValue = 0
+            panel.ignoresMouseEvents = false
+            panel.orderFrontRegardless()
+
+            peekPanel = panel
+            peekHost = host
+            peekVisible = true
+            peekNoteID = sampleNote.id
+            peekSlipIndex = 0
+            peekHovered = false
+
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.16
+                context.timingFunction = CAMediaTimingFunction(controlPoints: 0.18, 1.0, 0.3, 1.0)
+                panel.animator().setFrame(destination, display: true)
+                panel.animator().alphaValue = 1
+            }
+        }
+
+        let hideWork = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.peekPreviewAutoHideWork = nil
+            if !self.peekHovered {
+                self.hideSingleNotePeek(animated: true)
+            }
+        }
+        peekPreviewAutoHideWork = hideWork
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.8, execute: hideWork)
     }
 
     @objc private func dueTick() {
@@ -1650,7 +1847,8 @@ final class EdgeController: NSObject {
         for (gid, tabFrame) in groupTabFrames where gid != currentGroupID {
             if tabFrame.insetBy(dx: -4, dy: -6).contains(local),
                let grp = store.group(withID: gid) {
-                return .group(id: gid, name: grp.name)
+                let gName = grp.displayName(for: preferences.visualStyle, animeMode: preferences.animeThemeMode)
+                return .group(id: gid, name: gName)
             }
         }
         return .none

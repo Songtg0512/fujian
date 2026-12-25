@@ -118,4 +118,35 @@ final class FuJianTests: XCTestCase {
         XCTAssertEqual(catSeam.width, 32)
         XCTAssertGreaterThan(catSeam.height, 140)
     }
+
+    func testRichMarkdownCodecHidesRawSyntaxAndRoundTripsLosslessly() {
+        let style = RichMarkdownStyle(
+            palette: ShanshuiPalette.resolveAnime(.manga),
+            fontSize: 16.5,
+            fontMode: .roundedCartoon
+        )
+        let sample = """
+        > **适用对象**：BPMN 文件解析、Mermaid 生成与向量切片研发同事
+        > **配套文档**：配合参考 [signavio-header-api-doc.md](file:///Users/demo/signavio-header-api-doc.md)
+
+        ---
+
+        ## 1. 问题现象与根因分析
+        - [ ] 核验 `RichMarkdownCodec` 行内代码
+        - [x] 已完成待办项
+        """
+
+        let rendered = RichMarkdownCodec.attributedString(from: sample, style: style, resolveImageURL: { _ in nil })
+        let visibleString = rendered.string
+        XCTAssertFalse(visibleString.contains("**"))
+        XCTAssertFalse(visibleString.contains("##"))
+        XCTAssertFalse(visibleString.contains("file:///Users/demo"))
+        XCTAssertFalse(visibleString.contains("---"))
+        XCTAssertTrue(visibleString.contains("signavio-header-api-doc.md"))
+        XCTAssertTrue(visibleString.contains("1. 问题现象与根因分析"))
+
+        let storage = NSTextStorage(attributedString: rendered)
+        let roundTripped = RichMarkdownCodec.markdown(from: storage)
+        XCTAssertEqual(roundTripped, sample)
+    }
 }

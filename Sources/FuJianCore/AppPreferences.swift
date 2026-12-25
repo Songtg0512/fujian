@@ -512,6 +512,8 @@ public final class AppPreferences: ObservableObject {
         static let typographyMode = "FuJian.typographyMode.v1"
         static let noteFontSize = "FuJian.noteFontSize.v1"
         static let hideCompleted = "FuJian.hideCompleted.v1"
+        static let autoCheckUpdates = "FuJian.autoCheckUpdates.v1"
+        static let skippedUpdateVersion = "FuJian.skippedUpdateVersion.v1"
         static let newNoteHotKey = "FuJian.newNoteHotKey.v1"
         static let toggleBoardHotKey = "FuJian.toggleBoardHotKey.v1"
     }
@@ -645,6 +647,14 @@ public final class AppPreferences: ObservableObject {
         didSet { if !isLoading { defaults.set(hideCompletedOnBoard, forKey: Keys.hideCompleted) } }
     }
 
+    @Published public var autoCheckUpdates: Bool {
+        didSet { if !isLoading { defaults.set(autoCheckUpdates, forKey: Keys.autoCheckUpdates) } }
+    }
+
+    @Published public var skippedUpdateVersion: String {
+        didSet { if !isLoading { defaults.set(skippedUpdateVersion, forKey: Keys.skippedUpdateVersion) } }
+    }
+
     @Published public var newNoteHotKey: HotKeyBinding {
         didSet {
             if !isLoading, let data = try? JSONEncoder().encode(newNoteHotKey) {
@@ -723,6 +733,8 @@ public final class AppPreferences: ObservableObject {
         noteFontSize = defaults.string(forKey: Keys.noteFontSize)
             .flatMap(NoteFontSize.init(rawValue:)) ?? .standard
         hideCompletedOnBoard = defaults.bool(forKey: Keys.hideCompleted)
+        autoCheckUpdates = (defaults.object(forKey: Keys.autoCheckUpdates) as? Bool) ?? true
+        skippedUpdateVersion = defaults.string(forKey: Keys.skippedUpdateVersion) ?? ""
 
         if let data = defaults.data(forKey: Keys.newNoteHotKey),
            let decoded = try? JSONDecoder().decode(HotKeyBinding.self, from: data) {

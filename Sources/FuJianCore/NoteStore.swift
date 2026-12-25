@@ -130,6 +130,27 @@ public final class NoteStore: ObservableObject {
         notes.contains(where: \.isOverdue)
     }
 
+    /// Ordered onboarding guide notes (`1 -> 2 -> 3`) when present in the store.
+    public var onboardingNotes: [StickyNote] {
+        notes
+            .filter { $0.effectiveOnboardingStep != nil }
+            .sorted { ($0.effectiveOnboardingStep ?? 99) < ($1.effectiveOnboardingStep ?? 99) }
+    }
+
+    public func completeAllOnboardingNotes() {
+        let now = Date()
+        var changed = false
+        for idx in notes.indices where notes[idx].effectiveOnboardingStep != nil && !notes[idx].isCompleted {
+            notes[idx].isCompleted = true
+            notes[idx].completedAt = now
+            notes[idx].updatedAt = now
+            changed = true
+        }
+        if changed {
+            scheduleSave()
+        }
+    }
+
     /// Top priority active notes surfaced on the screen-edge title slips (宣纸题签耳).
     public func edgeSlipNotes(limit: Int) -> [StickyNote] {
         guard limit > 0 else { return [] }
@@ -174,9 +195,8 @@ public final class NoteStore: ObservableObject {
             return matched
         }
         if let primaryTag = NoteText.primaryTagName(in: note.content) {
-            if let matched = groups.first(where: {
-                $0.name.caseInsensitiveCompare(primaryTag) == .orderedSame
-                    || $0.id.caseInsensitiveCompare(primaryTag) == .orderedSame
+            if let matched = groups.first(where: { grp in
+                grp.hashtagAliases.contains { $0.caseInsensitiveCompare(primaryTag) == .orderedSame }
             }) {
                 return matched
             }
@@ -231,7 +251,9 @@ public final class NoteStore: ObservableObject {
         } else if let groupID, let grp = group(withID: groupID) {
             resolvedColor = grp.defaultColor
         } else if let tagName = NoteText.primaryTagName(in: content),
-                  let grp = groups.first(where: { $0.name.caseInsensitiveCompare(tagName) == .orderedSame }) {
+                  let grp = groups.first(where: { g in
+                      g.hashtagAliases.contains { $0.caseInsensitiveCompare(tagName) == .orderedSame }
+                  }) {
             resolvedColor = grp.defaultColor
         } else {
             resolvedColor = randomWashColor()
@@ -554,26 +576,29 @@ public final class NoteStore: ObservableObject {
     nonisolated public static func welcomeNotes(now: Date = Date()) -> [StickyNote] {
         [
             StickyNote(
-                content: "欢迎展阅「浮笺」山水笺匣\n屏幕边缘露出的宣纸题签耳可速览要事；停驻或点击即展卷。",
+                content: "欢迎展阅「浮笺」山水笺匣\n屏幕边缘露出的微签可速览要事，鼠标悬停即单展预览；顶部菜单栏左键直达历史总览，右键打开快捷面板。",
                 color: .yuanshan,
                 groupID: "work",
                 isPinned: true,
                 createdAt: now,
-                updatedAt: now
+                updatedAt: now,
+                onboardingStep: 1
             ),
             StickyNote(
-                content: "一键落印「已毕」\n点击卡片右上角「完结」即可盖上朱砂闲章并沉底归卷，无需删除便笺。",
+                content: "一键落印「已毕」\n点击卡片右上角「完结」或下方「下一步」即可盖上朱砂闲章沉底归卷，无需删除便笺。",
                 color: .qianjiang,
                 groupID: "todo",
                 createdAt: now.addingTimeInterval(-60),
-                updatedAt: now.addingTimeInterval(-60)
+                updatedAt: now.addingTimeInterval(-60),
+                onboardingStep: 2
             ),
             StickyNote(
-                content: "随手记自动归入「拾遗」\n按 ⌘⇧Space 研墨题新笺，按 ⌃⌥Space 展卷或收卷；右上角「规制」可调四边方位与山水浓淡。",
+                content: "随手记自动归入「拾遗」\n支持直接粘贴 Markdown 自动排版与 ⌘V 贴图；按 ⌘⇧Space 研墨题新笺，按 ⌃⌥Space 展卷或收卷。",
                 color: .shilv,
                 groupID: "idea",
                 createdAt: now.addingTimeInterval(-120),
-                updatedAt: now.addingTimeInterval(-120)
+                updatedAt: now.addingTimeInterval(-120),
+                onboardingStep: 3
             )
         ]
     }

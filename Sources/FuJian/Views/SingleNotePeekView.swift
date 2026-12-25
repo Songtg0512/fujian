@@ -324,6 +324,13 @@ private struct AnimeCompleteStickerButton: View {
     }
 }
 
+struct PeekOnboardingContext {
+    let currentStep: Int
+    let totalSteps: Int
+    let isLastStep: Bool
+    let onNext: () -> Void
+}
+
 // MARK: - SingleNotePeekView (Five Classical Shanshui Forms + Four Cartoon/Anime Forms)
 
 struct SingleNotePeekView: View {
@@ -337,6 +344,7 @@ struct SingleNotePeekView: View {
     let fontMode: TypographyMode
     let fontSize: NoteFontSize
     let mountainDensity: ShanshuiMountainDensity
+    var onboardingContext: PeekOnboardingContext? = nil
     let onHover: (Bool) -> Void
     let onOpenEditor: () -> Void
     let onToggleComplete: () -> Void
@@ -368,6 +376,12 @@ struct SingleNotePeekView: View {
                     animeComicEpisodeForm
                 }
             }
+            .overlay(alignment: .bottom) {
+                if let ctx = onboardingContext {
+                    onboardingPeekPill(ctx)
+                        .padding(.bottom, 10)
+                }
+            }
             .frame(width: size.width, height: size.height)
             .onHover(perform: onHover)
         } else {
@@ -386,8 +400,52 @@ struct SingleNotePeekView: View {
                     moonBambooForm
                 }
             }
+            .overlay(alignment: .bottom) {
+                if let ctx = onboardingContext {
+                    onboardingPeekPill(ctx)
+                        .padding(.bottom, peekStyle == .moonBamboo ? 22 : (peekStyle == .bambooLeaf ? 14 : 10))
+                }
+            }
             .frame(width: size.width, height: size.height)
             .onHover(perform: onHover)
+        }
+    }
+
+    @ViewBuilder
+    private func onboardingPeekPill(_ ctx: PeekOnboardingContext) -> some View {
+        HStack(spacing: 5) {
+            Text("引导 \(ctx.currentStep)/\(ctx.totalSteps)")
+                .font(FuJianTypography.bodyFont(10.2, mode: fontMode, weight: .semibold))
+                .foregroundStyle(palette.inkDan)
+
+            Text(ctx.isLastStep ? "完成引导 ✓" : "下一步 →")
+                .font(FuJianTypography.titleFont(10.6, mode: fontMode, weight: .bold))
+                .foregroundStyle(palette.isManga ? Color(hex: 0x111111) : Color(hex: 0xFAF7F0))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 2.5)
+                .background(
+                    Capsule()
+                        .fill(palette.isManga ? Color(hex: 0xFFE600) : palette.sealRed)
+                )
+        }
+        .padding(.leading, 8)
+        .padding(.trailing, 3)
+        .padding(.vertical, 2.5)
+        .background(
+            Capsule()
+                .fill(palette.seamBg.opacity(0.95))
+        )
+        .overlay(
+            Capsule()
+                .strokeBorder(palette.boardBorder, lineWidth: palette.isManga ? 1.5 : 0.85)
+        )
+        .shadow(color: palette.shadow.opacity(0.16), radius: 4, y: 1.5)
+        .overlay {
+            FirstMouseActionSurface(
+                showPointingHand: true,
+                onHoverChanged: { _ in },
+                onTrigger: ctx.onNext
+            )
         }
     }
 
@@ -598,7 +656,7 @@ struct SingleNotePeekView: View {
             VStack(spacing: 0) {
                 HStack(spacing: 6) {
                     Circle().fill(Color(hex: 0xFFE600)).frame(width: 7, height: 7)
-                    Text("EPISODE · \(group.name.uppercased())")
+                    Text("EPISODE · \(palette.groupName(group).uppercased())")
                         .font(.system(size: 10.2, weight: .black, design: .rounded))
                         .foregroundStyle(Color(hex: 0xFFE600))
                     Spacer()
@@ -632,11 +690,12 @@ struct SingleNotePeekView: View {
     private func animePeekCardContent(bodyCopy: String, badgeStyle: AnimeThemeMode) -> some View {
         let wash = palette.cardStyle(for: note.color)
         let isMangaStyle = badgeStyle == .manga
+        let gName = group.displayName(for: .anime, animeMode: badgeStyle)
 
         return VStack(alignment: .leading, spacing: 7) {
             HStack(alignment: .center, spacing: 6) {
                 if isMangaStyle {
-                    Text("#\(group.name)")
+                    Text("#\(gName)")
                         .font(.system(size: 10.8, weight: .black, design: .rounded))
                         .foregroundStyle(Color(hex: 0x111111))
                         .padding(.horizontal, 7)
@@ -644,7 +703,7 @@ struct SingleNotePeekView: View {
                         .background(wash.tabFill)
                         .overlay(Rectangle().strokeBorder(Color(hex: 0x111111), lineWidth: 1.5))
                 } else {
-                    Text("✿ \(group.name)")
+                    Text("✿ \(gName)")
                         .font(.system(size: 10.8, weight: .heavy, design: .rounded))
                         .foregroundStyle(wash.capsuleColor)
                         .padding(.horizontal, 8)
@@ -1389,7 +1448,7 @@ struct SingleNotePeekView: View {
 
     private var rubricOnly: some View {
         HStack(spacing: 5) {
-            Text("\(group.sealCharacter) · \(group.name)")
+            Text("\(palette.groupSeal(group)) · \(palette.groupName(group))")
                 .font(FuJianTypography.titleFont(10.8, mode: fontMode, weight: .semibold))
                 .foregroundStyle(pigment)
 

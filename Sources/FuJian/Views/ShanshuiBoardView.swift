@@ -280,8 +280,8 @@ struct ShanshuiBoardView: View {
                 ForEach(store.resolvedGroups(includeEmpty: true, hideCompleted: false)) { resolved in
                     filterTabPill(
                         id: resolved.group.id,
-                        seal: resolved.group.sealCharacter,
-                        title: resolved.group.name,
+                        seal: palette.groupSeal(resolved.group),
+                        title: palette.groupName(resolved.group),
                         count: resolved.activeCount,
                         isDropTargetGroup: true
                     )
@@ -329,6 +329,8 @@ struct ShanshuiBoardView: View {
         isDropTargetGroup: Bool
     ) -> some View {
         let isActive = viewState.selectedFilterID == id
+        let tabCorner: CGFloat = palette.isKawaii ? 10 : 6
+        let tabStrokeWidth: CGFloat = palette.isManga ? 1.5 : 0.85
         return Button {
             withAnimation(Theme.quickSpring) {
                 viewState.selectedFilterID = id
@@ -337,8 +339,8 @@ struct ShanshuiBoardView: View {
         } label: {
             HStack(spacing: 5) {
                 Text(seal)
-                    .font(FuJianTypography.sealFont(11))
-                    .opacity(0.9)
+                    .font(FuJianTypography.sealFont(11, style: palette.visualStyle))
+                    .opacity(0.92)
                 Text(title)
                     .font(FuJianTypography.bodyFont(12, mode: fontMode, weight: isActive ? .semibold : .regular))
                 Text("\(count)")
@@ -354,15 +356,19 @@ struct ShanshuiBoardView: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
             .background(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                RoundedRectangle(cornerRadius: tabCorner, style: .continuous)
                     .fill(isActive ? palette.pillActiveBg : palette.pillBg)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .strokeBorder(isActive ? palette.pillActiveBg : palette.boardBorder, lineWidth: 0.85)
+                RoundedRectangle(cornerRadius: tabCorner, style: .continuous)
+                    .strokeBorder(
+                        isActive ? (palette.isManga ? Color(hex: 0x111111) : palette.pillActiveBg) : palette.boardBorder,
+                        lineWidth: tabStrokeWidth
+                    )
             )
         }
         .buttonStyle(.plain)
+        .pointingHandCursor()
         .background(
             GeometryReader { proxy in
                 Color.clear.preference(
@@ -375,18 +381,18 @@ struct ShanshuiBoardView: View {
 
     private var newGroupPopoverView: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("新立分类卷宗")
+            Text(palette.isAnime ? (palette.isManga ? "新建分镜分类" : "新建手账分类") : "新立分类卷宗")
                 .font(FuJianTypography.titleFont(14, mode: fontMode))
             HStack(spacing: 8) {
-                TextField("卷名（如：读书）", text: $newGroupName)
+                TextField(palette.isAnime ? "分类名（如：追番）" : "卷名（如：读书）", text: $newGroupName)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 140)
-                TextField("印字", text: $newGroupSeal)
+                TextField(palette.isAnime ? "徽字" : "印字", text: $newGroupSeal)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 56)
             }
             HStack(spacing: 6) {
-                Text("默认墨色：")
+                Text(palette.isAnime ? "默认配色：" : "默认墨色：")
                     .font(.system(size: 11.5))
                 ForEach(NoteColor.allCases, id: \.self) { col in
                     let wash = palette.cardStyle(for: col)
@@ -407,7 +413,7 @@ struct ShanshuiBoardView: View {
             HStack {
                 Spacer()
                 Button("取消") { showNewGroupPopover = false }
-                Button("创立") {
+                Button(palette.isAnime ? "创建" : "创立") {
                     let created = store.addGroup(
                         name: newGroupName,
                         sealCharacter: newGroupSeal,

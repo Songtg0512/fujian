@@ -69,6 +69,7 @@ public struct StickyNote: Identifiable, Codable, Equatable, Sendable {
     public var updatedAt: Date
     public var dueAt: Date?
     public var dueAcknowledgedAt: Date?
+    public var onboardingStep: Int?
 
     public init(
         id: UUID = UUID(),
@@ -81,7 +82,8 @@ public struct StickyNote: Identifiable, Codable, Equatable, Sendable {
         createdAt: Date = Date(),
         updatedAt: Date = Date(),
         dueAt: Date? = nil,
-        dueAcknowledgedAt: Date? = nil
+        dueAcknowledgedAt: Date? = nil,
+        onboardingStep: Int? = nil
     ) {
         self.id = id
         self.content = content
@@ -94,10 +96,11 @@ public struct StickyNote: Identifiable, Codable, Equatable, Sendable {
         self.updatedAt = updatedAt
         self.dueAt = dueAt
         self.dueAcknowledgedAt = dueAcknowledgedAt
+        self.onboardingStep = onboardingStep
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, content, color, groupID, isPinned, isCompleted, completedAt, createdAt, updatedAt, dueAt, dueAcknowledgedAt
+        case id, content, color, groupID, isPinned, isCompleted, completedAt, createdAt, updatedAt, dueAt, dueAcknowledgedAt, onboardingStep
     }
 
     public init(from decoder: Decoder) throws {
@@ -114,6 +117,24 @@ public struct StickyNote: Identifiable, Codable, Equatable, Sendable {
         updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt) ?? createdAt
         dueAt = try container.decodeIfPresent(Date.self, forKey: .dueAt)
         dueAcknowledgedAt = try container.decodeIfPresent(Date.self, forKey: .dueAcknowledgedAt)
+        onboardingStep = try container.decodeIfPresent(Int.self, forKey: .onboardingStep)
+    }
+
+    /// Recognizes explicit `onboardingStep` or legacy seeded welcome notes by title.
+    public var effectiveOnboardingStep: Int? {
+        if let onboardingStep {
+            return onboardingStep
+        }
+        switch title {
+        case "欢迎展阅「浮笺」山水笺匣":
+            return 1
+        case "一键落印「已毕」":
+            return 2
+        case "随手记自动归入「拾遗」", "Markdown 富文本与贴图":
+            return 3
+        default:
+            return nil
+        }
     }
 
     public var title: String {

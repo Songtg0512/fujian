@@ -90,14 +90,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         }
 
-        Publishers.CombineLatest(preferences.$visualStyle, preferences.$animeThemeMode)
-            .receive(on: RunLoop.main)
-            .sink { [weak self] style, animeMode in
-                guard let self else { return }
-                self.statusItem?.button?.image = MenuBarIcon.make(style: style, animeMode: animeMode)
-                self.statusItem?.button?.toolTip = self.statusItemToolTip(for: style, animeMode: animeMode)
+        Publishers.CombineLatest3(
+            preferences.$visualStyle,
+            preferences.$animeThemeMode,
+            controller.updateManager.$availableUpdate
+        )
+        .receive(on: RunLoop.main)
+        .sink { [weak self] style, animeMode, update in
+            guard let self else { return }
+            let hasUpdate = (update != nil)
+            self.statusItem?.button?.image = MenuBarIcon.make(
+                style: style,
+                animeMode: animeMode,
+                hasUpdate: hasUpdate
+            )
+            var tip = self.statusItemToolTip(for: style, animeMode: animeMode)
+            if let update {
+                tip += " · 发现新版本 \(update.tag)"
             }
-            .store(in: &cancellables)
+            self.statusItem?.button?.toolTip = tip
+        }
+        .store(in: &cancellables)
     }
 
     private func statusItemToolTip(for style: VisualStyle, animeMode: AnimeThemeMode) -> String {
@@ -133,11 +146,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             store: store,
             preferences: preferences,
             seamState: controller.seamState,
+            updateManager: controller.updateManager,
             onNewNote: { [weak self] in self?.newNote() },
             onToggleBoard: { [weak self] in self?.controller?.toggleAllNotesShowingHistory() },
             onOpenSettings: { [weak self] in self?.openSettings() },
             onRevealStorage: { [weak self] in self?.revealNotes() },
             onResetPosition: { [weak self] in self?.resetPosition() },
+            onPreviewPeekStyle: { [weak self] in self?.controller?.previewSingleNotePeek() },
+            onPreviewDueAlert: { [weak self] in self?.controller?.previewDueReminder(playSound: false) },
+            onCheckUpdates: { [weak self] in self?.checkUpdates() },
+            onOpenUpdateAlert: { [weak self] in self?.controller?.presentAvailableUpdateWindow(activateApp: true) },
             onShowAbout: { [weak self] in self?.showAbout() },
             onQuit: { [weak self] in self?.quit() }
         )
@@ -151,6 +169,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let about = NSMenuItem(title: "关于浮笺", action: #selector(showAbout), keyEquivalent: "")
         about.target = self
         appMenu.addItem(about)
+
+        let checkUpdate = NSMenuItem(title: "检查更新…", action: #selector(checkUpdates), keyEquivalent: "")
+        checkUpdate.target = self
+        appMenu.addItem(checkUpdate)
         appMenu.addItem(.separator())
 
         let settings = NSMenuItem(title: "偏好规制…", action: #selector(openSettings), keyEquivalent: ",")
@@ -188,6 +210,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func newNote() { controller?.createNote() }
     @objc private func toggleAllNotes() { controller?.toggleAllNotes() }
     @objc private func openSettings() { controller?.openSettings() }
+    @objc private func checkUpdates() { controller?.checkForUpdatesManually() }
     @objc private func revealNotes() { controller?.revealNotesFile() }
     @objc private func resetPosition() { controller?.resetPosition() }
     @objc private func quit() { NSApp.terminate(nil) }
